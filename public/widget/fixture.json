@@ -1,0 +1,23 @@
+{
+  "config": {
+    "lat": "35.6762",
+    "lon": "139.6503",
+    "city": "Tokyo"
+  },
+  "response": {
+    "timezone_abbreviation": "GMT+9",
+    "current": {
+      "cloud_cover": 42,
+      "uv_index": 1.8,
+      "surface_pressure": 1012.4
+    },
+    "daily": {
+      "sunrise": [
+        "2026-12-08T06:38"
+      ],
+      "sunset": [
+        "2026-12-08T16:27"
+      ]
+    }
+  }
+}

@@ -1,5 +1,6 @@
 {
   "layout": "layout.json",
+  "icon": "icon.png",
   "config": {
     "lat": {
       "type": "string",
@@ -56,12 +57,20 @@
       "city": "Tokyo"
     },
     "response": {
-      "cloud": 42,
-      "uv": 1.8,
-      "pressure": 1012.4,
-      "sunrise": "2026-12-08T06:38",
-      "sunset": "2026-12-08T16:27",
-      "tz": "GMT+9"
+      "timezone_abbreviation": "GMT+9",
+      "current": {
+        "cloud_cover": 42,
+        "uv_index": 1.8,
+        "surface_pressure": 1012.4
+      },
+      "daily": {
+        "sunrise": [
+          "2026-12-08T06:38"
+        ],
+        "sunset": [
+          "2026-12-08T16:27"
+        ]
+      }
     }
   },
   "bindings": {
