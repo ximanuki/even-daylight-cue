@@ -180,7 +180,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
   let footer = "";
 
   if (viewMode === "card") {
-    header = `DAYLIGHT CUE  ${loc}  ${clock}${staleTag}`;
+    header = `DAYLIGHT CUE | ${loc} | ${clock}${staleTag}`;
     const lightLine = circadian
       ? `LIGHT: ${circadian.phaseLabel} (${formatDurationCompact(circadian.phaseCountdownMs)})`
       : "LIGHT: Loading solar schedule...";
@@ -217,7 +217,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     footer = statusBanner || "[Tap] Expand  [Hold] Focus  [Scroll] Page";
   } else if (page === 0) {
     // Page 1: Circadian Cue
-    header = `1/3 CIRCADIAN  ${loc}  ${clock}${timerTag ? `  ${timerTag}` : ""}${staleTag}`;
+    header = `1/3 CIRCADIAN | ${loc} | ${clock}${timerTag ? ` | ${timerTag}` : ""}${staleTag}`;
     if (!circadian) {
       body = [
         "Fetching Open-Meteo solar & sky cues...",
@@ -245,7 +245,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     footer = statusBanner || "[Scroll] Page  [Tap] Refresh  [2x] Card";
   } else if (page === 1) {
     // Page 2: Pressure & Air Guard
-    header = `2/3 PRESSURE & AIR  ${loc}  ${clock}${staleTag}`;
+    header = `2/3 PRESSURE & AIR | ${loc} | ${clock}${staleTag}`;
     const baroLine =
       barometric && barometric.currentHpa !== null
         ? `BARO: ${barometric.currentHpa.toFixed(1)} hPa  [${barometric.statusLabel}]`
@@ -274,7 +274,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     footer = statusBanner || "[Scroll] Page  [Tap] Refresh  [2x] Card";
   } else {
     // Page 3: Focus Session & Daily Check-In
-    header = `3/3 FOCUS & RHYTHM  Streak: ${checkInStore.streak}d  ${clock}`;
+    header = `3/3 FOCUS & RHYTHM | ${checkInStore.streak}d | ${clock}`;
     const statusWord = focusTimer.status.toUpperCase();
     const presetRow = ([25, 50, 90] as const)
       .map((m) => (m === focusTimer.presetMinutes ? `[${m}m]` : `${m}m`))

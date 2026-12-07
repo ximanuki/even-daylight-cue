@@ -500,3 +500,13 @@ button {
   overflow-y: auto;
   white-space: pre-wrap;
 }
+
+@media (max-width: 440px) {
+  .hud-hdr,
+  .hud-foot {
+    font-size: 10.5px;
+  }
+  .hud-body {
+    font-size: 11px;
+  }
+}

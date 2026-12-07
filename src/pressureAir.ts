@@ -65,20 +65,20 @@ export function classifyBarometricDeltas(
 
   let status: PressureStatus = "STABLE";
   let statusLabel = "STABLE";
-  let cue = "Pressure steady — normal pace (informational cue only)";
+  let cue = "Pressure steady — normal daily pace";
 
   if ((d3 !== null && d3 <= -3.0) || (d6 !== null && d6 <= -5.0)) {
     status = "DROP_ALERT";
     statusLabel = "DROP ALERT";
-    cue = "Sharp pressure drop — hydrate, pace tasks & take light breaks";
+    cue = "Sharp pressure drop — hydrate & pace tasks";
   } else if ((d3 !== null && d3 <= -1.5) || (d6 !== null && d6 <= -3.0)) {
     status = "WATCH";
     statusLabel = "WATCH";
-    cue = "Moderate pressure dip — stay hydrated & note energy shifts";
+    cue = "Moderate drop — stay hydrated & pace breaks";
   } else if ((d3 !== null && d3 >= 1.5) || (d6 !== null && d6 >= 3.0)) {
     status = "RISING";
     statusLabel = "RISING";
-    cue = "Pressure rising steadily — settling weather trend";
+    cue = "Pressure rising steadily — settling trend";
   }
 
   return {
