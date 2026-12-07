@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.env.*
+*.ehpk
+.DS_Store
+.wrangler/
