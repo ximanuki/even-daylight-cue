@@ -22,6 +22,9 @@ export const STORAGE_KEYS = {
   focusTimer: "edc_focus_timer_v1",
   checkIn: "edc_checkin_v1",
   prefs: "edc_prefs_v1",
+  widgetLat: "edc_widget_lat",
+  widgetLon: "edc_widget_lon",
+  widgetCity: "edc_widget_city",
 } as const;
 
 export interface StorageLike {
@@ -130,7 +133,19 @@ export function loadLocation(storage?: StorageLike | null): ActiveLocation {
 }
 
 export function saveLocation(loc: ActiveLocation, storage?: StorageLike | null): boolean {
-  return writeJson(STORAGE_KEYS.location, loc, storage);
+  const ok = writeJson(STORAGE_KEYS.location, loc, storage);
+  const s = resolveStorage(storage);
+  if (s) {
+    try {
+      // Mirror plain string keys for the official declarative Glasses Widget config bindings
+      s.setItem(STORAGE_KEYS.widgetLat, loc.latitude.toFixed(4));
+      s.setItem(STORAGE_KEYS.widgetLon, loc.longitude.toFixed(4));
+      s.setItem(STORAGE_KEYS.widgetCity, loc.label.slice(0, 24));
+    } catch {
+      // Ignore storage quota errors for optional widget mirror keys
+    }
+  }
+  return ok;
 }
 
 export function loadEnvironmentCache(storage?: StorageLike | null): CachedEnvironmentData | null {

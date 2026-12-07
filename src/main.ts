@@ -64,6 +64,7 @@ let lastMirrorSignature = "";
 // DOM references
 const elBridgeStatus = document.getElementById("bridgeStatus")!;
 const elBtnViewMode = document.getElementById("btnViewMode")!;
+const elBtnDoubleTap = document.getElementById("btnDoubleTap")!;
 const elHudModeBadge = document.getElementById("hudModeBadge")!;
 const elMirrorHeader = document.getElementById("mirrorHeader")!;
 const elMirrorBody = document.getElementById("mirrorBody")!;
@@ -119,6 +120,36 @@ function toggleViewMode(): void {
   prefs = { ...prefs, viewMode: prefs.viewMode === "card" ? "expanded" : "card" };
   savePreferences(prefs);
   renderAll();
+}
+
+function handleDoubleTapAction(): void {
+  if (prefs.viewMode === "card") {
+    // Sub-view back navigation: return cleanly to root Expanded view without exiting
+    prefs = { ...prefs, viewMode: "expanded" };
+    savePreferences(prefs);
+    renderAll();
+    return;
+  }
+  // Root page (Expanded 3-page view): MUST invoke system exit confirmation dialog (mode 1)
+  if (!hudController.isConnected) {
+    flashBanner("2x Exit -> G2 confirm dialog", 2200);
+  }
+  void hudController.requestSystemExitConfirm();
+}
+
+function handleLongPressAction(): void {
+  if (prefs.viewMode === "card") {
+    handleToggleFocusTimer();
+    return;
+  }
+  if (prefs.activePage === 2) {
+    handleCyclePreset();
+  } else {
+    // Long-press on Page 1 & Page 2 opens Compact Summary Card view
+    prefs = { ...prefs, viewMode: "card" };
+    savePreferences(prefs);
+    renderAll();
+  }
 }
 
 function toggleCheckIn(item: CheckInItemKey): void {
@@ -206,20 +237,10 @@ const hudController = new EvenHudController({
     }
   },
   onDoubleTap: () => {
-    toggleViewMode();
+    handleDoubleTapAction();
   },
   onLongPress: () => {
-    if (prefs.viewMode === "card") {
-      handleToggleFocusTimer();
-      return;
-    }
-    if (prefs.activePage === 2) {
-      handleCyclePreset();
-    } else if (prefs.activePage === 0) {
-      toggleCheckIn("morningDaylight");
-    } else {
-      void refreshEnvironment(true);
-    }
+    handleLongPressAction();
   },
   onMenuAction: (itemId) => {
     switch (itemId) {
@@ -311,9 +332,10 @@ function renderAll(): void {
   }
 
   elBtnViewMode.textContent = prefs.viewMode === "card" ? "Expanded View" : "Card View";
+  elBtnDoubleTap.textContent = prefs.viewMode === "card" ? "●● 2x Back" : "●● 2x Exit";
   elHudModeBadge.textContent =
     prefs.viewMode === "card"
-      ? "Widget Card View"
+      ? "Summary Card Sub-View"
       : `Expanded · Page ${prefs.activePage + 1}/3`;
 
   // Tabs & active card highlight
@@ -549,18 +571,8 @@ function bindDomEvents(): void {
       void refreshEnvironment(true);
     }
   };
-  document.getElementById("btnHoldAction")!.onclick = () => {
-    if (prefs.viewMode === "card") {
-      handleToggleFocusTimer();
-    } else if (prefs.activePage === 2) {
-      handleCyclePreset();
-    } else if (prefs.activePage === 0) {
-      toggleCheckIn("morningDaylight");
-    } else {
-      void refreshEnvironment(true);
-    }
-  };
-  document.getElementById("btnDoubleTap")!.onclick = () => toggleViewMode();
+  document.getElementById("btnHoldAction")!.onclick = () => handleLongPressAction();
+  elBtnDoubleTap.onclick = () => handleDoubleTapAction();
 
   for (let p = 0; p < 3; p++) {
     const tab = document.getElementById(`tabPage${p}`);
@@ -622,6 +634,16 @@ function bindDomEvents(): void {
 }
 
 async function boot(): Promise<void> {
+  // Ensure declarative Glasses Widget localStorage config keys exist on first boot
+  try {
+    if (!window.localStorage.getItem(STORAGE_KEYS.widgetLat)) {
+      window.localStorage.setItem(STORAGE_KEYS.widgetLat, activeLocation.latitude.toFixed(4));
+      window.localStorage.setItem(STORAGE_KEYS.widgetLon, activeLocation.longitude.toFixed(4));
+      window.localStorage.setItem(STORAGE_KEYS.widgetCity, activeLocation.label.slice(0, 24));
+    }
+  } catch {
+    // ignore restricted WebView storage errors
+  }
   populateControls();
   bindDomEvents();
   reconcileFocusNow();

@@ -32,6 +32,7 @@ export interface HudActionCallbacks {
 export class EvenHudController {
   private bridge: EvenAppBridge | null = null;
   private pageCreated = false;
+  private suspendedForExit = false;
   private lastLayoutKey = "";
   private lastHeader = "";
   private lastBody = "";
@@ -44,6 +45,32 @@ export class EvenHudController {
 
   get isConnected(): boolean {
     return this.bridge !== null;
+  }
+
+  /** Attach a pre-created or mocked bridge (used in unit tests). */
+  attachBridge(bridge: EvenAppBridge): void {
+    this.bridge = bridge;
+    this.callbacks.onBridgeStatusChange(true);
+    this.bridge.onEvenHubEvent((event) => this.handleEvent(event));
+  }
+
+  /**
+   * Request the official Even OS system exit confirmation dialog (mode 1).
+   * Mandatory for root-page DOUBLE_CLICK_EVENT Dev Portal compliance.
+   */
+  async requestSystemExitConfirm(): Promise<boolean> {
+    if (!this.bridge) {
+      this.callbacks.onLog("Exit requested in browser preview (G2 calls shutDownPageContainer(1)).");
+      return false;
+    }
+    const ok = Boolean(await this.bridge.shutDownPageContainer(1));
+    if (ok) {
+      this.suspendedForExit = true;
+      this.pageCreated = false;
+      this.lastLayoutKey = "";
+    }
+    this.callbacks.onLog(`G2 shutDownPageContainer(1) -> ${ok}`);
+    return ok;
   }
 
   async connect(timeoutMs = 3500): Promise<boolean> {
@@ -105,7 +132,7 @@ export class EvenHudController {
    * Coalesces concurrent updates and skips redundant bridge calls when rendered content is unchanged.
    */
   render(frame: HudRenderFrame): void {
-    if (!this.bridge) return;
+    if (!this.bridge || this.suspendedForExit) return;
     this.pendingFrame = frame;
     if (!this.renderInFlight) {
       this.renderInFlight = this.flushRenderQueue().finally(() => {
@@ -273,6 +300,7 @@ export class EvenHudController {
     if (evType === undefined) return;
 
     if (evType === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
+      this.suspendedForExit = false;
       this.callbacks.onForegroundEnter();
       return;
     }

@@ -97,14 +97,14 @@ export function truncateUtf8(input: string, maxBytes: number, preserveNewlines =
 function buildMenuForState(viewMode: HudViewMode, page: HudPage, timerRunning: boolean): HudMenuItemSpec[] {
   if (viewMode === "card") {
     return [
-      { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Expand View" },
+      { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Back to Expanded" },
       { itemID: MENU_IDS.TOGGLE_TIMER, itemName: timerRunning ? "Pause Focus" : "Start Focus" },
       { itemID: MENU_IDS.REFRESH_DATA, itemName: "Refresh Weather" },
     ];
   }
   if (page === 0) {
     return [
-      { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Compact Card" },
+      { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Summary Card" },
       { itemID: MENU_IDS.TOGGLE_DAYLIGHT, itemName: "Toggle Daylight" },
       { itemID: MENU_IDS.TOGGLE_CAFFEINE, itemName: "Toggle Caffeine" },
       { itemID: MENU_IDS.REFRESH_DATA, itemName: "Refresh Now" },
@@ -112,7 +112,7 @@ function buildMenuForState(viewMode: HudViewMode, page: HudPage, timerRunning: b
   }
   if (page === 1) {
     return [
-      { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Compact Card" },
+      { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Summary Card" },
       { itemID: MENU_IDS.REFRESH_DATA, itemName: "Refresh Now" },
       { itemID: MENU_IDS.OPEN_FOCUS_PAGE, itemName: "Go to Focus" },
     ];
@@ -124,7 +124,7 @@ function buildMenuForState(viewMode: HudViewMode, page: HudPage, timerRunning: b
     { itemID: MENU_IDS.TOGGLE_DAYLIGHT, itemName: "Toggle Daylight" },
     { itemID: MENU_IDS.TOGGLE_CAFFEINE, itemName: "Toggle Caffeine" },
     { itemID: MENU_IDS.TOGGLE_FOCUS_CHECK, itemName: "Toggle Focus Done" },
-    { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Compact Card" },
+    { itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: "Summary Card" },
   ];
 }
 
@@ -214,7 +214,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     const focusLine = `FOCUS: ${timerMMSS} ${timerStateStr} (${focusTimer.presetMinutes}m) | ${checkedCount}/3 (${checkInStore.streak}d)`;
 
     body = [lightLine, lightSub, guardLine, airLine, focusLine].join("\n");
-    footer = statusBanner || "[Tap] Expand  [Hold] Focus  [Scroll] Page";
+    footer = statusBanner || "[Tap/2x] Back [Hold] Focus [Scroll] Page";
   } else if (page === 0) {
     // Page 1: Circadian Cue
     header = `1/3 CIRCADIAN | ${loc} | ${clock}${timerTag ? ` | ${timerTag}` : ""}${staleTag}`;
@@ -242,7 +242,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         } (in ${formatDurationCompact(circadian.solarCountdownMs)})`,
       ].join("\n");
     }
-    footer = statusBanner || "[Scroll] Page  [Tap] Refresh  [2x] Card";
+    footer = statusBanner || "[Scroll] Page [Tap] Sync [Hold] Card [2x] Exit";
   } else if (page === 1) {
     // Page 2: Pressure & Air Guard
     header = `2/3 PRESSURE & AIR | ${loc} | ${clock}${staleTag}`;
@@ -271,7 +271,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       truncateUtf8(cueLine, 84),
       "Info wellness cue only - not medical advice",
     ].join("\n");
-    footer = statusBanner || "[Scroll] Page  [Tap] Refresh  [2x] Card";
+    footer = statusBanner || "[Scroll] Page [Tap] Sync [Hold] Card [2x] Exit";
   } else {
     // Page 3: Focus Session & Daily Check-In
     header = `3/3 FOCUS & RHYTHM | ${checkInStore.streak}d | ${clock}`;
@@ -292,7 +292,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       `${c1} Daylight   ${c2} Caf Cutoff`,
       `${c3} Focus Block (auto on finish)`,
     ].join("\n");
-    footer = statusBanner || "[Tap] Start/Pause  [Hold] Preset  [2x] Card";
+    footer = statusBanner || "[Tap] Focus [Hold] Preset [Scroll] Pg [2x] Exit";
   }
 
   const menuItems = buildMenuForState(viewMode, page, focusTimer.status === "running");

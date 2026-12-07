@@ -1,0 +1,78 @@
+{
+  "card": {
+    "containerTotalNum": 3,
+    "textObject": [
+      {
+        "containerID": 1,
+        "containerName": "w_card_hdr",
+        "xPosition": 0,
+        "yPosition": 0,
+        "width": 352,
+        "height": 36,
+        "content": "DAYLIGHT | Tokyo",
+        "textColor": 3,
+        "isEventCapture": 0
+      },
+      {
+        "containerID": 2,
+        "containerName": "w_card_body",
+        "xPosition": 0,
+        "yPosition": 42,
+        "width": 352,
+        "height": 200,
+        "content": "Cloud: 42%  UV: 1.8\nBaro : 1012.4 hPa\nRise : 2026-12-08T06:38\nSet  : 2026-12-08T16:27",
+        "textColor": 4,
+        "isEventCapture": 1
+      },
+      {
+        "containerID": 3,
+        "containerName": "w_card_foot",
+        "xPosition": 0,
+        "yPosition": 248,
+        "width": 352,
+        "height": 36,
+        "content": "Open-Meteo | GMT+9",
+        "textColor": 2,
+        "isEventCapture": 0
+      }
+    ]
+  },
+  "expanded": {
+    "containerTotalNum": 3,
+    "textObject": [
+      {
+        "containerID": 1,
+        "containerName": "w_exp_hdr",
+        "xPosition": 0,
+        "yPosition": 0,
+        "width": 576,
+        "height": 36,
+        "content": "DAYLIGHT & FOCUS CUE | Tokyo | GMT+9",
+        "textColor": 3,
+        "isEventCapture": 0
+      },
+      {
+        "containerID": 2,
+        "containerName": "w_exp_body",
+        "xPosition": 0,
+        "yPosition": 42,
+        "width": 576,
+        "height": 202,
+        "content": "Sky  : 42% cloud | UV 1.8\nBaro : 1012.4 hPa (surface)\nRise : 2026-12-08T06:38\nSet  : 2026-12-08T16:27\nInfo wellness cue only - Open-Meteo",
+        "textColor": 4,
+        "isEventCapture": 1
+      },
+      {
+        "containerID": 3,
+        "containerName": "w_exp_foot",
+        "xPosition": 0,
+        "yPosition": 250,
+        "width": 576,
+        "height": 34,
+        "content": "Open-Meteo (CC BY 4.0) | GMT+9 | Open app for Focus",
+        "textColor": 2,
+        "isEventCapture": 0
+      }
+    ]
+  }
+}
