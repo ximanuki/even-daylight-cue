@@ -1,0 +1,160 @@
+export type LocationSource = "preset" | "geolocation" | "bridge";
+
+export interface CityPreset {
+  id: string;
+  name: string;
+  region: string;
+  latitude: number;
+  longitude: number;
+  timeZone: string;
+}
+
+export interface ActiveLocation {
+  source: LocationSource;
+  presetId: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+}
+
+export type CaffeineAnchorMode = "sunset" | "bedtime";
+
+export interface AppPreferences {
+  caffeineAnchorMode: CaffeineAnchorMode;
+  /** Minutes before sunset when caffeineAnchorMode === "sunset" (default 180 = 3h). */
+  caffeineBeforeSunsetMinutes: number;
+  /** Local bedtime hour in 24h decimal (e.g. 23 = 23:00) when caffeineAnchorMode === "bedtime"; cutoff is 9h prior. */
+  targetBedtimeHour: number;
+  activePage: HudPage;
+  viewMode: HudViewMode;
+}
+
+export type HudPage = 0 | 1 | 2;
+export type HudViewMode = "expanded" | "card";
+
+export interface ForecastPayload {
+  latitude: number;
+  longitude: number;
+  utcOffsetSeconds: number;
+  timezone: string;
+  currentTimeSec: number;
+  cloudCoverPct: number;
+  uvIndex: number;
+  surfacePressureHpa: number | null;
+  hourlyTimeSec: number[];
+  hourlyPressureHpa: Array<number | null>;
+  hourlyCloudCoverPct: Array<number | null>;
+  hourlyUvIndex: Array<number | null>;
+  dailySunriseSec: number[];
+  dailySunsetSec: number[];
+}
+
+export interface AirQualityPayload {
+  currentTimeSec: number | null;
+  usAqi: number | null;
+  pm25: number | null;
+}
+
+export interface CachedEnvironmentData {
+  locationKey: string;
+  locationLabel: string;
+  fetchedAtMs: number;
+  forecast: ForecastPayload;
+  airQuality: AirQualityPayload | null;
+}
+
+export type CircadianPhaseId =
+  | "MORNING_LIGHT"
+  | "DEEP_WORK_PEAK"
+  | "CAFFEINE_CUTOFF"
+  | "SUNSET";
+
+export type CloudSkyCategory = "CLEAR" | "PARTLY_CLOUDY" | "OVERCAST";
+
+export interface CircadianSnapshot {
+  phase: CircadianPhaseId;
+  phaseLabel: string;
+  isPostSunsetWindDown: boolean;
+  isPreSunrise: boolean;
+  /** Countdown in ms for the currently active phase / next transition. */
+  phaseCountdownMs: number;
+  phaseCountdownLabel: string;
+  guidance: string;
+  cloudCoverPct: number;
+  cloudCategory: CloudSkyCategory;
+  recommendedLightMinutes: number;
+  uvIndex: number;
+  sunriseMs: number;
+  morningEndMs: number;
+  deepWorkEndMs: number;
+  caffeineCutoffMs: number;
+  sunsetMs: number;
+  nextSunriseMs: number;
+  /** Positive if cutoff is still ahead; 0 if past cutoff. */
+  caffeineCountdownMs: number;
+  isPastCaffeineCutoff: boolean;
+  caffeineCue: string;
+  /** Countdown to upcoming sunset (daytime) or next sunrise (nighttime). */
+  solarEventLabel: "Sunset" | "Next Sunrise";
+  solarCountdownMs: number;
+  utcOffsetSeconds: number;
+}
+
+export type PressureStatus = "DROP_ALERT" | "WATCH" | "STABLE" | "RISING" | "UNAVAILABLE";
+
+export interface BarometricSnapshot {
+  currentHpa: number | null;
+  delta3h: number | null;
+  delta6h: number | null;
+  status: PressureStatus;
+  statusLabel: string;
+  cue: string;
+}
+
+export type AqiTier =
+  | "GOOD"
+  | "MODERATE"
+  | "USG"
+  | "UNHEALTHY"
+  | "VERY_UNHEALTHY"
+  | "HAZARDOUS"
+  | "UNAVAILABLE";
+
+export interface AirQualitySnapshot {
+  usAqi: number | null;
+  pm25: number | null;
+  tier: AqiTier;
+  tierLabel: string;
+  cue: string;
+}
+
+export type FocusPresetMinutes = 25 | 50 | 90;
+export type FocusTimerStatus = "idle" | "running" | "paused" | "completed";
+
+export interface FocusTimerState {
+  presetMinutes: FocusPresetMinutes;
+  status: FocusTimerStatus;
+  /** Wall-clock epoch ms when the current running span started. */
+  startedAt: number | null;
+  /** Duration of the current running span in ms (survives WebView suspension). */
+  durationMs: number;
+  /** Remaining ms frozen at pause time. */
+  remainingAtPauseMs: number | null;
+  /** Local date key YYYY-MM-DD of the most recent completed focus block. */
+  lastCompletedDate: string | null;
+  /** Number of focus sessions completed on lastCompletedDate. */
+  completedCountToday: number;
+}
+
+export type CheckInItemKey = "morningDaylight" | "caffeineCutoff" | "focusBlock";
+
+export interface DailyCheckInEntry {
+  morningDaylight: boolean;
+  caffeineCutoff: boolean;
+  focusBlock: boolean;
+}
+
+export interface DailyCheckInStore {
+  days: Record<string, DailyCheckInEntry>;
+  streak: number;
+}

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Daylight &amp; Focus Cue — Even G2</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <h1>Daylight &amp; Focus Cue</h1>
+          <p class="subtitle">Circadian light, barometric &amp; air guard, ultradian focus</p>
+        </div>
+        <div class="topbar-right">
+          <span class="pill" id="bridgeStatus">Bridge: connecting...</span>
+          <button type="button" class="btn-sm" id="btnViewMode">Card View</button>
+        </div>
+      </header>
+
+      <section class="panel hud-panel" aria-label="Even G2 Live HUD Mirror">
+        <div class="panel-head">
+          <span class="label">EVEN G2 HUD MIRROR (576x288)</span>
+          <span class="meta-badge" id="hudModeBadge">Expanded · Page 1/3</span>
+        </div>
+        <div class="hud-screen" role="status" aria-live="polite">
+          <div class="hud-hdr" id="mirrorHeader">Loading Even G2 HUD...</div>
+          <pre class="hud-body" id="mirrorBody">Syncing Open-Meteo solar &amp; atmosphere data...</pre>
+          <div class="hud-foot" id="mirrorFooter">[Scroll] Page  [Tap] Refresh  [2x] Card</div>
+        </div>
+        <div class="ring-sim">
+          <span class="ring-label">R1 / Temple Controls:</span>
+          <button type="button" class="btn-chip" id="btnPrevPage">▲ Prev</button>
+          <button type="button" class="btn-chip primary" id="btnTapAction">● Tap</button>
+          <button type="button" class="btn-chip" id="btnHoldAction">⏱ Hold</button>
+          <button type="button" class="btn-chip" id="btnDoubleTap">●● Card/Expand</button>
+          <button type="button" class="btn-chip" id="btnNextPage">▼ Next</button>
+        </div>
+      </section>
+
+      <section class="panel location-panel" aria-label="Location and Sync">
+        <div class="location-row">
+          <label class="select-wrap" for="citySelect">
+            <span class="label">LOCATION</span>
+            <select id="citySelect" aria-label="Manual city preset"></select>
+          </label>
+          <div class="location-actions">
+            <button type="button" class="btn-sm" id="btnUseGps">Use GPS</button>
+            <button type="button" class="btn-sm primary" id="btnRefresh">↻ Refresh</button>
+          </div>
+        </div>
+        <div class="sync-row">
+          <span id="locationSummary">Preset: Tokyo</span>
+          <span id="freshnessSummary">Syncing...</span>
+        </div>
+      </section>
+
+      <div class="page-tabs" role="tablist" aria-label="HUD Pages">
+        <button type="button" class="tab active" id="tabPage0" data-page="0" role="tab">1. Circadian Cue</button>
+        <button type="button" class="tab" id="tabPage1" data-page="1" role="tab">2. Pressure &amp; Air</button>
+        <button type="button" class="tab" id="tabPage2" data-page="2" role="tab">3. Focus &amp; Check-In</button>
+      </div>
+
+      <section class="cards-grid">
+        <!-- Page 1: Circadian Cue -->
+        <article class="card" id="cardPage0" data-page="0">
+          <div class="card-head">
+            <h2>1. Circadian Cue</h2>
+            <span class="badge accent" id="circadianPhaseBadge">SYNCING</span>
+          </div>
+          <p class="hero-line" id="circadianCountdown">--</p>
+          <p class="cue-text" id="circadianGuidance">Loading solar schedule...</p>
+          <dl class="metric-grid">
+            <div>
+              <dt>Morning Light</dt>
+              <dd id="metricMorningLight">--</dd>
+            </div>
+            <div>
+              <dt>Deep Work Peak</dt>
+              <dd id="metricDeepWork">--</dd>
+            </div>
+            <div>
+              <dt>Caffeine Cutoff</dt>
+              <dd id="metricCaffeine">--</dd>
+            </div>
+            <div>
+              <dt id="metricSolarLabel">Sunset</dt>
+              <dd id="metricSolar">--</dd>
+            </div>
+          </dl>
+          <div class="caffeine-settings">
+            <label for="caffeineAnchorSelect">Caffeine Anchor</label>
+            <select id="caffeineAnchorSelect">
+              <option value="sunset:180">3h before sunset (default)</option>
+              <option value="sunset:120">2h before sunset</option>
+              <option value="sunset:240">4h before sunset</option>
+              <option value="bedtime:22">Bedtime 22:00 (cutoff 13:00)</option>
+              <option value="bedtime:23">Bedtime 23:00 (cutoff 14:00)</option>
+              <option value="bedtime:24">Bedtime 00:00 (cutoff 15:00)</option>
+            </select>
+          </div>
+        </article>
+
+        <!-- Page 2: Pressure & Air Guard -->
+        <article class="card" id="cardPage1" data-page="1">
+          <div class="card-head">
+            <h2>2. Pressure &amp; Air Guard</h2>
+            <span class="badge" id="pressureStatusBadge">--</span>
+          </div>
+          <div class="dual-hero">
+            <div>
+              <span class="mini-label">SURFACE PRESSURE</span>
+              <p class="hero-line" id="pressureCurrent">-- hPa</p>
+              <p class="sub-line" id="pressureDeltas">Δ3h -- · Δ6h --</p>
+            </div>
+            <div>
+              <span class="mini-label">US AQI &amp; PM2.5</span>
+              <p class="hero-line" id="airAqi">--</p>
+              <p class="sub-line" id="airPm25">PM2.5 -- µg/m³</p>
+            </div>
+          </div>
+          <p class="cue-text" id="pressureCue">Fetching barometric deltas and air quality...</p>
+          <p class="cue-text muted" id="airCue"></p>
+          <p class="disclaimer-inline">
+            Informational wellness cue only — not medical advice or clinical diagnosis.
+          </p>
+        </article>
+
+        <!-- Page 3: Focus Session & Daily Check-In -->
+        <article class="card" id="cardPage2" data-page="2">
+          <div class="card-head">
+            <h2>3. Focus &amp; Daily Check-In</h2>
+            <span class="badge ok" id="streakBadge">Streak: 0d</span>
+          </div>
+          <div class="timer-display">
+            <span class="timer-clock" id="focusClock">25:00</span>
+            <span class="badge" id="focusStatusBadge">IDLE</span>
+          </div>
+          <div class="preset-row" role="group" aria-label="Focus duration presets">
+            <button type="button" class="btn-chip preset-btn active" data-preset="25">25m</button>
+            <button type="button" class="btn-chip preset-btn" data-preset="50">50m</button>
+            <button type="button" class="btn-chip preset-btn" data-preset="90">90m</button>
+          </div>
+          <div class="timer-actions">
+            <button type="button" class="btn-md primary" id="btnTimerToggle">Start Focus</button>
+            <button type="button" class="btn-md" id="btnTimerReset">Reset</button>
+          </div>
+          <div class="checkin-block">
+            <div class="checkin-head">
+              <span class="mini-label">DAILY RHYTHM CHECK-IN</span>
+              <span class="meta-badge" id="checkinCount">0/3 today</span>
+            </div>
+            <div class="checkin-list">
+              <button type="button" class="checkin-item" id="chkDaylight" data-item="morningDaylight">
+                <span class="chk-box">[ ]</span>
+                <span>Morning Daylight</span>
+              </button>
+              <button type="button" class="checkin-item" id="chkCaffeine" data-item="caffeineCutoff">
+                <span class="chk-box">[ ]</span>
+                <span>Caffeine Cutoff Respected</span>
+              </button>
+              <button type="button" class="checkin-item" id="chkFocus" data-item="focusBlock">
+                <span class="chk-box">[ ]</span>
+                <span>Focus Block Completed</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <footer class="compliance-footer">
+        <p>
+          <strong>Data Attribution (CC BY 4.0):</strong> Weather, solar, and barometric data by
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; air
+          quality data by Open-Meteo &amp;
+          <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">
+            Copernicus Atmosphere Monitoring Service (CAMS)
+          </a>
+          under CC BY 4.0. Zero API keys required.
+        </p>
+        <p>
+          <strong>Informational Disclaimer:</strong> Circadian windows, barometric pressure alerts,
+          and air-quality indicators are provided strictly for general informational and daily
+          routine awareness. They do not constitute medical advice, diagnosis, or treatment.
+        </p>
+        <details class="log-details">
+          <summary>Bridge &amp; Sync Log</summary>
+          <pre class="log-box" id="eventLog"></pre>
+        </details>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

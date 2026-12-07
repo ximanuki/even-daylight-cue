@@ -1,0 +1,27 @@
+{
+  "package_id": "studio.blubone.daylightcue",
+  "edition": "202601",
+  "name": "Daylight & Focus Cue",
+  "version": "0.1.0",
+  "min_app_version": "2.2.10",
+  "min_sdk_version": "0.0.16",
+  "tagline": "Circadian light, pressure & focus cues on G2",
+  "description": "Worldwide zero-setup daily rhythm HUD for Even G2. Tracks circadian daylight windows (with cloud-cover adjustment), cognitive deep-work peak, caffeine cutoff, sunset wind-down, barometric 3h/6h drop alerts, US AQI & PM2.5, a drift-free 25/50/90m ultradian focus timer, and a 3-item daily rhythm check-in streak. Powered by Open-Meteo & CAMS (CC BY 4.0); informational wellness cues only.",
+  "author": "XIMANUKI",
+  "entrypoint": "index.html",
+  "supported_languages": ["en", "ja"],
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Fetch local sunrise/sunset, cloud cover, UV index, barometric pressure, and air quality from Open-Meteo APIs with no API key required.",
+      "whitelist": [
+        "api.open-meteo.com",
+        "air-quality-api.open-meteo.com"
+      ]
+    },
+    {
+      "name": "location",
+      "desc": "Optional approximate coordinates for local solar times, barometric pressure, and air quality; falls back immediately to worldwide city presets."
+    }
+  ]
+}

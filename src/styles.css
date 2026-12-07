@@ -1,0 +1,502 @@
+:root {
+  color-scheme: dark;
+  --bg: #080b0a;
+  --panel: #101614;
+  --panel-alt: #141c19;
+  --border: #20312b;
+  --border-active: #2dd47b;
+  --text: #e7f0ec;
+  --muted: #8ea39a;
+  --g2-bg: #030905;
+  --g2-green: #4ade80;
+  --g2-green-dim: #22924e;
+  --warn: #f59e0b;
+  --danger: #f87171;
+  --ok: #34d399;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Segoe UI", sans-serif;
+  line-height: 1.45;
+  padding: 14px;
+}
+
+.shell {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar h1 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill {
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.pill.ok {
+  border-color: var(--ok);
+  color: var(--g2-green);
+}
+
+.panel,
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.panel-head,
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.label,
+.mini-label {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.meta-badge {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Even G2 HUD Mirror */
+.hud-screen {
+  background: var(--g2-bg);
+  border: 1px solid #164e2a;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  color: var(--g2-green);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 182px;
+  box-shadow: inset 0 0 24px rgba(34, 197, 94, 0.08);
+}
+
+.hud-hdr {
+  font-size: 12px;
+  opacity: 0.85;
+  border-bottom: 1px solid #133e22;
+  padding-bottom: 5px;
+}
+
+.hud-body {
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.48;
+  white-space: pre-wrap;
+  word-break: break-word;
+  flex: 1;
+}
+
+.hud-foot {
+  font-size: 11.5px;
+  color: var(--g2-green-dim);
+  border-top: 1px solid #133e22;
+  padding-top: 5px;
+}
+
+.ring-sim {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.ring-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+/* Location panel */
+.location-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 180px;
+}
+
+select {
+  background: #0a100e;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.location-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.sync-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 8px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Tabs */
+.page-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.tab {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 9px;
+  padding: 8px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: #0e2217;
+  border-color: var(--border-active);
+  color: var(--g2-green);
+}
+
+/* Cards */
+.cards-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card {
+  transition: border-color 0.15s ease;
+}
+
+.card.active-card {
+  border-color: var(--border-active);
+}
+
+.card h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  color: var(--muted);
+}
+
+.badge.accent,
+.badge.ok {
+  border-color: #16a34a;
+  color: var(--g2-green);
+  background: #0a2214;
+}
+
+.badge.warn {
+  border-color: #d97706;
+  color: #fbbf24;
+  background: #271a07;
+}
+
+.badge.danger {
+  border-color: #dc2626;
+  color: #fca5a5;
+  background: #2c0e10;
+}
+
+.hero-line {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 4px;
+}
+
+.sub-line {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.cue-text {
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.cue-text.muted {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.metric-grid > div {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.metric-grid dt {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.metric-grid dd {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.caffeine-settings {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dual-hero {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.dual-hero > div {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+}
+
+.disclaimer-inline {
+  font-size: 11.5px;
+  color: var(--muted);
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+}
+
+/* Focus timer */
+.timer-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 10px;
+}
+
+.timer-clock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--g2-green);
+  letter-spacing: 0.03em;
+}
+
+.preset-row,
+.timer-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.checkin-block {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.checkin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.checkin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checkin-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.checkin-item.checked {
+  border-color: #16a34a;
+  background: #0c2215;
+  color: var(--g2-green);
+}
+
+.chk-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+}
+
+/* Buttons */
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.btn-sm,
+.btn-md,
+.btn-chip {
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  color: var(--text);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.btn-md {
+  padding: 9px 14px;
+  font-size: 13px;
+  flex: 1;
+}
+
+.btn-chip {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.btn-sm.primary,
+.btn-md.primary,
+.btn-chip.primary,
+.preset-btn.active {
+  background: #14532d;
+  border-color: #22c55e;
+  color: #ecfdf5;
+}
+
+/* Footer */
+.compliance-footer {
+  font-size: 11.5px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 4px 16px;
+}
+
+.compliance-footer a {
+  color: #6ee7b7;
+}
+
+.log-details summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.log-box {
+  margin-top: 6px;
+  background: #090d0c;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
