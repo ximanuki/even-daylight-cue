@@ -1,6 +1,6 @@
-# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.3.2`)
+# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.3.3`)
 
-Ready-to-paste metadata, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.3.2`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Ready-to-paste metadata, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.3.3`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -10,15 +10,15 @@ Ready-to-paste metadata, compliance text, reviewer verification steps, and local
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Daylight, pressure, focus & daily actions on G2` (`47` chars)
-- **Version:** `0.3.2`
+- **Version:** `0.3.3`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for official declarative Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
 - **Supported Languages:** `en`, `de`, `fr`, `es`, `it`, `zh`, `ja`, `ko`
 - **Icon Asset:** `icon_24.png` (24×24 RGBA PNG, opaque `#F4F4F4` raster-consumed 2×2 blocks on transparent background)
 
-### Changelog (`v0.3.2`, <= 500 chars)
-Replaced the 60s Breathing Reset ring with an expressive 4-bit grayscale animated side-profile chibi character (160x144 Canvas 2D) that visibly shifts across all 3 phases: dot eye with intake wind arrows (4s inhale), puffed cheek with concentric stillness rings (4s hold), and blissful curved eye with hollow "o" mouth & SF-Symbols wind curls (6s exhale), paired with crisp vector phase icons and a clean language-independent step bar.
+### Changelog (`v0.3.3`, <= 500 chars)
+Cultural time-unit localization across all 8 languages (Unicode CLDR Narrow / wearable standard): unified Japanese (秒/分/時間), Chinese (秒/分/小时), and Korean (초/분/시간) across all HUD pages, 60s chibi Breathing Reset, 12h Baro Sparkline, Summary Card, Eye-Rest, and Companion UI—with dynamic Canvas auto-fit for wide durations (e.g. 13時間54分) and meters (6m) & scientific units (hPa/UV/AQI) preserved—while keeping crisp s/m/h in EN/DE/FR/ES/IT.
 
 ### Short Description
 Zero-setup 8-language optical HUD & Glasses Widget: unified solar/baro/AQI view, focus-break + 60s breathing reset, and native G2 action list.
@@ -71,7 +71,7 @@ npm run pack
 npm run dev
 npx --yes @evenrealities/evenhub-cli@0.3.1 qr --port 5173
 
-# 3. Upload v0.3.2 build to existing Even Hub Draft/App (manual CLI)
+# 3. Upload v0.3.3 build to existing Even Hub Draft/App (manual CLI)
 npx --yes @evenrealities/evenhub-cli@0.3.1 upload even-daylight-cue.ehpk \
-  -m "v0.3.2: Animated 160x144 4-bit grayscale side-profile chibi Breathing Reset character (inhale/puffed-cheek hold/wind-curl exhale) + icon step bar"
+  -m "v0.3.3: Cultural time-unit localization across all 8 languages (JA 秒/分/時間, ZH 秒/分/小时, KO 초/분/시간; EN/DE/FR/ES/IT s/m/h) with Canvas auto-fit"
 ```

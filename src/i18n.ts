@@ -22,6 +22,57 @@ export const LANGUAGE_NAMES: Record<LanguageCode, string> = {
   it: "Italiano",
 };
 
+/** Cultural time-unit formatters (Unicode CLDR Narrow / wearable standard: CJK native units vs Western s/m/h). */
+export function formatSeconds(seconds: number, lang: LanguageCode): string {
+  const n = Math.max(0, Math.round(seconds));
+  if (lang === "ja" || lang === "zh") return `${n}秒`;
+  if (lang === "ko") return `${n}초`;
+  return `${n}s`;
+}
+
+export function formatMinutes(minutes: number, lang: LanguageCode): string {
+  const n = Math.max(0, Math.round(minutes));
+  if (lang === "ja" || lang === "zh") return `${n}分`;
+  if (lang === "ko") return `${n}분`;
+  return `${n}m`;
+}
+
+export function formatHours(hours: number, lang: LanguageCode): string {
+  const n = Math.max(0, Math.round(hours));
+  if (lang === "ja") return `${n}時間`;
+  if (lang === "zh") return `${n}小时`;
+  if (lang === "ko") return `${n}시간`;
+  return `${n}h`;
+}
+
+export function formatDurationHm(ms: number, lang: LanguageCode): string {
+  const safeMs = Math.max(0, ms);
+  const totalMinutes = Math.floor(safeMs / 60_000);
+  if (totalMinutes <= 0) {
+    if (safeMs > 0) {
+      if (lang === "ja") return "1分未満";
+      if (lang === "zh") return "不足1分";
+      if (lang === "ko") return "1분 미만";
+      return "<1m";
+    }
+    return formatMinutes(0, lang);
+  }
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours <= 0) return formatMinutes(minutes, lang);
+  const mm = String(minutes).padStart(2, "0");
+  if (lang === "ja") return `${hours}時間${mm}分`;
+  if (lang === "zh") return `${hours}小时${mm}分`;
+  if (lang === "ko") return `${hours}시간${mm}분`;
+  return `${hours}h ${mm}m`;
+}
+
+export function formatPresetCycle(focusMin: number, breakMin: number, lang: LanguageCode): string {
+  if (lang === "ja" || lang === "zh") return `${focusMin}/${breakMin}分`;
+  if (lang === "ko") return `${focusMin}/${breakMin}분`;
+  return `${focusMin}/${breakMin}m`;
+}
+
 export interface I18nStrings {
   appTitle: string;
   appSubtitle: string;
@@ -82,6 +133,7 @@ export interface I18nStrings {
   caffeineOptBed24: string;
   labelSurfacePressure: string;
   labelUsAqi: string;
+  companionPressureDeltas: (d3: string, d6: string) => string;
   disclaimerInline: string;
   btnStartFocus: (min: number, brk: number) => string;
   btnPauseFocus: string;
@@ -148,6 +200,9 @@ export interface I18nStrings {
   hudHeroCafAfter: string;
   hudPressureStatus: Record<PressureStatus, string>;
   hudPressureCue: Record<PressureStatus, string>;
+  hudSparkSpanLabel: (min: string, max: string) => string;
+  hudSparkNowLabel: string;
+  hudSparkSyncing: string;
   hudAqiTier: Record<AqiTier, string>;
   hudAqiCue: Record<AqiTier, string>;
   hudInfoOnlyShort: string;
@@ -276,6 +331,7 @@ const EN: I18nStrings = {
   caffeineOptBed24: "Bedtime 00:00 (avoid after 15:00)",
   labelSurfacePressure: "SURFACE PRESSURE",
   labelUsAqi: "US AQI & PM2.5",
+  companionPressureDeltas: (d3, d6) => `Δ3h ${d3} hPa · Δ6h ${d6} hPa`,
   disclaimerInline: "Informational wellness cue only - not medical advice or diagnosis.",
   btnStartFocus: (m, b) => `Start ${m}/${b}m`,
   btnPauseFocus: "Pause",
@@ -360,6 +416,9 @@ const EN: I18nStrings = {
     RISING: "Pressure rising - settling trend",
     UNAVAILABLE: "Pressure data unavailable",
   },
+  hudSparkSpanLabel: (min, max) => `-12h (${min}-${max})`,
+  hudSparkNowLabel: "NOW",
+  hudSparkSyncing: "12h trend syncing...",
   hudAqiTier: {
     GOOD: "GOOD",
     MODERATE: "MOD",
@@ -465,7 +524,7 @@ const JA: I18nStrings = {
   btnPrev: "前ページ",
   btnTap: "タップ",
   btnHoldR: "長押し",
-  btnHoldL: "呼吸60s",
+  btnHoldL: "呼吸60秒",
   btnDoubleExit: "2回終了",
   btnDoubleBack: "2回戻る",
   btnNext: "次ページ",
@@ -489,7 +548,7 @@ const JA: I18nStrings = {
   cardBaroDetailTitle: "12時間 気圧変化・空気質",
   cardFocusTitle: "2. 集中＆自動休憩 + 60秒 呼吸リセット",
   cardActionsTitle: "3. デイリーアクション (水分・カフェイン)",
-  btnOpenBaroDetail: "12h気圧 & 空気質",
+  btnOpenBaroDetail: "12時間気圧 & 空気質",
   btnSkipBreak: "休憩をスキップ",
   btnStartBreathe60: "60秒 呼吸リセット",
   metricMorningLight: "朝の光目安",
@@ -507,6 +566,7 @@ const JA: I18nStrings = {
   caffeineOptBed24: "就寝00:00 (15:00以降控えめ)",
   labelSurfacePressure: "現地気圧",
   labelUsAqi: "US AQI / PM2.5",
+  companionPressureDeltas: (d3, d6) => `3時間差 ${d3} hPa · 6時間差 ${d6} hPa`,
   disclaimerInline: "日常の参考目安です。医療助言・診断ではありません。",
   btnStartFocus: (m, b) => `${m}/${b}分 開始`,
   btnPauseFocus: "一時停止",
@@ -542,7 +602,7 @@ const JA: I18nStrings = {
   logSummary: "ブリッジ・同期ログ",
 
   hudHeaderP1: "1/3 コンディション",
-  hudHeaderBaroDetail: "1/3 12h気圧 & 空気質",
+  hudHeaderBaroDetail: "1/3 12時間気圧 & 空気質",
   hudHeaderP2: (m) => `2/3 集中 & 自動休憩 | 本日 ${m}分`,
   hudHeaderBreathe60: "2/3 60秒 呼吸リセット | 4-4-6",
   hudHeaderP3: (s) => `3/3 デイリーアクション | 連続 ${s}日`,
@@ -550,7 +610,7 @@ const JA: I18nStrings = {
   hudHeaderEyeRest: "20-20-20 目の休息",
   hudFooterP1: "[上下] ページ [押] 気圧詳細 [長押] カード [2x] 終了",
   hudFooterBaroDetail: "[押/2x/上下] コンディションへ戻る",
-  hudFooterP2: "[押] 開始/停止 [長押] 呼吸60s [上下] ページ [2x] 終了",
+  hudFooterP2: "[押] 開始/停止 [長押] 呼吸60秒 [上下] ページ [2x] 終了",
   hudFooterBreathe60: "[押] 一時停止/再開 [長押/2x] 集中へ戻る",
   hudFooterP3: "[上下] 選択 [押] 記録/+1 [長押] ページ [2x] 終了",
   hudFooterCard: "[押/2x] 戻る [長押] 集中 [上下] ページ",
@@ -591,6 +651,9 @@ const JA: I18nStrings = {
     RISING: "気圧上昇中 - 落ち着いた推移",
     UNAVAILABLE: "気圧データを取得できません",
   },
+  hudSparkSpanLabel: (min, max) => `-12時間 (${min}-${max})`,
+  hudSparkNowLabel: "現在",
+  hudSparkSyncing: "12時間推移を同期中...",
   hudAqiTier: {
     GOOD: "良好",
     MODERATE: "普通",
@@ -661,7 +724,7 @@ const JA: I18nStrings = {
   menuPage3: "3/3 アクション",
   menuSummaryCard: "カード表示",
   menuBackExpanded: "通常表示に戻る",
-  menuBaroDetail: "12h気圧・空気質",
+  menuBaroDetail: "12時間気圧・空気質",
   menuStartFocus: "集中を開始",
   menuPauseFocus: "一時停止",
   menuCyclePreset: "25/50/90切替",
@@ -689,7 +752,7 @@ const ZH: I18nStrings = {
   btnPrev: "上页",
   btnTap: "轻点",
   btnHoldR: "长按",
-  btnHoldL: "60秒呼吸",
+  btnHoldL: "呼吸60秒",
   btnDoubleExit: "双击退出",
   btnDoubleBack: "双击返回",
   btnNext: "下页",
@@ -701,23 +764,33 @@ const ZH: I18nStrings = {
   tabFocusBreak: "2. 专注休息",
   tabActions: "3. 每日记录",
   cardConditionTitle: "1. 综合状态 (采光 + 气压 + AQI)",
+  cardBaroDetailTitle: "12小时 气压趋势与空气质量",
   cardFocusTitle: "2. 专注自动休息 + 60秒呼吸",
   cardActionsTitle: "3. 每日打卡 (饮水与咖啡因)",
-  btnOpenBaroDetail: "12h气压曲线",
+  btnOpenBaroDetail: "12小时气压 & 空气质量",
   btnSkipBreak: "跳过休息",
   btnStartBreathe60: "60秒呼吸引导",
+  hudModeBaroDetail: "12小时 气压与空气质量",
+  hudModeBreathe60: "60秒 呼吸重置",
   metricCaffeine: "建议停咖啡因",
   caffeineAnchorLabel: "睡眠友好咖啡因参考",
   caffeineAnchorNote: "为保障睡眠质量，建议此时间之后减少或避免咖啡因。",
+  caffeineOptSunset3: "日落前3小时 (默认)",
+  caffeineOptSunset2: "日落前2小时",
+  caffeineOptSunset4: "日落前4小时",
+  companionPressureDeltas: (d3, d6) => `3小时差 ${d3} hPa · 6小时差 ${d6} hPa`,
   btnStartFocus: (m, b) => `开始 ${m}/${b}分`,
   btnPauseFocus: "暂停",
   btnResumeFocus: "继续",
   btnReset: "重置",
+  focusModeBreakBadge: (b) => `自动休息 (${b}分)`,
+  focusTodaySummary: (s, m) => `今日完成: ${s}次 (${m}分)`,
   hydrationTitle: "饮水记录",
   caffeineTitle: "咖啡因记录",
   caffeineOkHint: (clock) => `为保障睡眠，建议 ${clock} 之后少喝咖啡因。`,
   caffeineWarnHint: (n) => `晚间控量时段已记录 ${n}杯。`,
   streakBadge: (d) => `连续 ${d}天`,
+  chkDaylightFull: "晨间采光 (10分以上)",
   chkCaffeineFull: "晚间避开咖啡因",
   chkCaffeineWithTime: (clock) => `${clock}后未摄入咖啡因`,
   chkFocusFull: "完成1次专注计时",
@@ -729,7 +802,7 @@ const ZH: I18nStrings = {
     "<strong>免责声明:</strong> 采光、气压、饮水/咖啡因记录、空气质量及护眼提示仅供日常节律参考，不构成医疗建议或诊断。",
 
   hudHeaderP1: "1/3 综合状态",
-  hudHeaderBaroDetail: "1/3 12h气压与AQI",
+  hudHeaderBaroDetail: "1/3 12小时气压 & 空气质量",
   hudHeaderP2: (m) => `2/3 专注休息 | 今日 ${m}分`,
   hudHeaderBreathe60: "2/3 60秒呼吸 | 4-4-6",
   hudHeaderP3: (s) => `3/3 每日操作 | 连续 ${s}天`,
@@ -778,6 +851,10 @@ const ZH: I18nStrings = {
     RISING: "气压回升 - 趋于稳定",
     UNAVAILABLE: "暂无气压数据",
   },
+  hudSparkSpanLabel: (min, max) => `-12小时 (${min}-${max})`,
+  hudSparkNowLabel: "现在",
+  hudSparkSyncing: "12小时趋势同步中...",
+  hudEyeRestSec: (s) => `剩余 ${s}秒`,
   hudAqiTier: {
     GOOD: "优",
     MODERATE: "良",
@@ -833,7 +910,7 @@ const ZH: I18nStrings = {
   menuPage3: "3/3 每日操作",
   menuSummaryCard: "摘要卡片",
   menuBackExpanded: "返回页面",
-  menuBaroDetail: "12h气压曲线",
+  menuBaroDetail: "12小时气压曲线",
   menuStartFocus: "开始专注",
   menuPauseFocus: "暂停计时",
   menuCyclePreset: "切换25/50/90",
@@ -861,7 +938,7 @@ const KO: I18nStrings = {
   btnPrev: "이전",
   btnTap: "탭",
   btnHoldR: "길게",
-  btnHoldL: "60초 호흡",
+  btnHoldL: "호흡 60초",
   btnDoubleExit: "2x 종료",
   btnDoubleBack: "2x 뒤로",
   btnNext: "다음",
@@ -872,19 +949,29 @@ const KO: I18nStrings = {
   tabCondition: "1. 컨디션",
   tabFocusBreak: "2. 집중·휴식",
   tabActions: "3. 액션",
-  btnOpenBaroDetail: "12h 기압 & 대기질",
+  cardBaroDetailTitle: "12시간 기압 추이 & 공기질",
+  hudModeBaroDetail: "12시간 기압 & 공기질",
+  hudModeBreathe60: "60초 호흡 리셋",
+  btnOpenBaroDetail: "12시간 기압 & 공기질",
   btnSkipBreak: "휴식 건너뛰기",
   btnStartBreathe60: "60초 호흡 리셋",
   metricCaffeine: "카페인 자제 시각",
   caffeineAnchorLabel: "수면용 카페인 기준",
   caffeineAnchorNote: "숙면을 위해 이 시각 이후에는 카페인을 줄이는 기준입니다.",
+  caffeineOptSunset3: "일몰 3시간 전 (기본)",
+  caffeineOptSunset2: "일몰 2시간 전",
+  caffeineOptSunset4: "일몰 4시간 전",
+  companionPressureDeltas: (d3, d6) => `3시간차 ${d3} hPa · 6시간차 ${d6} hPa`,
   btnStartFocus: (m, b) => `${m}/${b}분 시작`,
   btnPauseFocus: "일시정지",
   btnResumeFocus: "재개",
   btnReset: "초기화",
+  focusModeBreakBadge: (b) => `자동 휴식 (${b}분)`,
+  focusTodaySummary: (s, m) => `오늘 완료: ${s}회 (${m}분)`,
   caffeineOkHint: (clock) => `숙면을 위해 ${clock} 이후에는 카페인을 줄여보세요.`,
   caffeineWarnHint: (n) => `자제 시간대에 ${n}잔 기록되었습니다.`,
   streakBadge: (d) => `연속 ${d}일`,
+  chkDaylightFull: "아침 햇빛 (10분 이상)",
   chkCaffeineFull: "늦은 카페인 자제",
   chkCaffeineWithTime: (clock) => `${clock} 이후 카페인 OFF`,
   chkFocusFull: "집중 타이머 1회 완료",
@@ -896,7 +983,7 @@ const KO: I18nStrings = {
     "<strong>정보 안내:</strong> 생체리듬, 기압, 수분/카페인 기록, 대기질 및 눈 휴식 큐는 일상 참고용이며 의학적 조언이나 진단이 아닙니다.",
 
   hudHeaderP1: "1/3 컨디션",
-  hudHeaderBaroDetail: "1/3 12h 기압 & AQI",
+  hudHeaderBaroDetail: "1/3 12시간 기압 & 공기질",
   hudHeaderP2: (m) => `2/3 집중·휴식 | 오늘 ${m}분`,
   hudHeaderBreathe60: "2/3 60초 호흡 | 4-4-6",
   hudHeaderP3: (s) => `3/3 액션 | 연속 ${s}일`,
@@ -904,7 +991,7 @@ const KO: I18nStrings = {
   hudHeaderEyeRest: "20-20-20 눈 휴식",
   hudFooterP1: "[스크롤] 페이지 [탭] 기압상세 [홀드] 카드 [2x] 종료",
   hudFooterBaroDetail: "[탭/2x/스크롤] 컨디션(1/3) 복귀",
-  hudFooterP2: "[탭] 시작/정지 [홀드] 60초호흡 [2x] 종료",
+  hudFooterP2: "[탭] 시작/정지 [홀드] 호흡60초 [2x] 종료",
   hudFooterBreathe60: "[탭] 정지/재개 [홀드/2x] 집중 복귀",
   hudFooterP3: "[스크롤] 선택 [탭] 기록/+1 [홀드] 페이지 [2x] 종료",
   hudFooterCard: "[탭/2x] 복귀 [홀드] 집중 [스크롤] 페이지",
@@ -945,6 +1032,10 @@ const KO: I18nStrings = {
     RISING: "기압 상승세 - 안정화 추세",
     UNAVAILABLE: "기압 데이터 없음",
   },
+  hudSparkSpanLabel: (min, max) => `-12시간 (${min}-${max})`,
+  hudSparkNowLabel: "현재",
+  hudSparkSyncing: "12시간 추이 동기화 중...",
+  hudEyeRestSec: (s) => `남은 ${s}초`,
   hudAqiTier: {
     GOOD: "좋음",
     MODERATE: "보통",
@@ -1000,7 +1091,7 @@ const KO: I18nStrings = {
   menuPage3: "3/3 액션",
   menuSummaryCard: "요약 카드",
   menuBackExpanded: "기본 화면",
-  menuBaroDetail: "12h 기압상세",
+  menuBaroDetail: "12시간 기압상세",
   menuStartFocus: "집중 시작",
   menuPauseFocus: "일시정지",
   menuCyclePreset: "25/50/90 전환",

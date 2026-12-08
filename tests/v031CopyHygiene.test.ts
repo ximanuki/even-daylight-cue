@@ -14,8 +14,21 @@ import {
   startOrResumeTimer,
 } from "../src/focusCheckin";
 import { buildHudRenderFrame } from "../src/hudFormatter";
-import { drawOpticalGraphic, quantizeCanvasTo4Bit, type OpticalGraphicSpec } from "../src/g2Canvas";
-import { getStrings, SUPPORTED_LANGUAGES } from "../src/i18n";
+import {
+  drawOpticalGraphic,
+  fitCanvasFontSize,
+  quantizeCanvasTo4Bit,
+  type OpticalGraphicSpec,
+} from "../src/g2Canvas";
+import {
+  formatDurationHm,
+  formatHours,
+  formatMinutes,
+  formatPresetCycle,
+  formatSeconds,
+  getStrings,
+  SUPPORTED_LANGUAGES,
+} from "../src/i18n";
 import { createInitialPostureCueState, triggerPreviewEyeRest } from "../src/postureCue";
 import { computeAirQualitySnapshot, computeBarometricSnapshot } from "../src/pressureAir";
 import type { ForecastPayload, HudOverlayMode } from "../src/types";
@@ -78,7 +91,7 @@ function collectStringsFromObject(obj: Record<string, unknown>): string[] {
         [0, false, 0],
         [0, true, 0],
         [1, true, 1],
-        ["13:27", "3h 25m"],
+        ["13:27", "3時間25分"],
         ["06:40", 10],
       ];
       for (const args of samples) {
@@ -133,10 +146,12 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     const breathe = startBreathe60(t0);
 
     for (const lang of SUPPORTED_LANGUAGES) {
+      const s4 = formatSeconds(4, lang);
+      const s6 = formatSeconds(6, lang);
       const phaseCases: Array<[number, string, string]> = [
-        [1_500, "INHALE", "[← 4s] > ◎ 4s > → 6s"],
-        [5_500, "HOLD", "← 4s > [◎ 4s] > → 6s"],
-        [10_000, "EXHALE", "← 4s > ◎ 4s > [→ 6s]"],
+        [1_500, "INHALE", `[← ${s4}] > ◎ ${s4} > → ${s6}`],
+        [5_500, "HOLD", `← ${s4} > [◎ ${s4}] > → ${s6}`],
+        [10_000, "EXHALE", `← ${s4} > ◎ ${s4} > [→ ${s6}]`],
       ];
       for (const [offsetMs, expectedLabel, expectedBar] of phaseCases) {
         const frame = buildHudRenderFrame({
@@ -547,6 +562,143 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
           expect(row).not.toMatch(EMOJI_RE);
         }
       }
+    }
+  });
+
+  it("enforces v0.3.3 cultural time units (JA 秒/分/時間, ZH 秒/分/小时, KO 초/분/시간, Western s/m/h) while preserving 6m meters & hPa", () => {
+    // 1. Direct formatter unit checks
+    expect(formatSeconds(4, "ja")).toBe("4秒");
+    expect(formatSeconds(6, "zh")).toBe("6秒");
+    expect(formatSeconds(4, "ko")).toBe("4초");
+    expect(formatSeconds(4, "en")).toBe("4s");
+
+    expect(formatMinutes(10, "ja")).toBe("10分");
+    expect(formatMinutes(10, "zh")).toBe("10分");
+    expect(formatMinutes(10, "ko")).toBe("10분");
+    expect(formatMinutes(10, "de")).toBe("10m");
+
+    expect(formatHours(12, "ja")).toBe("12時間");
+    expect(formatHours(12, "zh")).toBe("12小时");
+    expect(formatHours(12, "ko")).toBe("12시간");
+    expect(formatHours(12, "fr")).toBe("12h");
+
+    const dur2h12 = (2 * 60 + 12) * 60_000;
+    const dur13h54 = (13 * 60 + 54) * 60_000;
+    expect(formatDurationHm(dur2h12, "ja")).toBe("2時間12分");
+    expect(formatDurationHm(dur13h54, "ja")).toBe("13時間54分");
+    expect(formatDurationHm(dur13h54, "zh")).toBe("13小时54分");
+    expect(formatDurationHm(dur13h54, "ko")).toBe("13시간54분");
+    for (const wLang of ["en", "de", "fr", "es", "it"] as const) {
+      expect(formatDurationHm(dur2h12, wLang)).toBe("2h 12m");
+      expect(formatDurationHm(dur13h54, wLang)).toBe("13h 54m");
+      expect(formatPresetCycle(25, 5, wLang)).toBe("25/5m");
+    }
+    expect(formatPresetCycle(25, 5, "ja")).toBe("25/5分");
+    expect(formatPresetCycle(25, 5, "zh")).toBe("25/5分");
+    expect(formatPresetCycle(25, 5, "ko")).toBe("25/5분");
+
+    // 2. Zero stray English time suffixes in JA HUD/Companion strings (while preserving 6m meters & hPa!)
+    const STRAY_EN_TIME_RE = /\b\d+s\b|\b60s\b|\b\d+\/\d+m\b|\b(?:3|6|12)h\b/;
+    const jaStrings = collectStringsFromObject(getStrings("ja") as unknown as Record<string, unknown>);
+    for (const s of jaStrings) {
+      expect(s, `Stray English time unit in JA string "${s}"`).not.toMatch(STRAY_EN_TIME_RE);
+    }
+    // Verify meters (6m先) and hPa stay untouched in JA
+    const ja = getStrings("ja");
+    expect(ja.hudBreakCueLine1).toContain("6m先");
+    expect(ja.hudFooterEyeRest).toContain("6m先");
+    expect(ja.hudEyeRestHeadline).toContain("6m先");
+    expect(ja.hudEyeRestHeadline).toContain("20秒");
+    expect(ja.companionPressureDeltas("+2.6", "+3.5")).toContain("hPa");
+
+    // 3. Verify rendered JA HUD frames (Day P1, Evening P1, Baro Detail, Break P2, Breathe, Card, EyeRest)
+    const forecast = makeTokyoForecast();
+    const barometric = computeBarometricSnapshot(forecast);
+    const airQuality = computeAirQualitySnapshot({
+      currentTimeSec: forecast.currentTimeSec,
+      usAqi: 38,
+      pm25: 7.4,
+    });
+    const loc = presetToLocation(findCityPreset("tokyo"));
+    const jstMidnightMs = Date.UTC(2026, 11, 7, 15, 0, 0);
+    const eveNowMs = jstMidnightMs + 16 * 3600_000 + 45 * 60_000; // 16:45 JST
+    const eveCirc = computeCircadianSnapshot(forecast, eveNowMs);
+    const running = startOrResumeTimer(createInitialFocusTimer(25), eveNowMs - 26 * 60_000);
+    const inBreak = reconcileTimer(running, eveNowMs).state;
+
+    const allModes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 }> = [
+      { overlay: "none", page: 0 },
+      { overlay: "baroDetail", page: 0 },
+      { overlay: "none", page: 1 },
+      { overlay: "breathe60", page: 1 },
+      { overlay: "none", page: 2 },
+      { overlay: "card", page: 0 },
+      { overlay: "eyeRest", page: 1 },
+    ];
+    for (const m of allModes) {
+      const frame = buildHudRenderFrame({
+        nowMs: eveNowMs,
+        language: "ja",
+        location: loc,
+        page: m.page,
+        overlay: m.overlay,
+        circadian: eveCirc,
+        barometric,
+        airQuality,
+        focusTimer: inBreak,
+        checkInStore: createInitialCheckInStore(),
+        waterGoalCups: 8,
+        breathe60: m.overlay === "breathe60" ? startBreathe60(eveNowMs - 5_000) : createInactiveBreathe60(),
+        postureCue:
+          m.overlay === "eyeRest"
+            ? triggerPreviewEyeRest(createInitialPostureCueState(), eveNowMs)
+            : createInitialPostureCueState(),
+        imuActive: false,
+        isWearing: true,
+        fetchedAtMs: eveNowMs,
+        isOffline: false,
+        statusBanner: "",
+      });
+      for (const box of frame.textBoxes) {
+        expect(box.content, `Stray EN time unit in JA ${m.overlay}:${m.page} "${box.content}"`).not.toMatch(
+          STRAY_EN_TIME_RE
+        );
+      }
+      for (const mi of frame.menuItems) {
+        expect(mi.itemName, `Stray EN time unit in JA menu "${mi.itemName}"`).not.toMatch(STRAY_EN_TIME_RE);
+      }
+      if (m.overlay === "none" && m.page === 0) {
+        const hero = frame.imageBoxes.find((b) => b.containerName === "p1_hero")?.graphic;
+        if (hero?.kind === "heroCountdown") {
+          expect(hero.bigText).toBe("13時間53分");
+        }
+      }
+      if (m.overlay === "card") {
+        const body = frame.textBoxes.find((b) => b.containerName === "card_body")?.content ?? "";
+        expect(body).toContain("13時間53分");
+        expect(body).toContain("/3時間");
+        expect(body).toContain("25/5分");
+      }
+    }
+
+    // 4. Verify Hero Canvas font auto-fit keeps wide CJK strings (13時間54分 / 13小时54分 / 13시간54分) inside 248px
+    const cjkWidthCtx = {
+      font: "",
+      measureText: (txt: string) => {
+        const m = /(\d+(?:\.\d+)?)px/.exec(cjkWidthCtx.font);
+        const px = m ? Number(m[1]) : 28;
+        // Approximate wide CJK glyphs at 1.0em and digits at 0.62em
+        let w = 0;
+        for (const ch of txt) w += ch.charCodeAt(0) > 127 ? px * 1.02 : px * 0.62;
+        return { width: w };
+      },
+    } as unknown as CanvasRenderingContext2D;
+
+    for (const wide of ["13時間54分", "13小时54分", "13시간54分"]) {
+      const fitted = fitCanvasFontSize(cjkWidthCtx, wide, 248, 28, 18, "bold");
+      expect(fitted).toBeGreaterThanOrEqual(18);
+      expect(fitted).toBeLessThanOrEqual(28);
+      expect(cjkWidthCtx.measureText(wide).width).toBeLessThanOrEqual(248);
     }
   });
 });

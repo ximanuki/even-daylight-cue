@@ -1,5 +1,5 @@
 import { getBreathe60Snapshot } from "./breathe60";
-import { formatDurationCompact, formatLocalClock } from "./circadian";
+import { formatLocalClock } from "./circadian";
 import {
   countCheckedItems,
   formatCountdownMMSS,
@@ -10,7 +10,14 @@ import {
   toLocalDateKey,
 } from "./focusCheckin";
 import { renderOpticalTilePng, type OpticalGraphicSpec } from "./g2Canvas";
-import { getStrings } from "./i18n";
+import {
+  formatDurationHm,
+  formatHours,
+  formatMinutes,
+  formatPresetCycle,
+  formatSeconds,
+  getStrings,
+} from "./i18n";
 import { getEyeRestRemainingMs } from "./postureCue";
 import { formatSignedDelta } from "./pressureAir";
 import type {
@@ -342,11 +349,11 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         ? "DONE"
         : snap.status === "paused"
           ? "PAUSE"
-          : `${snap.phaseSecondsLeft}s`;
+          : formatSeconds(snap.phaseSecondsLeft, language);
 
-    const inh = "← 4s";
-    const hld = "◎ 4s";
-    const exh = "→ 6s";
+    const inh = `← ${formatSeconds(4, language)}`;
+    const hld = `◎ ${formatSeconds(4, language)}`;
+    const exh = `→ ${formatSeconds(6, language)}`;
     const rhythmLine =
       snap.status === "completed"
         ? t.hudBreatheDone
@@ -378,7 +385,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         8,
         44,
         2,
-        `br60:${snap.status}:${snap.phase}:${snap.phaseSecondsLeft}`,
+        `br60:${language}:${snap.status}:${snap.phase}:${snap.phaseSecondsLeft}`,
         {
           kind: "breatheRing",
           width: 160,
@@ -467,12 +474,13 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
     imageBoxes.push(
-      makeTile(2, "eye_img", 16, 48, 2, `eye:${secLeft}`, {
+      makeTile(2, "eye_img", 16, 48, 2, `eye:${language}:${secLeft}`, {
         kind: "eyeRest",
         width: 240,
         height: 144,
         progress01,
         secondsLeft: secLeft,
+        secText: formatSeconds(secLeft, language),
       })
     );
     textBoxes.push({
@@ -526,14 +534,19 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     });
 
     const baroKey = barometric
-      ? `baro:${barometric.currentHpa}:${barometric.delta3h}:${barometric.delta6h}:${barometric.pressureHistory12h.join(",")}`
-      : "baro:empty";
+      ? `baro:${language}:${barometric.currentHpa}:${barometric.delta3h}:${barometric.delta6h}:${barometric.pressureHistory12h.join(",")}`
+      : `baro:${language}:empty`;
     imageBoxes.push(
       makeTile(2, "bd_baro", 0, 38, 2, baroKey, {
         kind: "baroSparkline",
         width: 288,
         height: 144,
         baro: barometric,
+        delta3Label: formatHours(3, language),
+        delta6Label: formatHours(6, language),
+        spanLabel: t.hudSparkSpanLabel,
+        nowLabel: sanitizeForGlasses(t.hudSparkNowLabel),
+        syncingLabel: sanitizeForGlasses(t.hudSparkSyncing),
       })
     );
 
@@ -624,18 +637,18 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     );
 
     const lightLine = circadian
-      ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationCompact(circadian.phaseCountdownMs)})`
+      ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
       : "Syncing...";
     const guardLine =
       barometric && barometric.currentHpa !== null
-        ? `${barometric.currentHpa.toFixed(1)}hPa (${formatSignedDelta(barometric.delta3h)}/3h ${t.hudPressureStatus[barometric.status]})`
+        ? `${barometric.currentHpa.toFixed(1)}hPa (${formatSignedDelta(barometric.delta3h)}/${formatHours(3, language)} ${t.hudPressureStatus[barometric.status]})`
         : "-- hPa";
     const airLine =
       airQuality && airQuality.usAqi !== null
         ? `AQI ${airQuality.usAqi} ${t.hudAqiTier[airQuality.tier]} | PM2.5 ${airQuality.pm25?.toFixed(1) ?? "--"}`
         : "AQI --";
     const modeStr = focusTimer.sessionMode === "break" ? t.hudBreakModeShort : t.hudFocusModeShort;
-    const focusLine = `${modeStr} ${timerMMSS} (${focusTimer.presetMinutes}/${breakMins}m) | ${t.hudWaterShort} ${todayEntry.waterCups}/${waterGoalCups}`;
+    const focusLine = `${modeStr} ${timerMMSS} (${formatPresetCycle(focusTimer.presetMinutes, breakMins, language)}) | ${t.hudWaterShort} ${todayEntry.waterCups}/${waterGoalCups}`;
 
     textBoxes.push({
       containerID: 3,
@@ -712,13 +725,13 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     );
 
     const heroTop = circadian ? getLocalizedPhaseLabel(circadian, language) : location.label;
-    const heroBig = circadian ? formatDurationCompact(circadian.phaseCountdownMs) : "--";
+    const heroBig = circadian ? formatDurationHm(circadian.phaseCountdownMs, language) : "--";
     const heroSub = circadian
       ? circadian.isPastCaffeineCutoff
         ? t.hudHeroCafAfter
         : t.hudHeroCafBefore(
             formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds),
-            formatDurationCompact(circadian.caffeineCountdownMs)
+            formatDurationHm(circadian.caffeineCountdownMs, language)
           )
       : t.syncWaiting;
     imageBoxes.push(
@@ -813,7 +826,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     const offHead = !isWearing && Boolean(focusTimer.pausedByRemove);
     const ringCenter =
       focusTimer.status === "idle"
-        ? `${focusTimer.presetMinutes}m`
+        ? formatMinutes(focusTimer.presetMinutes, language)
         : `${Math.round(focusProgress01 * 100)}%`;
     const ringSub = offHead
       ? t.hudWearingOff
@@ -890,7 +903,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     });
 
     const metaLines: string[] = [
-      `${focusTimer.presetMinutes}/${breakMins}m`,
+      formatPresetCycle(focusTimer.presetMinutes, breakMins, language),
       offHead ? t.hudWearingOff : imuActive ? t.hudImuActive : `${t.hudConstellationLabel} ${checkedCount}/3`,
     ];
     textBoxes.push({

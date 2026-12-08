@@ -7,7 +7,7 @@ import {
   togglePauseBreathe60,
 } from "./breathe60";
 import { CITY_PRESETS, findCityPreset, makeLocationKey, presetToLocation } from "./cities";
-import { computeCircadianSnapshot, formatDurationCompact, formatLocalClock } from "./circadian";
+import { computeCircadianSnapshot, formatLocalClock } from "./circadian";
 import {
   adjustWaterCups,
   applyWearingStatusToTimer,
@@ -30,6 +30,9 @@ import {
 } from "./focusCheckin";
 import { renderOpticalTileToCompanionCanvas } from "./g2Canvas";
 import {
+  formatDurationHm,
+  formatMinutes,
+  formatPresetCycle,
   getStrings,
   isSupportedLanguage,
   LANGUAGE_NAMES,
@@ -420,19 +423,23 @@ function handlePage3ListAction(index: number): void {
 }
 
 function handleToggleFocusTimer(): void {
-  const now = Date.now();
+  const now = appNowMs();
   const prevStatus = focusTimer.status;
   focusTimer = toggleStartPauseTimer(focusTimer, now);
   saveFocusTimer(focusTimer);
   syncImuLifecycle();
+  const t = getStrings(prefs.language);
   const brk = getBreakMinutesForPreset(focusTimer.presetMinutes);
-  const modeLabel = focusTimer.sessionMode === "break" ? `Break ${brk}m` : `Focus ${focusTimer.presetMinutes}m`;
+  const modeLabel =
+    focusTimer.sessionMode === "break"
+      ? `${t.hudBreakModeShort} ${formatMinutes(brk, prefs.language)}`
+      : `${t.hudFocusModeShort} ${formatMinutes(focusTimer.presetMinutes, prefs.language)}`;
   flashBanner(
     focusTimer.status === "running"
       ? prevStatus === "paused"
-        ? `${modeLabel} resumed`
+        ? `${modeLabel} (${t.btnResumeFocus})`
         : modeLabel
-      : `${modeLabel} paused`
+      : `${modeLabel} (${t.btnPauseFocus})`
   );
 }
 
@@ -441,14 +448,16 @@ function handleSkipBreak(): void {
   focusTimer = skipBreak(focusTimer);
   saveFocusTimer(focusTimer);
   syncImuLifecycle();
-  flashBanner(`Focus ${focusTimer.presetMinutes}m ready`);
+  const t = getStrings(prefs.language);
+  flashBanner(`${t.hudFocusModeShort} ${formatMinutes(focusTimer.presetMinutes, prefs.language)}`);
 }
 
 function handleResetFocusTimer(): void {
   focusTimer = resetTimer(focusTimer);
   saveFocusTimer(focusTimer);
   syncImuLifecycle();
-  flashBanner(`Reset (${focusTimer.presetMinutes}m)`);
+  const t = getStrings(prefs.language);
+  flashBanner(`${t.btnReset} (${formatMinutes(focusTimer.presetMinutes, prefs.language)})`);
 }
 
 function handleSelectPreset(preset: FocusPresetMinutes): void {
@@ -456,7 +465,7 @@ function handleSelectPreset(preset: FocusPresetMinutes): void {
   saveFocusTimer(focusTimer);
   syncImuLifecycle();
   const brk = getBreakMinutesForPreset(preset);
-  flashBanner(`Cycle: ${preset}/${brk}m`);
+  flashBanner(formatPresetCycle(preset, brk, prefs.language));
 }
 
 function handleCyclePreset(): void {
@@ -464,7 +473,7 @@ function handleCyclePreset(): void {
   saveFocusTimer(focusTimer);
   syncImuLifecycle();
   const brk = getBreakMinutesForPreset(focusTimer.presetMinutes);
-  flashBanner(`Cycle: ${focusTimer.presetMinutes}/${brk}m`);
+  flashBanner(formatPresetCycle(focusTimer.presetMinutes, brk, prefs.language));
 }
 
 function onFocusBlockCompleted(nowMs: number): void {
@@ -772,6 +781,12 @@ function applyStaticLocalization(): void {
   document.getElementById("labelUsAqi")!.textContent = t.labelUsAqi;
   document.getElementById("disclaimerInline")!.textContent = t.disclaimerInline;
   elBtnTimerReset.textContent = t.btnReset;
+  document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
+    const val = Number(btn.dataset.preset) as FocusPresetMinutes;
+    if (val === 25 || val === 50 || val === 90) {
+      btn.textContent = formatPresetCycle(val, getBreakMinutesForPreset(val), prefs.language);
+    }
+  });
   document.getElementById("dailyRhythmHeader")!.textContent = t.dailyRhythmHeader;
   document.getElementById("chkDaylightText")!.textContent = t.chkDaylightFull;
   document.getElementById("chkCaffeineText")!.textContent = t.chkCaffeineFull;
@@ -879,18 +894,18 @@ function renderAll(): void {
       : circadian.isPostSunsetWindDown
         ? t.hudPhasePostSunset
         : t.hudPhase[circadian.phase];
-    elCircadianCountdown.textContent = formatDurationCompact(circadian.phaseCountdownMs);
+    elCircadianCountdown.textContent = formatDurationHm(circadian.phaseCountdownMs, prefs.language);
     elCircadianGuidance.textContent = circadian.isPostSunsetWindDown
       ? `${t.hudEveningCueLine1} · ${t.hudEveningCueLine2(formatLocalClock(circadian.nextSunriseMs, circadian.utcOffsetSeconds))}`
       : circadian.isPreSunrise
         ? `${t.hudPreDawnCueLine1} · ${t.hudPreDawnCueLine2(formatLocalClock(circadian.sunriseMs, circadian.utcOffsetSeconds), circadian.recommendedLightMinutes)}`
         : `${t.hudOutLight(circadian.recommendedLightMinutes)} · ${t.hudCloudLabel} ${circadian.cloudCoverPct}%`;
-    elMetricMorningLight.textContent = `~${circadian.recommendedLightMinutes}m (${circadian.cloudCoverPct}% · UV ${circadian.uvIndex.toFixed(1)})`;
+    elMetricMorningLight.textContent = `~${formatMinutes(circadian.recommendedLightMinutes, prefs.language)} (${circadian.cloudCoverPct}% · UV ${circadian.uvIndex.toFixed(1)})`;
     elMetricDeepWork.textContent = `${formatLocalClock(circadian.morningEndMs, circadian.utcOffsetSeconds)}–${formatLocalClock(circadian.deepWorkEndMs, circadian.utcOffsetSeconds)}`;
     const cutoffClock = formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds);
     elMetricCaffeine.textContent = circadian.isPastCaffeineCutoff
       ? `${cutoffClock}〜 (${t.hudCafPast})`
-      : `${cutoffClock} (${t.hudCafIn(formatDurationCompact(circadian.caffeineCountdownMs))})`;
+      : `${cutoffClock} (${t.hudCafIn(formatDurationHm(circadian.caffeineCountdownMs, prefs.language))})`;
     document.getElementById("chkCaffeineText")!.textContent = t.chkCaffeineWithTime(cutoffClock);
     elMetricSolarLabel.textContent =
       circadian.solarEventLabel === "Sunset" ? t.metricSunset : t.metricNextSunrise;
@@ -898,7 +913,7 @@ function renderAll(): void {
       circadian.solarEventLabel === "Sunset"
         ? formatLocalClock(circadian.sunsetMs, circadian.utcOffsetSeconds)
         : formatLocalClock(circadian.nextSunriseMs, circadian.utcOffsetSeconds);
-    elMetricSolar.textContent = `${solarClock} (${formatDurationCompact(circadian.solarCountdownMs)})`;
+    elMetricSolar.textContent = `${solarClock} (${formatDurationHm(circadian.solarCountdownMs, prefs.language)})`;
   } else {
     elCircadianPhaseBadge.textContent = isOffline ? "OFFLINE" : "SYNCING";
     elCircadianCountdown.textContent = "--";
@@ -918,7 +933,10 @@ function renderAll(): void {
             : "");
     elPressureCurrent.textContent =
       barometric.currentHpa !== null ? `${barometric.currentHpa.toFixed(1)} hPa` : "-- hPa";
-    elPressureDeltas.textContent = `Δ3h ${formatSignedDelta(barometric.delta3h)} hPa · Δ6h ${formatSignedDelta(barometric.delta6h)} hPa`;
+    elPressureDeltas.textContent = t.companionPressureDeltas(
+      formatSignedDelta(barometric.delta3h),
+      formatSignedDelta(barometric.delta6h)
+    );
     elPressureCue.textContent = t.hudPressureCue[barometric.status];
   }
 

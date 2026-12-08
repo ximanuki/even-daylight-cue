@@ -11,10 +11,37 @@ import type {
   FocusTimerStatus,
 } from "./types";
 
+const CJK_SANS_FONT =
+  '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "PingFang SC", "Apple SD Gothic Neo", sans-serif';
+
 /** 4-bit 16-level grayscale palette (0..15 -> 0..255 step 17). */
 function gray(level: number): string {
   const c = Math.max(0, Math.min(15, Math.round(level))) * 17;
   return `rgb(${c},${c},${c})`;
+}
+
+/**
+ * Dynamically shrink font size from `startPx` down to `minPx` until `ctx.measureText(text).width <= maxWidth`.
+ * Keeps wide CJK duration strings (e.g., "13時間54分", "13小时54分", "13시간54분") crisp without clipping.
+ */
+export function fitCanvasFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  startPx: number,
+  minPx: number,
+  weight: string = "bold"
+): number {
+  let size = startPx;
+  while (size > minPx) {
+    ctx.font = `${weight} ${size}px ${CJK_SANS_FONT}`;
+    if (ctx.measureText(text).width <= maxWidth) {
+      return size;
+    }
+    size = Math.max(minPx, Number((size - 1).toFixed(1)));
+  }
+  ctx.font = `${weight} ${minPx}px ${CJK_SANS_FONT}`;
+  return minPx;
 }
 
 /** Quantize every pixel of an HTMLCanvasElement to exact 16-level grayscale on #000000 black. */
@@ -104,6 +131,11 @@ export type OpticalGraphicSpec =
       width: number;
       height: number;
       baro: BarometricSnapshot | null;
+      delta3Label?: string;
+      delta6Label?: string;
+      spanLabel?: (min: string, max: string) => string;
+      nowLabel?: string;
+      syncingLabel?: string;
     }
   | {
       kind: "aqiGauge";
@@ -167,6 +199,7 @@ export type OpticalGraphicSpec =
       height: number;
       progress01: number;
       secondsLeft: number;
+      secText?: string;
     };
 
 /** Pure helper: normalize 12h pressure history into [0..1] y-coordinates for sparkline rendering. */
@@ -218,7 +251,17 @@ export function drawOpticalGraphic(
       );
       break;
     case "baroSparkline":
-      drawBaroSparkline(ctx, w, h, spec.baro);
+      drawBaroSparkline(
+        ctx,
+        w,
+        h,
+        spec.baro,
+        spec.delta3Label ?? "3h",
+        spec.delta6Label ?? "6h",
+        spec.spanLabel,
+        spec.nowLabel ?? "NOW",
+        spec.syncingLabel ?? "12h trend syncing..."
+      );
       break;
     case "aqiGauge":
       drawAqiRadialMeter(ctx, w, h, spec.air, spec.tierText);
@@ -275,7 +318,7 @@ export function drawOpticalGraphic(
       );
       break;
     case "eyeRest":
-      drawEyeRestTarget(ctx, w, h, spec.progress01, spec.secondsLeft);
+      drawEyeRestTarget(ctx, w, h, spec.progress01, spec.secondsLeft, spec.secText);
       break;
   }
 }
@@ -460,26 +503,27 @@ function drawHeroCountdown(
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
 
+  const maxW = w - 30;
   if (topLabel) {
     ctx.fillStyle = gray(10);
-    ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(topLabel, 20, 17, w - 30);
+    fitCanvasFontSize(ctx, topLabel, maxW, 12, 10, "bold");
+    ctx.fillText(topLabel, 20, 17, maxW);
 
     ctx.fillStyle = gray(15);
-    ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(bigText, 20, h * 0.52, w - 30);
+    fitCanvasFontSize(ctx, bigText, maxW, 28, 18, "bold");
+    ctx.fillText(bigText, 20, h * 0.52, maxW);
 
     ctx.fillStyle = gray(9);
-    ctx.font = "11.5px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(subText, 20, h - 13, w - 30);
+    fitCanvasFontSize(ctx, subText, maxW, 11.5, 9.5, "600");
+    ctx.fillText(subText, 20, h - 13, maxW);
   } else {
     ctx.fillStyle = gray(15);
-    ctx.font = "bold 30px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(bigText, 20, h * 0.42, w - 30);
+    fitCanvasFontSize(ctx, bigText, maxW, 30, 18, "bold");
+    ctx.fillText(bigText, 20, h * 0.42, maxW);
 
     ctx.fillStyle = gray(9);
-    ctx.font = "12.5px monospace";
-    ctx.fillText(subText, 20, h * 0.78, w - 30);
+    fitCanvasFontSize(ctx, subText, maxW, 12.5, 9.5, "600");
+    ctx.fillText(subText, 20, h * 0.78, maxW);
   }
   ctx.textBaseline = "alphabetic";
 }
@@ -582,23 +626,29 @@ function drawBaroSparkline(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  baro: BarometricSnapshot | null
+  baro: BarometricSnapshot | null,
+  delta3Label = "3h",
+  delta6Label = "6h",
+  spanLabel?: (min: string, max: string) => string,
+  nowLabel = "NOW",
+  syncingLabel = "12h trend syncing..."
 ): void {
   drawFrameBorder(ctx, w, h, baro?.status === "DROP_ALERT" ? 8 : 3);
 
   const curStr = baro?.currentHpa != null ? `${baro.currentHpa.toFixed(1)} hPa` : "-- hPa";
-  const d3Str = `3h ${formatSignedDelta(baro?.delta3h ?? null)}`;
-  const d6Str = `6h ${formatSignedDelta(baro?.delta6h ?? null)}`;
+  const d3Str = `${delta3Label} ${formatSignedDelta(baro?.delta3h ?? null)}`;
+  const d6Str = `${delta6Label} ${formatSignedDelta(baro?.delta6h ?? null)}`;
+  const deltaPair = `${d3Str} | ${d6Str}`;
 
   ctx.fillStyle = gray(15);
-  ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, sans-serif";
+  fitCanvasFontSize(ctx, curStr, 108, 18.5, 14, "bold");
   ctx.textAlign = "left";
-  ctx.fillText(curStr, 12, 26);
+  ctx.fillText(curStr, 10, 25, 108);
 
   ctx.fillStyle = baro?.status === "DROP_ALERT" ? gray(14) : gray(9);
-  ctx.font = "bold 12px monospace";
+  fitCanvasFontSize(ctx, deltaPair, w - 130, 11.5, 9, "bold");
   ctx.textAlign = "right";
-  ctx.fillText(`${d3Str} | ${d6Str}`, w - 10, 24);
+  ctx.fillText(deltaPair, w - 10, 24, w - 130);
 
   const plotX = 14;
   const plotY = 40;
@@ -618,9 +668,9 @@ function drawBaroSparkline(
   const series = baro?.pressureHistory12h ?? [];
   if (series.length < 2) {
     ctx.fillStyle = gray(7);
-    ctx.font = "12px monospace";
+    ctx.font = `12px ${CJK_SANS_FONT}`;
     ctx.textAlign = "center";
-    ctx.fillText("12h trend syncing...", w / 2, plotY + plotH / 2);
+    ctx.fillText(syncingLabel, w / 2, plotY + plotH / 2, w - 24);
     return;
   }
 
@@ -658,12 +708,15 @@ function drawBaroSparkline(
   ctx.arc(last.x, last.y, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
+  const spanText = spanLabel
+    ? spanLabel(min.toFixed(0), max.toFixed(0))
+    : `-12h (${min.toFixed(0)}-${max.toFixed(0)})`;
   ctx.fillStyle = gray(7);
-  ctx.font = "11px monospace";
+  ctx.font = `600 10.5px ${CJK_SANS_FONT}`;
   ctx.textAlign = "left";
-  ctx.fillText(`-12h (${min.toFixed(0)}-${max.toFixed(0)})`, 12, h - 8);
+  ctx.fillText(spanText, 12, h - 8, w - 72);
   ctx.textAlign = "right";
-  ctx.fillText("NOW", w - 12, h - 8);
+  ctx.fillText(nowLabel, w - 12, h - 8, 56);
 }
 
 function drawAqiRadialMeter(
@@ -1360,7 +1413,7 @@ function drawBreatheCharacter(
           ? 14
           : 15;
   const labelText = subLabel || "4s";
-  ctx.font = "600 14px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.font = `600 13.5px ${CJK_SANS_FONT}`;
   const measuredW = Math.ceil(ctx.measureText(labelText).width);
   const iconW = 14;
   const gap = 6;
@@ -1384,7 +1437,8 @@ function drawEyeRestTarget(
   w: number,
   h: number,
   progress01: number,
-  secondsLeft: number
+  secondsLeft: number,
+  secText?: string
 ): void {
   drawFrameBorder(ctx, w, h, 5);
   const cx = w / 2;
@@ -1411,11 +1465,12 @@ function drawEyeRestTarget(
   ctx.quadraticCurveTo(cx, cy + 24, cx - 34, cy);
   ctx.stroke();
 
+  const label = secText ?? `${secondsLeft}s`;
   ctx.fillStyle = gray(15);
-  ctx.font = "bold 18px monospace";
+  fitCanvasFontSize(ctx, label, 56, 17, 12, "bold");
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`${secondsLeft}s`, cx, cy);
+  ctx.fillText(label, cx, cy, 56);
   ctx.textBaseline = "alphabetic";
 
   ctx.fillStyle = gray(9);
