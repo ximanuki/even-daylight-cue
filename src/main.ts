@@ -99,6 +99,11 @@ let statusBanner = "";
 let bannerTimeout: ReturnType<typeof setTimeout> | null = null;
 let lastMirrorSignature = "";
 let mirrorSelectedListIndex = 0;
+let qaNowOffsetMs = 0;
+
+function appNowMs(): number {
+  return Date.now() + qaNowOffsetMs;
+}
 
 // DOM references
 const elAppTitle = document.getElementById("appTitle")!;
@@ -208,7 +213,7 @@ function syncImuLifecycle(): void {
   void hudController.setImuEnabled(shouldRunImu);
 }
 
-function getCurrentCircadian(nowMs = Date.now()): CircadianSnapshot | null {
+function getCurrentCircadian(nowMs = appNowMs()): CircadianSnapshot | null {
   const cache = getMatchingCache();
   return cache ? computeCircadianSnapshot(cache.forecast, nowMs, prefs) : null;
 }
@@ -255,10 +260,10 @@ function toggleViewMode(): void {
 
 function openBreathe60(): void {
   baroDetailOpen = false;
-  if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, Date.now());
-  breathe60 = startBreathe60(Date.now());
+  if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, appNowMs());
+  breathe60 = startBreathe60(appNowMs());
   syncImuLifecycle();
-  log("Started 60s optical breathing pacer (4-4-6).");
+  log("Started 60s breathing reset (4-4-6).");
   renderAll();
 }
 
@@ -340,7 +345,7 @@ function handleLongPressReleaseAction(_source?: EventSourceType): void {
 }
 
 function toggleCheckIn(item: CheckInItemKey): void {
-  const todayKey = toLocalDateKey(Date.now());
+  const todayKey = toLocalDateKey(appNowMs());
   checkInStore = toggleCheckInItem(checkInStore, todayKey, item);
   saveCheckInStore(checkInStore);
   const t = getStrings(prefs.language);
@@ -355,7 +360,7 @@ function toggleCheckIn(item: CheckInItemKey): void {
 }
 
 function handleAdjustWater(delta: number): void {
-  const todayKey = toLocalDateKey(Date.now());
+  const todayKey = toLocalDateKey(appNowMs());
   checkInStore = adjustWaterCups(checkInStore, todayKey, delta);
   saveCheckInStore(checkInStore);
   const cups = getTodayEntry(checkInStore, todayKey).waterCups;
@@ -364,7 +369,7 @@ function handleAdjustWater(delta: number): void {
 }
 
 function handleLogCoffee(): void {
-  const now = Date.now();
+  const now = appNowMs();
   const todayKey = toLocalDateKey(now);
   const circ = getCurrentCircadian(now);
   const pastCutoff = Boolean(circ?.isPastCaffeineCutoff);
@@ -373,16 +378,19 @@ function handleLogCoffee(): void {
   const entry = getTodayEntry(checkInStore, todayKey);
   const t = getStrings(prefs.language);
   flashBanner(
-    pastCutoff ? `${t.hudCafShort}: ${entry.caffeineCups} (${t.hudCafPast})` : `Coffee: ${entry.caffeineCups}`
+    pastCutoff
+      ? `${t.hudCoffeeShort}: ${entry.caffeineCups} (${t.hudCafPast})`
+      : `${t.hudCoffeeShort}: ${entry.caffeineCups}`
   );
 }
 
 function handleDecrementCoffee(): void {
-  const todayKey = toLocalDateKey(Date.now());
+  const todayKey = toLocalDateKey(appNowMs());
   checkInStore = decrementCaffeineCup(checkInStore, todayKey);
   saveCheckInStore(checkInStore);
   const entry = getTodayEntry(checkInStore, todayKey);
-  flashBanner(`Coffee: ${entry.caffeineCups}`);
+  const t = getStrings(prefs.language);
+  flashBanner(`${t.hudCoffeeShort}: ${entry.caffeineCups}`);
 }
 
 function handlePage3ListAction(index: number): void {
@@ -478,7 +486,7 @@ function onBreakCompleted(): void {
 }
 
 function reconcileTimersNow(): void {
-  const now = Date.now();
+  const now = appNowMs();
   const res = reconcileTimer(focusTimer, now);
   if (res.state !== focusTimer) {
     focusTimer = res.state;
@@ -753,6 +761,7 @@ function applyStaticLocalization(): void {
   document.getElementById("dtDeepWork")!.textContent = t.metricDeepWork;
   document.getElementById("dtCaffeine")!.textContent = t.metricCaffeine;
   document.getElementById("caffeineAnchorLabel")!.textContent = t.caffeineAnchorLabel;
+  document.getElementById("caffeineAnchorNote")!.textContent = t.caffeineAnchorNote;
   document.getElementById("optSunset3")!.textContent = t.caffeineOptSunset3;
   document.getElementById("optSunset2")!.textContent = t.caffeineOptSunset2;
   document.getElementById("optSunset4")!.textContent = t.caffeineOptSunset4;
@@ -767,6 +776,7 @@ function applyStaticLocalization(): void {
   document.getElementById("chkDaylightText")!.textContent = t.chkDaylightFull;
   document.getElementById("chkCaffeineText")!.textContent = t.chkCaffeineFull;
   document.getElementById("chkFocusText")!.textContent = t.chkFocusFull;
+  document.getElementById("checkinFocusHint")!.textContent = t.checkinFocusHint;
   document.getElementById("hydrationTitle")!.textContent = t.hydrationTitle;
   document.getElementById("hydrationGoalLabel")!.textContent = t.hydrationGoalLabel;
   document.getElementById("caffeineTitle")!.textContent = t.caffeineTitle;
@@ -785,7 +795,8 @@ function applyStaticLocalization(): void {
 }
 
 function renderAll(): void {
-  const nowMs = Date.now();
+  const nowMs = appNowMs();
+  const realNowMs = Date.now();
   const t = getStrings(prefs.language);
   const overlay = activeOverlayMode();
   const cache = getMatchingCache();
@@ -851,7 +862,7 @@ function renderAll(): void {
   if (isFetching) {
     elFreshnessSummary.textContent = t.syncRefreshing;
   } else if (cache) {
-    const ageMin = Math.max(0, Math.round((nowMs - cache.fetchedAtMs) / 60_000));
+    const ageMin = Math.max(0, Math.round((realNowMs - cache.fetchedAtMs) / 60_000));
     elFreshnessSummary.textContent = isOffline
       ? t.syncOfflineCached(ageMin)
       : ageMin === 0
@@ -869,12 +880,18 @@ function renderAll(): void {
         ? t.hudPhasePostSunset
         : t.hudPhase[circadian.phase];
     elCircadianCountdown.textContent = formatDurationCompact(circadian.phaseCountdownMs);
-    elCircadianGuidance.textContent = `${t.hudOutLight(circadian.recommendedLightMinutes)} · ${t.hudCloudLabel} ${circadian.cloudCoverPct}%`;
+    elCircadianGuidance.textContent = circadian.isPostSunsetWindDown
+      ? `${t.hudEveningCueLine1} · ${t.hudEveningCueLine2(formatLocalClock(circadian.nextSunriseMs, circadian.utcOffsetSeconds))}`
+      : circadian.isPreSunrise
+        ? `${t.hudPreDawnCueLine1} · ${t.hudPreDawnCueLine2(formatLocalClock(circadian.sunriseMs, circadian.utcOffsetSeconds), circadian.recommendedLightMinutes)}`
+        : `${t.hudOutLight(circadian.recommendedLightMinutes)} · ${t.hudCloudLabel} ${circadian.cloudCoverPct}%`;
     elMetricMorningLight.textContent = `~${circadian.recommendedLightMinutes}m (${circadian.cloudCoverPct}% · UV ${circadian.uvIndex.toFixed(1)})`;
     elMetricDeepWork.textContent = `${formatLocalClock(circadian.morningEndMs, circadian.utcOffsetSeconds)}–${formatLocalClock(circadian.deepWorkEndMs, circadian.utcOffsetSeconds)}`;
+    const cutoffClock = formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds);
     elMetricCaffeine.textContent = circadian.isPastCaffeineCutoff
-      ? `${t.hudCafPast} (${formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds)})`
-      : `${formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds)} (${t.hudCafIn(formatDurationCompact(circadian.caffeineCountdownMs))})`;
+      ? `${cutoffClock}〜 (${t.hudCafPast})`
+      : `${cutoffClock} (${t.hudCafIn(formatDurationCompact(circadian.caffeineCountdownMs))})`;
+    document.getElementById("chkCaffeineText")!.textContent = t.chkCaffeineWithTime(cutoffClock);
     elMetricSolarLabel.textContent =
       circadian.solarEventLabel === "Sunset" ? t.metricSunset : t.metricNextSunrise;
     const solarClock =
@@ -1256,6 +1273,13 @@ async function boot(): Promise<void> {
   // Optional URL query overrides for deterministic simulator QA
   try {
     const qp = new URLSearchParams(window.location.search);
+    const qNow = qp.get("now");
+    if (qNow) {
+      const parsed = Date.parse(qNow);
+      if (Number.isFinite(parsed)) {
+        qaNowOffsetMs = parsed - Date.now();
+      }
+    }
     const qLang = qp.get("lang");
     if (isSupportedLanguage(qLang)) {
       prefs = { ...prefs, language: qLang };
@@ -1266,15 +1290,15 @@ async function boot(): Promise<void> {
     }
     const qPreview = qp.get("preview");
     if (qPreview === "eyeRest") {
-      postureCue = triggerPreviewEyeRest(postureCue, Date.now());
+      postureCue = triggerPreviewEyeRest(postureCue, appNowMs());
     } else if (qPreview === "baroDetail") {
       prefs = { ...prefs, activePage: 0, viewMode: "expanded" };
       baroDetailOpen = true;
     } else if (qPreview === "breathe60") {
       prefs = { ...prefs, activePage: 1, viewMode: "expanded" };
-      breathe60 = startBreathe60(Date.now());
+      breathe60 = startBreathe60(appNowMs());
     } else if (qPreview === "break") {
-      const now = Date.now();
+      const now = appNowMs();
       const brkMs = getBreakMinutesForPreset(focusTimer.presetMinutes) * 60_000;
       prefs = { ...prefs, activePage: 1, viewMode: "expanded" };
       focusTimer = {

@@ -407,7 +407,8 @@ function drawSolarHorizonArc(
     ctx.arc(sun.x, sun.y, 5, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    const moonX = rawSolarT < 0 ? leftX + 22 : rightX - 22;
+    // Tuck night orb cleanly into the open gap between CAF clock and Sunrise/Sunset clocks
+    const moonX = rawSolarT < 0 ? 78 : 212;
     const moonY = horizonY + 11;
     ctx.strokeStyle = gray(10);
     ctx.lineWidth = 2;
@@ -426,7 +427,7 @@ function drawSolarHorizonArc(
   ctx.fillText(riseClk, 10, h - 8);
   ctx.textAlign = "center";
   ctx.fillStyle = gray(8);
-  ctx.fillText(`CAF ${cafClk}`, w / 2, h - 8);
+  ctx.fillText(`CAF ~${cafClk}`, w / 2, h - 8);
   ctx.textAlign = "right";
   ctx.fillStyle = gray(10);
   ctx.fillText(setClk, w - 10, h - 8);
@@ -493,9 +494,9 @@ function drawCompactBaroAqiPill(
     baro?.delta3h == null
       ? ""
       : baro.delta3h <= -0.5
-        ? ` v${formatSignedDelta(baro.delta3h)}`
+        ? ` ↓${formatSignedDelta(baro.delta3h)}`
         : baro.delta3h >= 0.5
-          ? ` ^${formatSignedDelta(baro.delta3h)}`
+          ? ` ↑${formatSignedDelta(baro.delta3h)}`
           : ` ${formatSignedDelta(baro.delta3h)}`;
 
   ctx.textBaseline = "middle";
@@ -506,7 +507,7 @@ function drawCompactBaroAqiPill(
 
   if (deltaArrow) {
     ctx.fillStyle = isAlert ? gray(15) : gray(11);
-    ctx.font = "bold 12px monospace";
+    ctx.font = "bold 12.5px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(deltaArrow.trim(), 114, 21, 66);
   }
 
@@ -1034,16 +1035,16 @@ function drawBreatheRing(
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Center localized phase label + remaining phase seconds
+  // Center English phase label (INHALE / HOLD / EXHALE) + remaining phase seconds
   ctx.fillStyle = gray(15);
-  ctx.font = "bold 17px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.font = "bold 15px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, cx, cy - 8, maxR * 1.6);
+  ctx.fillText(label, cx, cy - 8, maxR * 1.55);
 
   ctx.fillStyle = gray(10);
   ctx.font = "bold 12px monospace";
-  ctx.fillText(subLabel, cx, cy + 12, maxR * 1.5);
+  ctx.fillText(subLabel, cx, cy + 11, maxR * 1.45);
   ctx.textBaseline = "alphabetic";
 }
 

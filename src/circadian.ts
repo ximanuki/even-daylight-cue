@@ -239,7 +239,7 @@ export function computeCircadianSnapshot(
     phaseLabel = "SUNSET APPROACH";
     phaseCountdownMs = Math.max(0, sunsetMs - nowMs);
     phaseCountdownLabel = `Sunset in ${formatDurationCompact(phaseCountdownMs)}`;
-    guidance = "Past caffeine cutoff — switch to water/decaf & wrap deep tasks";
+    guidance = "Avoid caffeine now for better sleep — switch to water/decaf";
   } else {
     phase = "SUNSET";
     phaseLabel = "POST-SUNSET WIND-DOWN";
@@ -250,8 +250,8 @@ export function computeCircadianSnapshot(
 
   const cutoffClock = formatLocalClock(caffeineCutoffMs, forecast.utcOffsetSeconds);
   const caffeineCue = isPastCaffeineCutoff
-    ? `Past cutoff (${cutoffClock}) - skip caffeine now`
-    : `Cutoff at ${cutoffClock} (in ${formatDurationCompact(caffeineCountdownMs)})`;
+    ? `Avoid caffeine after ${cutoffClock} for better sleep`
+    : `Caffeine OK until ${cutoffClock} (in ${formatDurationCompact(caffeineCountdownMs)})`;
 
   const solarEventLabel: "Sunset" | "Next Sunrise" =
     isPreSunrise || isPostSunsetWindDown ? "Next Sunrise" : "Sunset";

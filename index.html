@@ -91,7 +91,7 @@
               <dd id="metricDeepWork">--</dd>
             </div>
             <div>
-              <dt id="dtCaffeine">Caffeine Cutoff</dt>
+              <dt id="dtCaffeine">Avoid Caffeine After</dt>
               <dd id="metricCaffeine">--</dd>
             </div>
             <div>
@@ -128,16 +128,19 @@
           </div>
 
           <div class="caffeine-settings">
-            <label for="caffeineAnchorSelect" id="caffeineAnchorLabel">Caffeine Anchor</label>
+            <label for="caffeineAnchorSelect" id="caffeineAnchorLabel">Sleep-Friendly Caffeine Rule</label>
             <select id="caffeineAnchorSelect">
               <option value="sunset:180" id="optSunset3">3h before sunset (default)</option>
               <option value="sunset:120" id="optSunset2">2h before sunset</option>
               <option value="sunset:240" id="optSunset4">4h before sunset</option>
-              <option value="bedtime:22" id="optBed22">Bedtime 22:00 (cutoff 13:00)</option>
-              <option value="bedtime:23" id="optBed23">Bedtime 23:00 (cutoff 14:00)</option>
-              <option value="bedtime:24" id="optBed24">Bedtime 00:00 (cutoff 15:00)</option>
+              <option value="bedtime:22" id="optBed22">Bedtime 22:00 (avoid after 13:00)</option>
+              <option value="bedtime:23" id="optBed23">Bedtime 23:00 (avoid after 14:00)</option>
+              <option value="bedtime:24" id="optBed24">Bedtime 00:00 (avoid after 15:00)</option>
             </select>
           </div>
+          <p class="setting-note" id="caffeineAnchorNote">
+            To protect sleep quality, avoid caffeine after this time.
+          </p>
         </article>
 
         <!-- Page 2: Focus & Auto-Break + 60s Optical Breathing + Hardware Sensors -->
@@ -207,17 +210,20 @@
             <div class="checkin-list">
               <button type="button" class="checkin-item" id="chkDaylight" data-item="morningDaylight">
                 <span class="chk-box">[ ]</span>
-                <span id="chkDaylightText">Morning Daylight</span>
+                <span id="chkDaylightText">Morning Daylight (10m+)</span>
               </button>
               <button type="button" class="checkin-item" id="chkCaffeine" data-item="caffeineCutoff">
                 <span class="chk-box">[ ]</span>
-                <span id="chkCaffeineText">Caffeine Cutoff Respected</span>
+                <span id="chkCaffeineText">Avoided late caffeine</span>
               </button>
               <button type="button" class="checkin-item" id="chkFocus" data-item="focusBlock">
                 <span class="chk-box">[ ]</span>
-                <span id="chkFocusText">Focus Block Completed</span>
+                <span id="chkFocusText">1 Focus session completed</span>
               </button>
             </div>
+            <p class="setting-note" id="checkinFocusHint">
+              Completing a focus session on Page 2 checks this automatically.
+            </p>
           </div>
 
           <div class="counter-grid">

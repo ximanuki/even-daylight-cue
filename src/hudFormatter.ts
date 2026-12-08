@@ -331,7 +331,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     const snap = getBreathe60Snapshot(breathe60, nowMs);
     const phaseLabel =
       snap.status === "completed"
-        ? t.hudBreatheDone
+        ? "DONE"
         : snap.phase === "inhale"
           ? t.hudBreatheInhaleShort
           : snap.phase === "hold"
@@ -339,7 +339,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             : t.hudBreatheExhaleShort;
     const ringSub =
       snap.status === "completed"
-        ? "DONE"
+        ? "60s"
         : snap.status === "paused"
           ? "PAUSE"
           : `${snap.phaseSecondsLeft}s`;
@@ -634,7 +634,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       airQuality && airQuality.usAqi !== null
         ? `AQI ${airQuality.usAqi} ${t.hudAqiTier[airQuality.tier]} | PM2.5 ${airQuality.pm25?.toFixed(1) ?? "--"}`
         : "AQI --";
-    const modeStr = focusTimer.sessionMode === "break" ? "BREAK" : "FOCUS";
+    const modeStr = focusTimer.sessionMode === "break" ? t.hudBreakModeShort : t.hudFocusModeShort;
     const focusLine = `${modeStr} ${timerMMSS} (${focusTimer.presetMinutes}/${breakMins}m) | ${t.hudWaterShort} ${todayEntry.waterCups}/${waterGoalCups}`;
 
     textBoxes.push({
@@ -715,8 +715,11 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     const heroBig = circadian ? formatDurationCompact(circadian.phaseCountdownMs) : "--";
     const heroSub = circadian
       ? circadian.isPastCaffeineCutoff
-        ? `${t.hudCafShort}: ${t.hudCafPast}`
-        : `${t.hudCafShort} ${formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds)} (${formatDurationCompact(circadian.caffeineCountdownMs)})`
+        ? t.hudHeroCafAfter
+        : t.hudHeroCafBefore(
+            formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds),
+            formatDurationCompact(circadian.caffeineCountdownMs)
+          )
       : t.syncWaiting;
     imageBoxes.push(
       makeTile(
@@ -757,7 +760,11 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     );
 
     const subText = circadian
-      ? `${t.hudOutLight(circadian.recommendedLightMinutes)} | UV ${circadian.uvIndex.toFixed(1)}\n${t.hudPeakShort} ${formatLocalClock(circadian.morningEndMs, circadian.utcOffsetSeconds)}-${formatLocalClock(circadian.deepWorkEndMs, circadian.utcOffsetSeconds)}`
+      ? circadian.isPostSunsetWindDown
+        ? `${t.hudEveningCueLine1}\n${t.hudEveningCueLine2(formatLocalClock(circadian.nextSunriseMs, circadian.utcOffsetSeconds))}`
+        : circadian.isPreSunrise
+          ? `${t.hudPreDawnCueLine1}\n${t.hudPreDawnCueLine2(formatLocalClock(circadian.sunriseMs, circadian.utcOffsetSeconds), circadian.recommendedLightMinutes)}`
+          : `${t.hudOutLight(circadian.recommendedLightMinutes)} | UV ${circadian.uvIndex.toFixed(1)}\n${t.hudPeakShort} ${formatLocalClock(circadian.morningEndMs, circadian.utcOffsetSeconds)}-${formatLocalClock(circadian.deepWorkEndMs, circadian.utcOffsetSeconds)}`
       : t.syncWaiting;
     textBoxes.push({
       containerID: 5,
@@ -809,16 +816,14 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         ? `${focusTimer.presetMinutes}m`
         : `${Math.round(focusProgress01 * 100)}%`;
     const ringSub = offHead
-      ? "OFF-HEAD"
+      ? t.hudWearingOff
       : isBreak
         ? focusTimer.status === "paused"
-          ? "BRK PAUSE"
-          : `${breakMins}m BRK`
-        : focusTimer.status === "running"
-          ? "FOCUS"
-          : focusTimer.status === "paused"
-            ? "PAUSE"
-            : `${focusTimer.presetMinutes}/${breakMins}m`;
+          ? t.hudRingBreakPausedLabel
+          : t.hudRingBreakLabel(breakMins)
+        : focusTimer.status === "paused"
+          ? t.hudRingPausedLabel
+          : t.hudRingFocusLabel(focusTimer.presetMinutes);
 
     imageBoxes.push(
       makeTile(
@@ -827,14 +832,14 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         8,
         42,
         2,
-        `ring:${focusTimer.sessionMode}:${focusTimer.presetMinutes}:${focusTimer.status}:${focusStep2Pct}:${offHead ? 1 : 0}`,
+        `ring:${language}:${focusTimer.sessionMode}:${focusTimer.presetMinutes}:${focusTimer.status}:${focusStep2Pct}:${offHead ? 1 : 0}`,
         {
           kind: "focusRing",
           width: 160,
           height: 144,
           progress01: focusProgress01,
           centerLabel: ringCenter,
-          subLabel: ringSub,
+          subLabel: sanitizeForGlasses(ringSub),
           status: focusTimer.status,
           sessionMode: focusTimer.sessionMode,
           offHead,
@@ -886,7 +891,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
 
     const metaLines: string[] = [
       `${focusTimer.presetMinutes}/${breakMins}m`,
-      offHead ? t.hudWearingOff : imuActive ? t.hudImuActive : `${checkedCount}/3`,
+      offHead ? t.hudWearingOff : imuActive ? t.hudImuActive : `${t.hudConstellationLabel} ${checkedCount}/3`,
     ];
     textBoxes.push({
       containerID: 4,
@@ -959,7 +964,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
 
     const p3SubLines = [
       `${t.hudConstellationLabel} ${checkedCount}/3`,
-      timerTag ? timerTag : `${checkInStore.streak}${streakUnit}`,
+      timerTag ? timerTag : t.hudStreakShort(checkInStore.streak),
     ];
     textBoxes.push({
       containerID: 3,
@@ -974,15 +979,22 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
 
-    const afterCutoffFlag =
-      todayEntry.caffeineAfterCutoffCups > 0 ||
-      Boolean(circadian?.isPastCaffeineCutoff && todayEntry.caffeineCups > 0 && !todayEntry.caffeineCutoff);
+    const cutoffClock = circadian
+      ? formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds)
+      : undefined;
+    const isPastWindow = Boolean(circadian?.isPastCaffeineCutoff);
+    const afterWindowCups =
+      todayEntry.caffeineAfterCutoffCups > 0
+        ? todayEntry.caffeineAfterCutoffCups
+        : isPastWindow && todayEntry.caffeineCups > 0 && !todayEntry.caffeineCutoff
+          ? todayEntry.caffeineCups
+          : 0;
     const listItemNames = [
       t.listRowDaylight(todayEntry.morningDaylight),
-      t.listRowCaffeine(todayEntry.caffeineCutoff),
+      t.listRowCaffeine(todayEntry.caffeineCutoff, cutoffClock),
       t.listRowFocus(todayEntry.focusBlock),
       t.listRowWater(todayEntry.waterCups, waterGoalCups),
-      t.listRowCoffee(todayEntry.caffeineCups, afterCutoffFlag),
+      t.listRowCoffee(todayEntry.caffeineCups, isPastWindow, afterWindowCups),
       t.listRowBackPage1,
     ].map((row) => truncateUtf8(row, 60));
 

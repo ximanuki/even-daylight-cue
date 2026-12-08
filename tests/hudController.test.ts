@@ -287,7 +287,7 @@ describe("Declarative Glasses Widget files & localStorage mirror", () => {
     expect(map.get(STORAGE_KEYS.widgetLon)).toBe("13.4050");
     expect(map.get(STORAGE_KEYS.widgetCity)).toBe("Berlin");
     expect(map.get(STORAGE_KEYS.widgetTitle)).toBe("光・気圧");
-    expect(map.get(STORAGE_KEYS.widgetLblCloud)).toBe("雲量");
+    expect(map.get(STORAGE_KEYS.widgetLblCloud)).toBe("くもり");
   });
 
   it("ships valid Card (352x288) and Expanded (576x288) widget files with raw Open-Meteo responseMap match", () => {

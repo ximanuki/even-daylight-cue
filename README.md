@@ -1,12 +1,19 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.3.0
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.3.1
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track optical instrument HUD & Glasses Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** daily rhythm instrument with **no API keys** and **no backend required**.
 
-## What's New in `v0.3.0`
+## What's New in `v0.3.1`
+- **Whole-App Copy & UX Clarity Polish (from real Even G2 hardware testing)**:
+  - Sleek English **`INHALE` / `HOLD` / `EXHALE`** breathing phases inside the 60s 4-4-6 ring and guide line across all 8 languages.
+  - Natural sleep-friendly caffeine guidance with dynamic time on Page 3 (`[ ] 13:27以降カフェインOFF` / `[ ] No caffeine after 13:27`) and clear 3-state coffee labels (`[+1]`, `(今は控えめ)`, `(控えめ時間)`).
+  - Clear circadian phase labels & concrete evening sub-cues (`夜のクールダウン` + `照明を落として睡眠準備` / `明日の日の出 HH:MM`).
+  - Clean Japanese/English HUD footers (katakana `ページ` instead of kanji), crisp `↑`/`↓` barometric delta arrows, and clearer focus session & daily progress labels across HUD, Widget, and Companion UI.
+
+## Core Architecture (`v0.3.x`)
 - **Page 1 — Unified Condition (`1/3 Condition`) + On-Demand 12h Baro/AQI Detail**:
-  - Combines the `288×144` **Solar Horizon Arc**, `278×84` **Hero Countdown** (phase label + oversized countdown + caffeine cutoff), and `278×104` **Compact Baro & AQI Pill** (current hPa, 3h delta, inverted high-contrast `DROP ALERT` / `WATCH` badge, US AQI + PM2.5, calm non-medical cue) on a single glanceable screen.
+  - Combines the `288×144` **Solar Horizon Arc**, `278×84` **Hero Countdown** (phase label + oversized countdown + sleep-friendly caffeine guidance), and `278×104` **Compact Baro & AQI Pill** (current hPa, 3h delta arrow, inverted high-contrast `DROP ALERT` / `WATCH` badge, US AQI + PM2.5, calm non-medical cue) on a single glanceable screen.
   - **Tap on Page 1** opens the full **On-Demand 12h Barometric Sparkline & US AQI Radial Meter** sub-view (`overlay = "baroDetail"`); tap, scroll, or double-tap returns cleanly to Page 1.
   - Weather & AQI sync quietly in the background every 12 minutes (manual refresh remains available in Companion UI, never cluttering G2 gestures).
 - **Page 2 — Focus & Auto-Break (`2/3 Focus & Break`) + Standalone 60s Optical Breathing Pacer**:
@@ -15,11 +22,11 @@ Worldwide, zero-setup, **8-language** daily rhythm instrument with **no API keys
   - Preserves `isWearing` smart auto-pause/resume and opt-in (OFF by default) 1 Hz IMU **20-20-20 Eye-Rest** cue (strictly active only during Focus running, automatically stopped during Break, 60s Breathe, Pause, or Exit).
 - **Page 3 — Daily Actions (`3/3 Daily Actions`) via Native SDK `ListContainer`**:
   - Left `156×144` **Vertical 3-Node Rhythm Constellation + Hydration Progress Bar** paired with a right-hand native `ListContainerProperty` (`404×204`, 6 interactive rows, every row `<= 60` UTF-8 bytes, zero emojis):
-    1. `[ ] / [x]` Morning Daylight toggle
-    2. `[ ] / [x]` Caffeine Cutoff toggle
-    3. `[ ] / [x]` Focus Block toggle
+    1. `[ ] / [x]` Morning Light toggle
+    2. `[ ] / [x]` Avoid late caffeine (`No caffeine after HH:MM`) toggle
+    3. `[ ] / [x]` 1 Focus session toggle
     4. `[+]` Water `+1` cup (goal adjustable 4..16, default 8)
-    5. `[+]` Coffee `+1` cup (automatically clears Caffeine Cutoff & warns when logged after today's cutoff)
+    5. `[+]` Coffee `+1` cup (automatically flags cups logged during the avoid-caffeine sleep window)
     6. `>>` Back to Page 1 Condition (or Long-Press to jump straight to Page 1)
   - **Cursor Stability**: Page 3's `layoutKey` excludes clock minutes and running timers so background ticks only call `textContainerUpgrade` on header/subtext and never rebuild the `ListContainer` mid-scroll.
 - **Full 8-Language Multilingual i18n (`en`, `de`, `fr`, `es`, `it`, `zh`, `ja`, `ko`)**:

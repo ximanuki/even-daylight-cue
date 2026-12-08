@@ -632,6 +632,13 @@ select {
   margin-top: 6px;
 }
 
+.setting-note {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
 /* Buttons */
 button {
   font-family: inherit;
