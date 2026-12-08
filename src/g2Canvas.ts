@@ -3,8 +3,11 @@ import { formatSignedDelta } from "./pressureAir";
 import type {
   AirQualitySnapshot,
   BarometricSnapshot,
+  Breathe60Phase,
+  Breathe60Status,
   CircadianSnapshot,
   DailyCheckInEntry,
+  FocusSessionMode,
   FocusTimerStatus,
 } from "./types";
 
@@ -75,14 +78,26 @@ export type OpticalGraphicSpec =
       height: number;
       circadian: CircadianSnapshot | null;
       nowMs: number;
+      cloudLabel?: string;
     }
   | {
       kind: "heroCountdown";
       width: number;
       height: number;
+      topLabel?: string;
       bigText: string;
       subText: string;
       accentLevel: number;
+    }
+  | {
+      kind: "compactBaroAqiPill";
+      width: number;
+      height: number;
+      baro: BarometricSnapshot | null;
+      air: AirQualitySnapshot | null;
+      baroBadgeText: string;
+      aqiTierText: string;
+      cueText: string;
     }
   | {
       kind: "baroSparkline";
@@ -105,6 +120,7 @@ export type OpticalGraphicSpec =
       centerLabel: string;
       subLabel: string;
       status: FocusTimerStatus;
+      sessionMode: FocusSessionMode;
       offHead: boolean;
     }
   | {
@@ -114,6 +130,16 @@ export type OpticalGraphicSpec =
       entry: DailyCheckInEntry;
       streak: number;
       streakUnit: string;
+    }
+  | {
+      kind: "verticalConstellationWater";
+      width: number;
+      height: number;
+      entry: DailyCheckInEntry;
+      nodeLabels: [string, string, string];
+      waterLabel: string;
+      waterCups: number;
+      waterGoal: number;
     }
   | {
       kind: "miniDial";
@@ -128,8 +154,11 @@ export type OpticalGraphicSpec =
       kind: "breatheRing";
       width: number;
       height: number;
+      phase: Breathe60Phase;
+      status: Breathe60Status;
       phase01: number;
       label: string;
+      subLabel: string;
     }
   | {
       kind: "eyeRest";
@@ -170,10 +199,22 @@ export function drawOpticalGraphic(
 
   switch (spec.kind) {
     case "solarArc":
-      drawSolarHorizonArc(ctx, w, h, spec.circadian, spec.nowMs);
+      drawSolarHorizonArc(ctx, w, h, spec.circadian, spec.nowMs, spec.cloudLabel);
       break;
     case "heroCountdown":
-      drawHeroCountdown(ctx, w, h, spec.bigText, spec.subText, spec.accentLevel);
+      drawHeroCountdown(ctx, w, h, spec.topLabel, spec.bigText, spec.subText, spec.accentLevel);
+      break;
+    case "compactBaroAqiPill":
+      drawCompactBaroAqiPill(
+        ctx,
+        w,
+        h,
+        spec.baro,
+        spec.air,
+        spec.baroBadgeText,
+        spec.aqiTierText,
+        spec.cueText
+      );
       break;
     case "baroSparkline":
       drawBaroSparkline(ctx, w, h, spec.baro);
@@ -190,11 +231,24 @@ export function drawOpticalGraphic(
         spec.centerLabel,
         spec.subLabel,
         spec.status,
+        spec.sessionMode,
         spec.offHead
       );
       break;
     case "constellation":
       drawRhythmConstellation(ctx, w, h, spec.entry, spec.streak, spec.streakUnit);
+      break;
+    case "verticalConstellationWater":
+      drawVerticalConstellationWater(
+        ctx,
+        w,
+        h,
+        spec.entry,
+        spec.nodeLabels,
+        spec.waterLabel,
+        spec.waterCups,
+        spec.waterGoal
+      );
       break;
     case "miniDial":
       drawMiniSummaryDial(
@@ -208,7 +262,7 @@ export function drawOpticalGraphic(
       );
       break;
     case "breatheRing":
-      drawBreatheRing(ctx, w, h, spec.phase01, spec.label);
+      drawBreatheRing(ctx, w, h, spec.phase, spec.status, spec.phase01, spec.label, spec.subLabel);
       break;
     case "eyeRest":
       drawEyeRestTarget(ctx, w, h, spec.progress01, spec.secondsLeft);
@@ -229,30 +283,39 @@ function drawSolarHorizonArc(
   w: number,
   h: number,
   circadian: CircadianSnapshot | null,
-  nowMs: number
+  nowMs: number,
+  cloudLabel?: string
 ): void {
   drawFrameBorder(ctx, w, h, 3);
-  const horizonY = h - 30;
+  const horizonY = h - 28;
   const leftX = 20;
   const rightX = w - 20;
   const spanX = rightX - leftX;
   const arcH = 82;
 
-  // Cloud veil bars across top sky
+  // Cloud veil bars across upper sky
   const cloudPct = circadian?.cloudCoverPct ?? 0;
   if (cloudPct >= 20) {
-    const barCount = Math.max(1, Math.round(cloudPct / 22));
+    const barCount = Math.max(1, Math.min(3, Math.round(cloudPct / 30)));
     ctx.strokeStyle = gray(cloudPct >= 75 ? 6 : 4);
     ctx.lineWidth = 2;
     for (let i = 0; i < barCount; i++) {
       const cy = 14 + i * 7;
-      const cw = 34 + ((i * 19) % 44);
-      const cx = 18 + ((i * 57) % (w - cw - 36));
+      const cw = 32 + ((i * 19) % 40);
+      const cx = 16 + ((i * 49) % Math.max(20, w - cw - 84));
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + cw, cy);
       ctx.stroke();
     }
+  }
+
+  // Subtle cloud % tag top-right
+  if (circadian) {
+    ctx.fillStyle = gray(8);
+    ctx.font = "11px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`${cloudLabel ?? "CLD"} ${circadian.cloudCoverPct}%`, w - 10, 17);
   }
 
   // Horizon dashed baseline
@@ -331,7 +394,6 @@ function drawSolarHorizonArc(
   // Current Sun Orb (or dim night orb below horizon)
   if (isDay) {
     const sun = pointOnArc(rawSolarT);
-    // Soft concentric halo
     ctx.fillStyle = gray(4);
     ctx.beginPath();
     ctx.arc(sun.x, sun.y, 13, 0, Math.PI * 2);
@@ -346,7 +408,7 @@ function drawSolarHorizonArc(
     ctx.fill();
   } else {
     const moonX = rawSolarT < 0 ? leftX + 22 : rightX - 22;
-    const moonY = horizonY + 12;
+    const moonY = horizonY + 11;
     ctx.strokeStyle = gray(10);
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -354,26 +416,27 @@ function drawSolarHorizonArc(
     ctx.stroke();
   }
 
-  // Sunrise / Sunset clock labels along bottom
+  // Sunrise / CAF / Sunset clock labels along bottom
   const riseClk = formatLocalClock(circadian.sunriseMs, circadian.utcOffsetSeconds);
   const setClk = formatLocalClock(circadian.sunsetMs, circadian.utcOffsetSeconds);
   const cafClk = formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds);
   ctx.fillStyle = gray(10);
-  ctx.font = "bold 12px monospace";
+  ctx.font = "bold 11.5px monospace";
   ctx.textAlign = "left";
-  ctx.fillText(riseClk, 12, h - 9);
+  ctx.fillText(riseClk, 10, h - 8);
   ctx.textAlign = "center";
   ctx.fillStyle = gray(8);
-  ctx.fillText(`CAF ${cafClk}`, w / 2, h - 9);
+  ctx.fillText(`CAF ${cafClk}`, w / 2, h - 8);
   ctx.textAlign = "right";
   ctx.fillStyle = gray(10);
-  ctx.fillText(setClk, w - 12, h - 9);
+  ctx.fillText(setClk, w - 10, h - 8);
 }
 
 function drawHeroCountdown(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
+  topLabel: string | undefined,
   bigText: string,
   subText: string,
   accentLevel: number
@@ -383,15 +446,124 @@ function drawHeroCountdown(
   ctx.fillStyle = gray(Math.max(8, Math.min(15, accentLevel)));
   ctx.fillRect(8, 10, 4, h - 20);
 
-  ctx.fillStyle = gray(15);
-  ctx.font = "bold 30px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(bigText, 22, h * 0.42, w - 32);
 
-  ctx.fillStyle = gray(9);
-  ctx.font = "13px monospace";
-  ctx.fillText(subText, 22, h * 0.78, w - 32);
+  if (topLabel) {
+    ctx.fillStyle = gray(10);
+    ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(topLabel, 20, 17, w - 30);
+
+    ctx.fillStyle = gray(15);
+    ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(bigText, 20, h * 0.52, w - 30);
+
+    ctx.fillStyle = gray(9);
+    ctx.font = "11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(subText, 20, h - 13, w - 30);
+  } else {
+    ctx.fillStyle = gray(15);
+    ctx.font = "bold 30px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(bigText, 20, h * 0.42, w - 30);
+
+    ctx.fillStyle = gray(9);
+    ctx.font = "12.5px monospace";
+    ctx.fillText(subText, 20, h * 0.78, w - 30);
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
+function drawCompactBaroAqiPill(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  baro: BarometricSnapshot | null,
+  air: AirQualitySnapshot | null,
+  baroBadgeText: string,
+  aqiTierText: string,
+  cueText: string
+): void {
+  const isAlert = baro?.status === "DROP_ALERT";
+  const isWatch = baro?.status === "WATCH";
+  drawFrameBorder(ctx, w, h, isAlert ? 8 : isWatch ? 6 : 4);
+
+  // Row 1: Pressure + 3h delta on left, high-contrast status badge on right
+  const hpaStr = baro?.currentHpa != null ? `${baro.currentHpa.toFixed(1)} hPa` : "-- hPa";
+  const deltaArrow =
+    baro?.delta3h == null
+      ? ""
+      : baro.delta3h <= -0.5
+        ? ` v${formatSignedDelta(baro.delta3h)}`
+        : baro.delta3h >= 0.5
+          ? ` ^${formatSignedDelta(baro.delta3h)}`
+          : ` ${formatSignedDelta(baro.delta3h)}`;
+
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = gray(15);
+  ctx.font = "bold 16px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(hpaStr, 11, 21, 108);
+
+  if (deltaArrow) {
+    ctx.fillStyle = isAlert ? gray(15) : gray(11);
+    ctx.font = "bold 12px monospace";
+    ctx.fillText(deltaArrow.trim(), 114, 21, 66);
+  }
+
+  // Inverted badge for DROP_ALERT / WATCH; bordered pill for STABLE / RISING
+  const badgeText = baroBadgeText.slice(0, 12);
+  ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+  const measured = Math.min(88, Math.max(54, Math.ceil(ctx.measureText(badgeText).width) + 14));
+  const bx = w - measured - 9;
+  const by = 9;
+  const bh = 23;
+
+  if (isAlert || isWatch) {
+    ctx.fillStyle = gray(isAlert ? 14 : 11);
+    ctx.beginPath();
+    ctx.roundRect(bx, by, measured, bh, 5);
+    ctx.fill();
+    ctx.fillStyle = "#000000";
+    ctx.textAlign = "center";
+    ctx.fillText(badgeText, bx + measured / 2, by + bh / 2 + 0.5, measured - 8);
+  } else {
+    ctx.strokeStyle = gray(7);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, measured, bh, 5);
+    ctx.stroke();
+    ctx.fillStyle = gray(12);
+    ctx.textAlign = "center";
+    ctx.fillText(badgeText, bx + measured / 2, by + bh / 2 + 0.5, measured - 8);
+  }
+
+  // Subtle horizontal divider
+  ctx.strokeStyle = gray(3);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(10, 41);
+  ctx.lineTo(w - 10, 41);
+  ctx.stroke();
+
+  // Row 2: AQI & PM2.5
+  const aqiStr = air?.usAqi != null ? `AQI ${air.usAqi} ${aqiTierText}` : "AQI --";
+  const pmStr = air?.pm25 != null ? `PM2.5 ${air.pm25.toFixed(1)}` : "PM2.5 --";
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = gray(13);
+  ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(aqiStr, 11, 61, 162);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = gray(10);
+  ctx.font = "12px monospace";
+  ctx.fillText(pmStr, w - 11, 61, 92);
+
+  // Row 3: Compact non-medical wellness cue
+  ctx.textAlign = "left";
+  ctx.fillStyle = gray(8);
+  ctx.font = "11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(cueText, 11, h - 15, w - 22);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -422,7 +594,6 @@ function drawBaroSparkline(
   const plotW = w - 28;
   const plotH = h - 62;
 
-  // Horizontal subtle guide lines
   ctx.strokeStyle = gray(2);
   ctx.lineWidth = 1;
   for (let row = 0; row <= 2; row++) {
@@ -448,7 +619,6 @@ function drawBaroSparkline(
     y: plotY + plotH - n * plotH,
   }));
 
-  // Shaded area fill under curve (stronger highlight on DROP_ALERT / WATCH)
   ctx.fillStyle =
     baro?.status === "DROP_ALERT" ? gray(5) : baro?.status === "WATCH" ? gray(4) : gray(2);
   ctx.beginPath();
@@ -458,7 +628,6 @@ function drawBaroSparkline(
   ctx.closePath();
   ctx.fill();
 
-  // Sparkline curve
   ctx.strokeStyle = gray(14);
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -468,7 +637,6 @@ function drawBaroSparkline(
   });
   ctx.stroke();
 
-  // Glowing current endpoint dot
   const last = pts[pts.length - 1];
   ctx.fillStyle = gray(6);
   ctx.beginPath();
@@ -479,7 +647,6 @@ function drawBaroSparkline(
   ctx.arc(last.x, last.y, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Axis footer labels (-12h .. NOW + min/max)
   ctx.fillStyle = gray(7);
   ctx.font = "11px monospace";
   ctx.textAlign = "left";
@@ -500,14 +667,12 @@ function drawAqiRadialMeter(
   const cy = h - 38;
   const r = 68;
 
-  // Semi-circular background track (180 deg: Math.PI -> 2*Math.PI)
   ctx.strokeStyle = gray(3);
   ctx.lineWidth = 10;
   ctx.beginPath();
   ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
   ctx.stroke();
 
-  // 6 EPA segment tick marks along the outer rim
   for (let i = 0; i <= 6; i++) {
     const ang = Math.PI + (Math.PI * i) / 6;
     ctx.strokeStyle = gray(6);
@@ -522,14 +687,12 @@ function drawAqiRadialMeter(
   const frac = aqi !== null ? Math.max(0, Math.min(1, aqi / 300)) : 0;
 
   if (aqi !== null) {
-    // Active filled arc
     ctx.strokeStyle = gray(aqi > 150 ? 15 : aqi > 100 ? 13 : 11);
     ctx.lineWidth = 10;
     ctx.beginPath();
     ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * frac);
     ctx.stroke();
 
-    // Outer rim needle marker (leaves center numeral completely unobstructed!)
     const nAng = Math.PI + Math.PI * frac;
     ctx.fillStyle = gray(15);
     ctx.beginPath();
@@ -537,13 +700,11 @@ function drawAqiRadialMeter(
     ctx.fill();
   }
 
-  // Unobstructed oversized center numeral
   ctx.fillStyle = gray(15);
   ctx.font = "bold 32px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(aqi !== null ? String(aqi) : "--", cx, cy - 8);
 
-  // Label & PM2.5 cleanly below center
   ctx.fillStyle = gray(10);
   ctx.font = "bold 12px monospace";
   ctx.fillText(`AQI ${tierText}`, cx, cy + 14);
@@ -562,42 +723,60 @@ function drawFocusProgressRing(
   centerLabel: string,
   subLabel: string,
   status: FocusTimerStatus,
+  sessionMode: FocusSessionMode,
   offHead: boolean
 ): void {
-  drawFrameBorder(ctx, w, h, status === "running" ? 6 : 3);
+  const isBreak = sessionMode === "break";
+  drawFrameBorder(ctx, w, h, isBreak ? 7 : status === "running" ? 6 : 3);
   const cx = w / 2;
   const cy = h / 2;
-  const r = Math.min(w, h) * 0.37;
+  const r = Math.min(w, h) * 0.36;
+
+  // Distinct outer dashed halo during Auto-Break mode
+  if (isBreak) {
+    ctx.strokeStyle = gray(8);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    // 12 subtle clock dial ticks during Focus mode
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12 - Math.PI / 2;
+      ctx.strokeStyle = gray(i % 3 === 0 ? 7 : 4);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6));
+      ctx.lineTo(cx + Math.cos(a) * (r + 10), cy + Math.sin(a) * (r + 10));
+      ctx.stroke();
+    }
+  }
 
   // Base ring track
   ctx.strokeStyle = gray(3);
-  ctx.lineWidth = 8;
+  ctx.lineWidth = isBreak ? 7 : 8;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
-
-  // 12 subtle clock dial ticks
-  for (let i = 0; i < 12; i++) {
-    const a = (Math.PI * 2 * i) / 12 - Math.PI / 2;
-    ctx.strokeStyle = gray(i % 3 === 0 ? 7 : 4);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6));
-    ctx.lineTo(cx + Math.cos(a) * (r + 10), cy + Math.sin(a) * (r + 10));
-    ctx.stroke();
-  }
 
   const p = Math.max(0, Math.min(1, progress01));
   if (p > 0.005) {
     const start = -Math.PI / 2;
     const end = start + Math.PI * 2 * p;
-    ctx.strokeStyle = status === "running" ? gray(15) : status === "paused" ? gray(9) : gray(13);
-    ctx.lineWidth = 8;
+    ctx.strokeStyle = isBreak
+      ? gray(status === "running" ? 13 : 9)
+      : status === "running"
+        ? gray(15)
+        : status === "paused"
+          ? gray(9)
+          : gray(13);
+    ctx.lineWidth = isBreak ? 7 : 8;
     ctx.beginPath();
     ctx.arc(cx, cy, r, start, end);
     ctx.stroke();
 
-    // Bright head pip
     ctx.fillStyle = gray(15);
     ctx.beginPath();
     ctx.arc(cx + Math.cos(end) * r, cy + Math.sin(end) * r, 4.5, 0, Math.PI * 2);
@@ -605,14 +784,14 @@ function drawFocusProgressRing(
   }
 
   ctx.fillStyle = gray(15);
-  ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.font = "bold 23px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(centerLabel, cx, cy - 6);
+  ctx.fillText(centerLabel, cx, cy - 6, r * 1.65);
 
-  ctx.fillStyle = offHead ? gray(12) : gray(8);
-  ctx.font = "bold 11px monospace";
-  ctx.fillText(subLabel, cx, cy + 16);
+  ctx.fillStyle = isBreak ? gray(13) : offHead ? gray(12) : gray(8);
+  ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(subLabel, cx, cy + 16, r * 1.7);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -629,7 +808,6 @@ function drawRhythmConstellation(
   const xs = [44, 114, 184];
   const flags = [entry.morningDaylight, entry.caffeineCutoff, entry.focusBlock];
 
-  // Connecting constellation lines
   for (let i = 0; i < 2; i++) {
     const bothDone = flags[i] && flags[i + 1];
     ctx.strokeStyle = bothDone ? gray(13) : gray(4);
@@ -640,7 +818,6 @@ function drawRhythmConstellation(
     ctx.stroke();
   }
 
-  // 3 celestial nodes (glowing star-dot if checked, hollow ring if unchecked)
   flags.forEach((done, idx) => {
     const x = xs[idx];
     if (done) {
@@ -661,12 +838,109 @@ function drawRhythmConstellation(
     }
   });
 
-  // Right streak counter
   ctx.fillStyle = gray(15);
   ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   ctx.fillText(`${streak}${streakUnit}`, w - 14, cy);
+  ctx.textBaseline = "alphabetic";
+}
+
+/**
+ * Page 3 Left Optical Tile (156x144): Vertical 3-node Rhythm Constellation + Water Progress Bar.
+ */
+function drawVerticalConstellationWater(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  entry: DailyCheckInEntry,
+  nodeLabels: [string, string, string],
+  waterLabel: string,
+  waterCups: number,
+  waterGoal: number
+): void {
+  drawFrameBorder(ctx, w, h, 3);
+  const cx = 25;
+  const ys = [24, 54, 84];
+  const flags = [entry.morningDaylight, entry.caffeineCutoff, entry.focusBlock];
+
+  // Vertical connecting constellation lines
+  for (let i = 0; i < 2; i++) {
+    const bothDone = flags[i] && flags[i + 1];
+    ctx.strokeStyle = bothDone ? gray(13) : gray(4);
+    ctx.lineWidth = bothDone ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, ys[i] + 9);
+    ctx.lineTo(cx, ys[i + 1] - 9);
+    ctx.stroke();
+  }
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  flags.forEach((done, idx) => {
+    const y = ys[idx];
+    if (done) {
+      ctx.fillStyle = gray(5);
+      ctx.beginPath();
+      ctx.arc(cx, y, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = gray(15);
+      ctx.beginPath();
+      ctx.arc(cx, y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = gray(7);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(cx, y, 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = done ? gray(14) : gray(8);
+    ctx.font = done
+      ? "bold 12.5px -apple-system, BlinkMacSystemFont, sans-serif"
+      : "12px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(nodeLabels[idx], 44, y, w - 52);
+  });
+
+  // Divider above hydration progress bar
+  ctx.strokeStyle = gray(3);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(10, 102);
+  ctx.lineTo(w - 10, 102);
+  ctx.stroke();
+
+  // Water progress label & count
+  const safeGoal = Math.max(1, waterGoal);
+  const ratio = Math.max(0, Math.min(1, waterCups / safeGoal));
+  ctx.fillStyle = gray(12);
+  ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(waterLabel, 11, 115, 76);
+
+  ctx.fillStyle = waterCups >= safeGoal ? gray(15) : gray(11);
+  ctx.font = "bold 11.5px monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(`${waterCups}/${safeGoal}`, w - 11, 115);
+
+  // Horizontal progress bar track + fill
+  const barX = 11;
+  const barY = 125;
+  const barW = w - 22;
+  const barH = 9;
+  ctx.fillStyle = gray(3);
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 4);
+  ctx.fill();
+
+  const fillW = Math.round(barW * ratio);
+  if (fillW > 0) {
+    ctx.fillStyle = waterCups >= safeGoal ? gray(15) : gray(12);
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, Math.max(6, fillW), barH, 4);
+    ctx.fill();
+  }
   ctx.textBaseline = "alphabetic";
 }
 
@@ -683,7 +957,6 @@ function drawMiniSummaryDial(
   const cx = w / 2;
   const cy = h / 2;
 
-  // Outer solar ring
   ctx.strokeStyle = gray(4);
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -696,7 +969,6 @@ function drawMiniSummaryDial(
   ctx.arc(cx + Math.cos(sunAng) * 52, cy + Math.sin(sunAng) * 52, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Inner focus ring
   ctx.strokeStyle = gray(3);
   ctx.lineWidth = 6;
   ctx.beginPath();
@@ -723,40 +995,55 @@ function drawBreatheRing(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
+  phase: Breathe60Phase,
+  status: Breathe60Status,
   phase01: number,
-  label: string
+  label: string,
+  subLabel: string
 ): void {
-  drawFrameBorder(ctx, w, h, 4);
+  drawFrameBorder(ctx, w, h, status === "running" ? 5 : 3);
   const cx = w / 2;
   const cy = h / 2;
-  const maxR = 54;
-  const minR = 16;
-  const r = minR + (maxR - minR) * Math.max(0, Math.min(1, phase01));
+  const maxR = Math.min(w, h) * 0.41;
+  const minR = 24;
+  const clamped = Math.max(0, Math.min(1, phase01));
+  const r = minR + (maxR - minR) * clamped;
 
-  // Outer reference ring
+  // Outer maximum guide ring
   ctx.strokeStyle = gray(3);
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Pulsing concentric halos
-  ctx.fillStyle = gray(3);
+  // Concentric soft optical halo rings
+  ctx.fillStyle = gray(phase === "hold" ? 4 : 3);
   ctx.beginPath();
-  ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
+  ctx.arc(cx, cy, Math.min(maxR + 4, r + 7), 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = gray(15);
-  ctx.lineWidth = 4;
+  ctx.fillStyle = gray(2);
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(14, r - 6), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Main bright pulsing ring
+  ctx.strokeStyle = status === "paused" ? gray(9) : gray(phase === "hold" ? 14 : 15);
+  ctx.lineWidth = phase === "hold" ? 5 : 4;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = gray(13);
-  ctx.font = "bold 13px monospace";
+  // Center localized phase label + remaining phase seconds
+  ctx.fillStyle = gray(15);
+  ctx.font = "bold 17px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, cx, cy);
+  ctx.fillText(label, cx, cy - 8, maxR * 1.6);
+
+  ctx.fillStyle = gray(10);
+  ctx.font = "bold 12px monospace";
+  ctx.fillText(subLabel, cx, cy + 12, maxR * 1.5);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -771,7 +1058,6 @@ function drawEyeRestTarget(
   const cx = w / 2;
   const cy = h / 2 - 4;
 
-  // Outer 20s progress ring
   ctx.strokeStyle = gray(3);
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -785,7 +1071,6 @@ function drawEyeRestTarget(
   ctx.arc(cx, cy, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
   ctx.stroke();
 
-  // Calm geometric eye outline
   ctx.strokeStyle = gray(13);
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -794,7 +1079,6 @@ function drawEyeRestTarget(
   ctx.quadraticCurveTo(cx, cy + 24, cx - 34, cy);
   ctx.stroke();
 
-  // Center pupil / countdown seconds
   ctx.fillStyle = gray(15);
   ctx.font = "bold 18px monospace";
   ctx.textAlign = "center";

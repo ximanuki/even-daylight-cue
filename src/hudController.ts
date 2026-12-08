@@ -7,6 +7,8 @@ import {
   ImageRawDataUpdate,
   ImageRawDataUpdateResult,
   ImuReportPace,
+  ListContainerProperty,
+  ListItemContainerProperty,
   MenuContainerProperty,
   MenuItemProperty,
   OsEventTypeList,
@@ -30,6 +32,7 @@ export interface HudActionCallbacks {
   onNextPage: () => void;
   onPrevPage: () => void;
   onTap: () => void;
+  onListItemClick?: (index: number) => void;
   onDoubleTap: () => void;
   onLongPress: (source: EventSourceType | undefined) => void;
   onLongPressRelease: (source: EventSourceType | undefined) => void;
@@ -87,7 +90,6 @@ export class EvenHudController {
   }
 
   private subscribeBridgeListeners(bridge: EvenAppBridge): void {
-    // Register onLaunchSource early so the initial host push is never missed
     if (typeof bridge.onLaunchSource === "function") {
       bridge.onLaunchSource((source) => {
         this.callbacks.onLog(`Launch source: ${source}`);
@@ -174,7 +176,6 @@ export class EvenHudController {
         return false;
       }
 
-      // SDK 0.0.16 resolves waitForEvenAppBridge() on DOMContentLoaded even in plain browsers.
       if (!hasNativeHost()) {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
@@ -270,10 +271,35 @@ export class EvenHudController {
           })
       );
 
+      const listObject = (frame.listBoxes ?? []).map(
+        (lb) =>
+          new ListContainerProperty({
+            xPosition: lb.xPosition,
+            yPosition: lb.yPosition,
+            width: lb.width,
+            height: lb.height,
+            containerID: lb.containerID,
+            containerName: lb.containerName,
+            zOrderIndex: lb.zOrderIndex,
+            isEventCapture: lb.isEventCapture,
+            borderWidth: lb.borderWidth,
+            borderColor: lb.borderColor,
+            borderRadius: lb.borderRadius,
+            paddingLength: lb.paddingLength,
+            itemContainer: new ListItemContainerProperty({
+              itemCount: lb.itemNames.length,
+              itemWidth: lb.itemWidth,
+              isItemSelectBorderEn: lb.isItemSelectBorderEn,
+              itemName: lb.itemNames,
+            }),
+          })
+      );
+
       const params = {
         containerTotalNum: frame.containerTotalNum,
         textObject,
         imageObject: imageObject.length > 0 ? imageObject : undefined,
+        listObject: listObject.length > 0 ? listObject : undefined,
         menuObject: new MenuContainerProperty({
           menuItems: frame.menuItems.map(
             (m) => new MenuItemProperty({ itemID: m.itemID, itemName: m.itemName })
@@ -315,7 +341,6 @@ export class EvenHudController {
         for (const b of frame.textBoxes) {
           this.lastTextById.set(b.containerID, { content: b.content, textColor: b.textColor });
         }
-        // Enqueue serialized image tile transfers AFTER page container creation succeeds
         this.imageQueue.enqueue(
           frame.imageBoxes.map((img) => ({
             containerID: img.containerID,
@@ -380,6 +405,41 @@ export class EvenHudController {
       return;
     }
 
+    // Native SDK ListContainer events (Page 3 Daily Actions)
+    if (event.listEvent) {
+      const listEv = event.listEvent;
+      const listEvType = listEv.eventType;
+      const eventSource = event.sysEvent?.eventSource;
+
+      if (listEvType === OsEventTypeList.DOUBLE_CLICK_EVENT) {
+        this.callbacks.onLog("G2 list input: DOUBLE_CLICK_EVENT");
+        this.callbacks.onDoubleTap();
+        return;
+      }
+      if (listEvType === OsEventTypeList.LONG_PRESS_EVENT) {
+        this.callbacks.onLog("G2 list input: LONG_PRESS_EVENT");
+        this.callbacks.onLongPress(eventSource);
+        return;
+      }
+      if (listEvType === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) {
+        this.callbacks.onLongPressRelease(eventSource);
+        return;
+      }
+      // Protobuf omits default 0 for CLICK_EVENT and index 0 on the wire!
+      if (listEvType === undefined || listEvType === OsEventTypeList.CLICK_EVENT) {
+        const idx = listEv.currentSelectItemIndex ?? 0;
+        this.callbacks.onLog(`G2 list click: index=${idx} name=${listEv.currentSelectItemName ?? ""}`);
+        if (this.callbacks.onListItemClick) {
+          this.callbacks.onListItemClick(idx);
+        } else {
+          this.callbacks.onTap();
+        }
+        return;
+      }
+      // Ignore SCROLL_TOP_EVENT / SCROLL_BOTTOM_EVENT on listEvent (handled natively by G2 firmware cursor)
+      return;
+    }
+
     // Proto3 omits default 0 for CLICK_EVENT on textEvent/sysEvent.
     let evType: OsEventTypeList | undefined;
     const eventSource = event.sysEvent?.eventSource;
@@ -391,8 +451,6 @@ export class EvenHudController {
       } else if (event.sysEvent.eventSource !== undefined) {
         evType = OsEventTypeList.CLICK_EVENT;
       }
-    } else if (event.listEvent) {
-      evType = event.listEvent.eventType ?? OsEventTypeList.CLICK_EVENT;
     }
 
     if (evType === undefined) return;

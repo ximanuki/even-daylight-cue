@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { utf8ByteLength } from "@evenrealities/even_hub_sdk";
+import { createInactiveBreathe60, startBreathe60 } from "../src/breathe60";
 import { findCityPreset, presetToLocation } from "../src/cities";
 import {
   applyWearingStatusToTimer,
@@ -25,7 +26,7 @@ import type { ForecastPayload, HudOverlayMode } from "../src/types";
 
 const EMOJI_RE = /[\uD800-\uDFFF\u2600-\u27BF]/;
 
-describe("8-language i18n completeness, <= 32 byte G2 menus, and zero emojis", () => {
+describe("8-language i18n completeness, <= 32 byte G2 menus, <= 60 byte List rows, and zero emojis", () => {
   it("supports all 8 official Even Hub languages with auto-detection", () => {
     expect(SUPPORTED_LANGUAGES).toEqual(["en", "ja", "zh", "ko", "de", "fr", "es", "it"]);
     expect(detectInitialLanguage("ja-JP")).toBe("ja");
@@ -38,56 +39,73 @@ describe("8-language i18n completeness, <= 32 byte G2 menus, and zero emojis", (
     expect(detectInitialLanguage("pt-BR")).toBe("en");
   });
 
-  it("guarantees every G2 contextual menu item is <= 32 UTF-8 bytes and emoji-free across all 8 languages", () => {
-    const overlays: HudOverlayMode[] = ["none", "card", "breathe", "eyeRest"];
+  it("guarantees every G2 contextual menu item is <= 32 UTF-8 bytes, List row <= 60 bytes, and emoji-free across all 8 languages", () => {
+    const overlays: HudOverlayMode[] = ["none", "baroDetail", "card", "breathe60", "eyeRest"];
     const pages: Array<0 | 1 | 2> = [0, 1, 2];
 
     for (const lang of SUPPORTED_LANGUAGES) {
       const t = getStrings(lang);
-      // Verify core G2 HUD text fields have zero emojis
       expect(t.hudHeaderP1).not.toMatch(EMOJI_RE);
-      expect(t.hudHeaderP2).not.toMatch(EMOJI_RE);
-      expect(t.hudHeaderP3).not.toMatch(EMOJI_RE);
-      expect(t.hudFooterP1P2).not.toMatch(EMOJI_RE);
+      expect(t.hudHeaderP2(50)).not.toMatch(EMOJI_RE);
+      expect(t.hudHeaderP3(3)).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterP1).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterP2).not.toMatch(EMOJI_RE);
       expect(t.hudFooterP3).not.toMatch(EMOJI_RE);
 
       for (const overlay of overlays) {
         for (const page of pages) {
           for (const running of [false, true]) {
-            const items = buildMenuForState(lang, overlay, page, running);
-            expect(items.length).toBeGreaterThan(0);
-            expect(items.length).toBeLessThanOrEqual(10);
-            for (const item of items) {
-              expect(item.itemName.length).toBeGreaterThan(0);
-              expect(utf8ByteLength(item.itemName)).toBeLessThanOrEqual(32);
-              expect(item.itemName).not.toMatch(EMOJI_RE);
+            for (const mode of ["focus", "break"] as const) {
+              const items = buildMenuForState(lang, overlay, page, running, mode);
+              expect(items.length).toBeGreaterThan(0);
+              expect(items.length).toBeLessThanOrEqual(10);
+              for (const item of items) {
+                expect(item.itemName.length).toBeGreaterThan(0);
+                expect(utf8ByteLength(item.itemName)).toBeLessThanOrEqual(32);
+                expect(item.itemName).not.toMatch(EMOJI_RE);
+              }
             }
           }
         }
       }
 
-      // Render a frame per language and verify zero emojis across all text boxes
-      const frame = buildHudRenderFrame({
-        nowMs: Date.UTC(2026, 11, 8, 1, 0, 0),
-        language: lang,
-        location: presetToLocation(findCityPreset("tokyo")),
-        page: 0,
-        overlay: "none",
-        circadian: null,
-        barometric: null,
-        airQuality: null,
-        focusTimer: createInitialFocusTimer(25),
-        checkInStore: createInitialCheckInStore(),
-        breathe: { active: false, startedAtMs: 0 },
-        postureCue: createInitialPostureCueState(),
-        imuActive: false,
-        isWearing: true,
-        fetchedAtMs: null,
-        isOffline: false,
-        statusBanner: "",
-      });
-      for (const box of frame.textBoxes) {
-        expect(box.content).not.toMatch(EMOJI_RE);
+      // Render Page 1, Page 2, Page 3 (ListContainer), and 60s Breathe per language
+      for (const cfg of [
+        { overlay: "none" as const, page: 0 as const },
+        { overlay: "none" as const, page: 1 as const },
+        { overlay: "none" as const, page: 2 as const },
+        { overlay: "breathe60" as const, page: 1 as const },
+      ]) {
+        const nowMs = Date.UTC(2026, 11, 8, 1, 0, 0);
+        const frame = buildHudRenderFrame({
+          nowMs,
+          language: lang,
+          location: presetToLocation(findCityPreset("tokyo")),
+          page: cfg.page,
+          overlay: cfg.overlay,
+          circadian: null,
+          barometric: null,
+          airQuality: null,
+          focusTimer: createInitialFocusTimer(25),
+          checkInStore: createInitialCheckInStore(),
+          waterGoalCups: 8,
+          breathe60: cfg.overlay === "breathe60" ? startBreathe60(nowMs - 2000) : createInactiveBreathe60(),
+          postureCue: createInitialPostureCueState(),
+          imuActive: false,
+          isWearing: true,
+          fetchedAtMs: null,
+          isOffline: false,
+          statusBanner: "",
+        });
+        for (const box of frame.textBoxes) {
+          expect(box.content).not.toMatch(EMOJI_RE);
+        }
+        for (const lb of frame.listBoxes) {
+          for (const row of lb.itemNames) {
+            expect(utf8ByteLength(row)).toBeLessThanOrEqual(60);
+            expect(row).not.toMatch(EMOJI_RE);
+          }
+        }
       }
     }
   });
@@ -156,7 +174,6 @@ describe("Serialized, epoch-cancellable BLE ImageTransferQueue", () => {
     expect(maxActive).toBe(1);
     expect(delivered).toEqual(["2:arc", "3:hero"]);
 
-    // Re-enqueue identical renderKeys -> skipped cleanly
     queue.enqueue([
       { containerID: 2, containerName: "arc", renderKey: "k1", produceBytes: async () => [1, 2] },
     ]);
@@ -181,7 +198,6 @@ describe("Serialized, epoch-cancellable BLE ImageTransferQueue", () => {
       epoch1
     );
 
-    // Immediately switch page before old2 starts
     const epoch2 = queue.bumpEpoch(true);
     queue.enqueue(
       [{ containerID: 2, containerName: "new1", renderKey: "c", produceBytes: async () => [9] }],
@@ -199,19 +215,16 @@ describe("isWearing smart auto-pause/auto-resume & IMU 20-20-20 posture state ma
     const t0 = 1_796_700_000_000;
     const running = startOrResumeTimer(createInitialFocusTimer(25), t0);
 
-    // Glasses removed -> auto-pause
     const removed = applyWearingStatusToTimer(running, false, true, t0 + 60_000);
     expect(removed.changed).toBe("auto-paused");
     expect(removed.state.status).toBe("paused");
     expect(removed.state.pausedByRemove).toBe(true);
 
-    // Glasses worn again -> auto-resume
     const worn = applyWearingStatusToTimer(removed.state, true, true, t0 + 180_000);
     expect(worn.changed).toBe("auto-resumed");
     expect(worn.state.status).toBe("running");
     expect(worn.state.pausedByRemove).toBe(false);
 
-    // Manual pause -> wearing status must NOT auto-resume it
     const manualPause = pauseTimer(worn.state, t0 + 200_000, false);
     const stayPaused = applyWearingStatusToTimer(manualPause, true, true, t0 + 240_000);
     expect(stayPaused.changed).toBeNull();
@@ -219,8 +232,8 @@ describe("isWearing smart auto-pause/auto-resume & IMU 20-20-20 posture state ma
   });
 
   it("triggers 20-20-20 eye-rest after sustained downward IMU pitch and dismisses cleanly on look-up", () => {
-    const downSample = { x: 0.45, y: 0.0, z: 0.89 }; // ~26.7 deg downward
-    const levelSample = { x: 0.02, y: 0.0, z: 1.0 }; // ~1.1 deg upright
+    const downSample = { x: 0.45, y: 0.0, z: 0.89 };
+    const levelSample = { x: 0.02, y: 0.0, z: 1.0 };
 
     expect(computeDownwardPitchDeg(downSample)).toBeGreaterThan(20);
     expect(isDownwardPitch(downSample)).toBe(true);
@@ -234,13 +247,11 @@ describe("isWearing smart auto-pause/auto-resume & IMU 20-20-20 posture state ma
     st = res.state;
     expect(res.triggeredRest).toBe(false);
 
-    // Sustained downward tilt for 10s triggers resting phase
     res = stepPostureCueWithImu(st, downSample, t0 + 10_000, cfg);
     st = res.state;
     expect(res.triggeredRest).toBe(true);
     expect(st.phase).toBe("resting");
 
-    // Looking up for 4s calmly completes rest
     res = stepPostureCueWithImu(st, levelSample, t0 + 12_000, cfg);
     st = res.state;
     res = stepPostureCueWithImu(st, levelSample, t0 + 16_000, cfg);
@@ -248,7 +259,6 @@ describe("isWearing smart auto-pause/auto-resume & IMU 20-20-20 posture state ma
     expect(res.completedRest).toBe(true);
     expect(st.phase).toBe("monitoring");
 
-    // Preview trigger works immediately
     const preview = triggerPreviewEyeRest(st, t0 + 20_000);
     expect(preview.phase).toBe("resting");
   });

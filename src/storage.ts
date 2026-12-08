@@ -14,6 +14,7 @@ import type {
   DailyCheckInEntry,
   DailyCheckInStore,
   FocusPresetMinutes,
+  FocusSessionMode,
   FocusTimerState,
   LanguageCode,
 } from "./types";
@@ -103,6 +104,7 @@ export function defaultPreferences(): AppPreferences {
     targetBedtimeHour: 23,
     activePage: 0,
     viewMode: "expanded",
+    waterGoalCups: 8,
     autoPauseOnRemove: true,
     imuPostureCueEnabled: false,
   };
@@ -126,6 +128,14 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
       language: langFromKey ?? base.language,
     };
   }
+  const waterGoal =
+    typeof saved.waterGoalCups === "number" &&
+    Number.isFinite(saved.waterGoalCups) &&
+    saved.waterGoalCups >= 4 &&
+    saved.waterGoalCups <= 16
+      ? Math.round(saved.waterGoalCups)
+      : base.waterGoalCups;
+
   return {
     language:
       langFromKey ?? (isSupportedLanguage(saved.language) ? saved.language : base.language),
@@ -147,6 +157,7 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
         ? saved.activePage
         : 0,
     viewMode: saved.viewMode === "card" ? "card" : "expanded",
+    waterGoalCups: waterGoal,
     autoPauseOnRemove:
       typeof saved.autoPauseOnRemove === "boolean"
         ? saved.autoPauseOnRemove
@@ -238,6 +249,8 @@ export function loadFocusTimer(storage?: StorageLike | null): FocusTimerState {
     ? (saved.presetMinutes as FocusPresetMinutes)
     : 25;
 
+  const sessionMode: FocusSessionMode = saved.sessionMode === "break" ? "break" : "focus";
+
   const status =
     saved.status === "idle" ||
     saved.status === "running" ||
@@ -267,6 +280,7 @@ export function loadFocusTimer(storage?: StorageLike | null): FocusTimerState {
 
   return {
     presetMinutes,
+    sessionMode,
     status,
     startedAt,
     durationMs,
@@ -276,6 +290,11 @@ export function loadFocusTimer(storage?: StorageLike | null): FocusTimerState {
     completedCountToday:
       typeof saved.completedCountToday === "number" && saved.completedCountToday >= 0
         ? Math.floor(saved.completedCountToday)
+        : 0,
+    completedFocusMinutesToday:
+      typeof saved.completedFocusMinutesToday === "number" &&
+      saved.completedFocusMinutesToday >= 0
+        ? Math.floor(saved.completedFocusMinutesToday)
         : 0,
   };
 }
@@ -295,10 +314,27 @@ export function loadCheckInStore(
   const cleanDays: Record<string, DailyCheckInEntry> = {};
   for (const [key, val] of Object.entries(saved.days)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !val || typeof val !== "object") continue;
+    const raw = val as Partial<DailyCheckInEntry>;
     cleanDays[key] = {
-      morningDaylight: Boolean(val.morningDaylight),
-      caffeineCutoff: Boolean(val.caffeineCutoff),
-      focusBlock: Boolean(val.focusBlock),
+      morningDaylight: Boolean(raw.morningDaylight),
+      caffeineCutoff: Boolean(raw.caffeineCutoff),
+      focusBlock: Boolean(raw.focusBlock),
+      waterCups:
+        typeof raw.waterCups === "number" && Number.isFinite(raw.waterCups) && raw.waterCups >= 0
+          ? Math.floor(raw.waterCups)
+          : 0,
+      caffeineCups:
+        typeof raw.caffeineCups === "number" &&
+        Number.isFinite(raw.caffeineCups) &&
+        raw.caffeineCups >= 0
+          ? Math.floor(raw.caffeineCups)
+          : 0,
+      caffeineAfterCutoffCups:
+        typeof raw.caffeineAfterCutoffCups === "number" &&
+        Number.isFinite(raw.caffeineAfterCutoffCups) &&
+        raw.caffeineAfterCutoffCups >= 0
+          ? Math.floor(raw.caffeineAfterCutoffCups)
+          : 0,
     };
   }
   const todayKey = toLocalDateKey(nowMs);

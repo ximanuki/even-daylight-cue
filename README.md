@@ -1,40 +1,44 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.2.0
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.3.0
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track optical instrument HUD & Glasses Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** daily rhythm instrument with **no API keys** and **no backend required**.
 
-## What's New in `v0.2.0`
-- **4-Bit 16-Level Grayscale Optical Instrument HUD (`src/g2Canvas.ts` + `src/imageQueue.ts`)**:
-  - **Page 1 (`1/3 CIRCADIAN`)**: Left `288×144` Solar Horizon Arc (sunrise-to-sunset curve, glowing sun position marker, highlighted Deep Work Peak arc, Caffeine Cutoff tick, cloud cover veils) + oversized Canvas countdown + framed localized details.
-  - **Page 2 (`2/3 PRESSURE & AIR`)**: Left `288×144` 12-hour barometric sparkline curve (extracted from the single Open-Meteo Forecast GET with `past_days=1`, shaded drop area, glowing `NOW` dot, bold hPa + Δ3h/Δ6h) + Right `240×144` semi-circular 6-segment US AQI radial meter with unobstructed center numeral + PM2.5 + localized cue & disclaimer.
-  - **Page 3 (`3/3 FOCUS & RHYTHM`)**: Left `160×144` circular Focus Progress Ring (2% quantized updates to conserve BLE/battery while 1s countdown ticks update text lightly) + Right `288×64` 3-node Rhythm Constellation + drift-free wall-clock focus timer & check-ins.
-  - **Serialized, Epoch-Cancellable BLE Image Queue**: Strictly awaits one `updateImageRawData` transfer at a time, cancels stale queued tiles on page scroll, and deduplicates unchanged tiles.
-  - **5-Step Hardware Luminance Hierarchy**: `textColor` `4` (focal), `3` (headers/cues), `2` (secondary metadata), `1` (dim footers & disclaimers), with explicit unique `zOrderIndex` validated by `validateEvenHubPageContainer`.
-- **Smart G2 Hardware & Opt-In 1Hz IMU**:
-  - **`isWearing` Smart Auto-Pause**: Subscribes to `onDeviceStatusChanged` to auto-pause active Focus when glasses are removed (`autoPauseOnRemove`, default `true`) and auto-resume when worn again without disturbing manual pauses.
-  - **Left Temple vs Right Temple / R1 (`EventSourceType`)**: Left-temple Hold (`TOUCH_EVENT_FROM_GLASSES_L`) opens a tactile **Hold-to-Breathe** expanding ring guide and returns on release; Right-temple / R1 Hold toggles Compact Summary Card (Pages 1–2) or cycles `25m / 50m / 90m` focus presets (Page 3).
-  - **Opt-In IMU 20-20-20 Eye-Rest Cue (`src/postureCue.ts`)**: Default **OFF** (`imuPostureCueEnabled: false`). Streams `ImuReportPace.P1000` (1Hz) strictly while opt-in is enabled AND Focus is running; always calls `imuControl(false)` on pause/stop/toggle-off/exit. Includes a Companion UI **Preview 20-20-20 Cue** button.
-  - **`onLaunchSource`**: Registered early on boot to surface `glassesMenu` vs `appMenu`.
-- **Full 8-Language Multilingual i18n (`src/i18n.ts`)**:
-  - Supports all 8 official Even Hub languages: `en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it` with `navigator.language` auto-detection and `localStorage` (`edc_language`) persistence.
-  - Every G2 Contextual Menu item in all 8 languages is verified `<= 32` UTF-8 bytes with zero emojis.
-- **Upgraded Official Declarative Glasses Widget (`public/widget/`)**:
-  - Card (`352×288`) + Expanded (`576×288`) layouts with `imageObject` (`sun_arc.png`), raw Open-Meteo Forecast JSON `defaultData.response` + `fixture.json`, and localized `localStorage` config bindings (`edc_widget_title`, `edc_widget_lbl_cloud`, `edc_widget_lbl_baro`, `edc_widget_lbl_rise`, `edc_widget_lbl_set`, `edc_widget_foot`, `edc_widget_lat`, `edc_widget_lon`, `edc_widget_city`).
+## What's New in `v0.3.0`
+- **Page 1 — Unified Condition (`1/3 Condition`) + On-Demand 12h Baro/AQI Detail**:
+  - Combines the `288×144` **Solar Horizon Arc**, `278×84` **Hero Countdown** (phase label + oversized countdown + caffeine cutoff), and `278×104` **Compact Baro & AQI Pill** (current hPa, 3h delta, inverted high-contrast `DROP ALERT` / `WATCH` badge, US AQI + PM2.5, calm non-medical cue) on a single glanceable screen.
+  - **Tap on Page 1** opens the full **On-Demand 12h Barometric Sparkline & US AQI Radial Meter** sub-view (`overlay = "baroDetail"`); tap, scroll, or double-tap returns cleanly to Page 1.
+  - Weather & AQI sync quietly in the background every 12 minutes (manual refresh remains available in Companion UI, never cluttering G2 gestures).
+- **Page 2 — Focus & Auto-Break (`2/3 Focus & Break`) + Standalone 60s Optical Breathing Pacer**:
+  - Drift-free wall-clock cycles (**`25/5m`**, **`50/10m`**, **`90/20m`**) automatically transition from completed Focus into a calm Auto-Break countdown (with distinct dashed outer halo ring, recovery cue, today's blocks & focus minutes counter, and **Skip Break** via G2 Contextual Menu or Companion UI).
+  - **Long-Press anywhere on Page 2** launches the standalone **60-Second Optical Breathing Pacer** (`src/breathe60.ts`, **4s Inhale → 4s Hold → 6s Exhale**, 4 cycles, 1 Hz optical ring). Tap pauses/resumes; long-press or double-tap returns cleanly to Page 2.
+  - Preserves `isWearing` smart auto-pause/resume and opt-in (OFF by default) 1 Hz IMU **20-20-20 Eye-Rest** cue (strictly active only during Focus running, automatically stopped during Break, 60s Breathe, Pause, or Exit).
+- **Page 3 — Daily Actions (`3/3 Daily Actions`) via Native SDK `ListContainer`**:
+  - Left `156×144` **Vertical 3-Node Rhythm Constellation + Hydration Progress Bar** paired with a right-hand native `ListContainerProperty` (`404×204`, 6 interactive rows, every row `<= 60` UTF-8 bytes, zero emojis):
+    1. `[ ] / [x]` Morning Daylight toggle
+    2. `[ ] / [x]` Caffeine Cutoff toggle
+    3. `[ ] / [x]` Focus Block toggle
+    4. `[+]` Water `+1` cup (goal adjustable 4..16, default 8)
+    5. `[+]` Coffee `+1` cup (automatically clears Caffeine Cutoff & warns when logged after today's cutoff)
+    6. `>>` Back to Page 1 Condition (or Long-Press to jump straight to Page 1)
+  - **Cursor Stability**: Page 3's `layoutKey` excludes clock minutes and running timers so background ticks only call `textContainerUpgrade` on header/subtext and never rebuild the `ListContainer` mid-scroll.
+- **Full 8-Language Multilingual i18n (`en`, `de`, `fr`, `es`, `it`, `zh`, `ja`, `ko`)**:
+  - Every G2 Contextual Menu item is verified `<= 32` UTF-8 bytes and every List row `<= 60` UTF-8 bytes with zero emojis across all 8 languages.
+- **Official Declarative Glasses Widget (`public/widget/`)**:
+  - Card (`352×288`) + Expanded (`576×288`) layouts with `sun_arc.png`, raw Open-Meteo Forecast JSON `defaultData.response` + `fixture.json`, and localized `localStorage` bindings (`min_app_version: "2.5.0"`).
 - **Root Double-Tap Exit Compliance**:
-  - On all 3 root pages, `DOUBLE_CLICK_EVENT` stops IMU (if running) and calls `bridge.shutDownPageContainer(1)` (Even OS exit confirmation dialog).
-  - Inside any sub-view (Summary Card, Hold-to-Breathe, 20-20-20 Eye-Rest), `DOUBLE_CLICK_EVENT` returns cleanly to root without exiting.
+  - On all 3 root pages (including Page 3 `listEvent`), `DOUBLE_CLICK_EVENT` stops IMU (if running) and calls `bridge.shutDownPageContainer(1)` (Even OS exit confirmation dialog). Inside any sub-view (`baroDetail`, `card`, `breathe60`, `eyeRest`), `DOUBLE_CLICK_EVENT` returns cleanly to root without exiting.
 
 ## Data Attribution & Informational Disclaimer
 
 - **Attribution (CC BY 4.0)**: Weather, solar, and barometric pressure data provided by [Open-Meteo](https://open-meteo.com/); air quality data provided by Open-Meteo & [Copernicus Atmosphere Monitoring Service (CAMS)](https://atmosphere.copernicus.eu/) under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license.
-- **Informational-Only Disclaimer**: All circadian light windows, barometric pressure alerts, eye-rest reminders, and air quality cues are strictly for general informational and daily routine awareness. They are **not** medical advice, clinical guidance, or diagnosis.
+- **Informational-Only Disclaimer**: All circadian light windows, barometric pressure alerts, hydration/caffeine logs, eye-rest reminders, and air quality cues are strictly for general informational and daily routine awareness. They are **not** medical advice, clinical guidance, or diagnosis.
 
 ## Local Development & Packaging
 
 ```bash
 npm install
-npm run test          # Vitest unit test suite (6 files, 41 tests)
+npm run test          # Vitest unit test suite
 npm run typecheck     # tsc --noEmit
 npm run build         # Vite production build -> dist/ (includes dist/widget/)
 npm run pack          # Local @evenrealities/evenhub-cli@0.3.1 pack + widget validation -> even-daylight-cue.ehpk

@@ -11,7 +11,7 @@
         <div>
           <h1 id="appTitle">Daylight &amp; Focus Cue</h1>
           <p class="subtitle" id="appSubtitle">
-            Circadian light, barometric &amp; air guard, ultradian focus
+            Unified circadian &amp; pressure HUD, focus-break cycle, glasses actions
           </p>
         </div>
         <div class="topbar-right">
@@ -32,8 +32,8 @@
           <span class="ring-label" id="controlsLabel">R1 / Temple:</span>
           <button type="button" class="btn-chip" id="btnPrevPage">▲ Prev</button>
           <button type="button" class="btn-chip primary" id="btnTapAction">● Tap</button>
-          <button type="button" class="btn-chip" id="btnHoldAction">◆ R-Hold</button>
-          <button type="button" class="btn-chip" id="btnLeftHoldBreathe">◇ L-Hold Breathe</button>
+          <button type="button" class="btn-chip" id="btnHoldAction">◆ Hold</button>
+          <button type="button" class="btn-chip" id="btnLeftHoldBreathe">◇ 60s Breathe</button>
           <button type="button" class="btn-chip" id="btnDoubleTap">●● 2x Exit</button>
           <button type="button" class="btn-chip" id="btnNextPage">▼ Next</button>
         </div>
@@ -62,21 +62,21 @@
 
       <div class="page-tabs" role="tablist" aria-label="HUD Pages">
         <button type="button" class="tab active" id="tabPage0" data-page="0" role="tab">
-          1. Circadian
+          1. Condition
         </button>
         <button type="button" class="tab" id="tabPage1" data-page="1" role="tab">
-          2. Pressure &amp; Air
+          2. Focus &amp; Break
         </button>
         <button type="button" class="tab" id="tabPage2" data-page="2" role="tab">
-          3. Focus &amp; Rhythm
+          3. Actions
         </button>
       </div>
 
       <section class="cards-grid">
-        <!-- Page 1: Circadian Cue -->
+        <!-- Page 1: Unified Condition (Circadian + Baro + AQI + On-demand 12h Baro Detail) -->
         <article class="card" id="cardPage0" data-page="0">
           <div class="card-head">
-            <h2 id="cardCircadianTitle">1. Circadian Cue</h2>
+            <h2 id="cardConditionTitle">1. Unified Condition (Light + Baro + AQI)</h2>
             <span class="badge accent" id="circadianPhaseBadge">SYNCING</span>
           </div>
           <p class="hero-line" id="circadianCountdown">--</p>
@@ -99,6 +99,34 @@
               <dd id="metricSolar">--</dd>
             </div>
           </dl>
+
+          <div class="sub-panel">
+            <div class="checkin-head">
+              <span class="mini-label" id="cardBaroDetailTitle">12H BAROMETRIC TREND &amp; AIR GUARD</span>
+              <span class="badge" id="pressureStatusBadge">--</span>
+            </div>
+            <div class="dual-hero">
+              <div>
+                <span class="mini-label" id="labelSurfacePressure">SURFACE PRESSURE</span>
+                <p class="hero-line compact" id="pressureCurrent">-- hPa</p>
+                <p class="sub-line" id="pressureDeltas">Δ3h -- · Δ6h --</p>
+              </div>
+              <div>
+                <span class="mini-label" id="labelUsAqi">US AQI &amp; PM2.5</span>
+                <p class="hero-line compact" id="airAqi">--</p>
+                <p class="sub-line" id="airPm25">PM2.5 -- µg/m³</p>
+              </div>
+            </div>
+            <p class="cue-text" id="pressureCue">Fetching barometric deltas and air quality...</p>
+            <p class="cue-text muted" id="airCue"></p>
+            <div class="inline-actions">
+              <button type="button" class="btn-sm primary" id="btnOpenBaroDetail">12h Baro Detail</button>
+              <p class="disclaimer-inline" id="disclaimerInline">
+                Informational wellness cue only - not medical advice or diagnosis.
+              </p>
+            </div>
+          </div>
+
           <div class="caffeine-settings">
             <label for="caffeineAnchorSelect" id="caffeineAnchorLabel">Caffeine Anchor</label>
             <select id="caffeineAnchorSelect">
@@ -112,51 +140,66 @@
           </div>
         </article>
 
-        <!-- Page 2: Pressure & Air Guard -->
+        <!-- Page 2: Focus & Auto-Break + 60s Optical Breathing + Hardware Sensors -->
         <article class="card" id="cardPage1" data-page="1">
           <div class="card-head">
-            <h2 id="cardPressureTitle">2. Pressure &amp; Air Guard</h2>
-            <span class="badge" id="pressureStatusBadge">--</span>
-          </div>
-          <div class="dual-hero">
-            <div>
-              <span class="mini-label" id="labelSurfacePressure">SURFACE PRESSURE</span>
-              <p class="hero-line" id="pressureCurrent">-- hPa</p>
-              <p class="sub-line" id="pressureDeltas">Δ3h -- · Δ6h --</p>
-            </div>
-            <div>
-              <span class="mini-label" id="labelUsAqi">US AQI &amp; PM2.5</span>
-              <p class="hero-line" id="airAqi">--</p>
-              <p class="sub-line" id="airPm25">PM2.5 -- µg/m³</p>
-            </div>
-          </div>
-          <p class="cue-text" id="pressureCue">Fetching barometric deltas and air quality...</p>
-          <p class="cue-text muted" id="airCue"></p>
-          <p class="disclaimer-inline" id="disclaimerInline">
-            Informational wellness cue only - not medical advice or diagnosis.
-          </p>
-        </article>
-
-        <!-- Page 3: Focus Session & Daily Check-In -->
-        <article class="card" id="cardPage2" data-page="2">
-          <div class="card-head">
-            <h2 id="cardFocusTitle">3. Focus &amp; Daily Check-In</h2>
-            <span class="badge ok" id="streakBadge">Streak: 0d</span>
+            <h2 id="cardFocusTitle">2. Focus &amp; Auto-Break + 60s Breathe</h2>
+            <span class="badge" id="focusModeBadge">FOCUS</span>
           </div>
           <div class="timer-display">
-            <span class="timer-clock" id="focusClock">25:00</span>
+            <div>
+              <span class="timer-clock" id="focusClock">25:00</span>
+              <p class="sub-line" id="focusTodaySummary">Today: 0 blocks · 0m</p>
+            </div>
             <span class="badge" id="focusStatusBadge">IDLE</span>
           </div>
-          <div class="preset-row" role="group" aria-label="Focus duration presets">
-            <button type="button" class="btn-chip preset-btn active" data-preset="25">25m</button>
-            <button type="button" class="btn-chip preset-btn" data-preset="50">50m</button>
-            <button type="button" class="btn-chip preset-btn" data-preset="90">90m</button>
+          <div class="preset-row" role="group" aria-label="Focus-break cycle presets">
+            <button type="button" class="btn-chip preset-btn active" data-preset="25">25/5m</button>
+            <button type="button" class="btn-chip preset-btn" data-preset="50">50/10m</button>
+            <button type="button" class="btn-chip preset-btn" data-preset="90">90/20m</button>
           </div>
           <div class="timer-actions">
-            <button type="button" class="btn-md primary" id="btnTimerToggle">Start 25m Focus</button>
+            <button type="button" class="btn-md primary" id="btnTimerToggle">Start 25/5m Focus</button>
+            <button type="button" class="btn-md" id="btnSkipBreak" hidden>Skip Break</button>
             <button type="button" class="btn-md" id="btnTimerReset">Reset</button>
           </div>
-          <div class="checkin-block">
+          <div class="timer-actions">
+            <button type="button" class="btn-md" id="btnStartBreathe60">Start 60s Breathe</button>
+          </div>
+
+          <div class="hardware-block">
+            <div class="checkin-head">
+              <span class="mini-label" id="hardwareSectionTitle">G2 HARDWARE &amp; OPT-IN SENSORS</span>
+              <span class="meta-badge" id="launchSourceBadge"></span>
+            </div>
+            <label class="toggle-row">
+              <span>
+                <strong id="toggleAutoPauseLabel">Auto-pause when glasses removed</strong>
+                <small id="toggleAutoPauseHint">Uses G2 isWearing status to pause/resume active focus.</small>
+              </span>
+              <input type="checkbox" id="chkAutoPause" checked />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong id="toggleImuLabel">Opt-in 20-20-20 Eye-Rest IMU cue</strong>
+                <small id="toggleImuHint">OFF by default. Active only during Focus (stopped in Break/Breathe).</small>
+              </span>
+              <input type="checkbox" id="chkImuOptIn" />
+            </label>
+            <div class="hardware-actions">
+              <button type="button" class="btn-sm" id="btnPreviewEyeRest">Preview 20-20-20 Cue</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Page 3: Daily Actions (Check-Ins + Hydration + Caffeine) -->
+        <article class="card" id="cardPage2" data-page="2">
+          <div class="card-head">
+            <h2 id="cardActionsTitle">3. Daily Actions (Hydration &amp; Caffeine)</h2>
+            <span class="badge ok" id="streakBadge">Streak: 0d</span>
+          </div>
+
+          <div class="checkin-block no-top">
             <div class="checkin-head">
               <span class="mini-label" id="dailyRhythmHeader">DAILY RHYTHM CHECK-IN</span>
               <span class="meta-badge" id="checkinCount">0/3 today</span>
@@ -177,27 +220,38 @@
             </div>
           </div>
 
-          <div class="hardware-block">
-            <div class="checkin-head">
-              <span class="mini-label" id="hardwareSectionTitle">G2 HARDWARE &amp; OPT-IN SENSORS</span>
-              <span class="meta-badge" id="launchSourceBadge"></span>
+          <div class="counter-grid">
+            <!-- Hydration Card -->
+            <div class="counter-card">
+              <div class="checkin-head">
+                <span class="mini-label" id="hydrationTitle">HYDRATION</span>
+                <span class="badge accent" id="waterCountBadge">0 / 8</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="waterProgressFill" style="width: 0%"></div>
+              </div>
+              <div class="counter-actions">
+                <button type="button" class="btn-sm" id="btnWaterMinus">-1</button>
+                <button type="button" class="btn-sm primary" id="btnWaterPlus">+1</button>
+                <label class="goal-wrap" for="waterGoalSelect">
+                  <span id="hydrationGoalLabel">Goal</span>
+                  <select id="waterGoalSelect" aria-label="Daily water goal"></select>
+                </label>
+              </div>
+              <p class="counter-hint" id="hydrationHint" hidden></p>
             </div>
-            <label class="toggle-row">
-              <span>
-                <strong id="toggleAutoPauseLabel">Auto-pause when glasses removed</strong>
-                <small id="toggleAutoPauseHint">Uses G2 isWearing status to pause/resume active focus.</small>
-              </span>
-              <input type="checkbox" id="chkAutoPause" checked />
-            </label>
-            <label class="toggle-row">
-              <span>
-                <strong id="toggleImuLabel">Opt-in 20-20-20 Eye-Rest IMU cue</strong>
-                <small id="toggleImuHint">OFF by default. Uses low-rate 1Hz IMU only while focus runs.</small>
-              </span>
-              <input type="checkbox" id="chkImuOptIn" />
-            </label>
-            <div class="hardware-actions">
-              <button type="button" class="btn-sm" id="btnPreviewEyeRest">Preview 20-20-20 Cue</button>
+
+            <!-- Caffeine Card -->
+            <div class="counter-card">
+              <div class="checkin-head">
+                <span class="mini-label" id="caffeineTitle">CAFFEINE LOG</span>
+                <span class="badge" id="coffeeCountBadge">0</span>
+              </div>
+              <div class="counter-actions">
+                <button type="button" class="btn-sm" id="btnCoffeeMinus">-1</button>
+                <button type="button" class="btn-sm primary" id="btnCoffeePlus">+1</button>
+              </div>
+              <p class="counter-hint" id="caffeineHint"></p>
             </div>
           </div>
         </article>

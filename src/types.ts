@@ -23,7 +23,7 @@ export type CaffeineAnchorMode = "sunset" | "bedtime";
 
 export type HudPage = 0 | 1 | 2;
 export type HudViewMode = "expanded" | "card";
-export type HudOverlayMode = "none" | "card" | "breathe" | "eyeRest";
+export type HudOverlayMode = "none" | "baroDetail" | "card" | "breathe60" | "eyeRest";
 
 export interface AppPreferences {
   language: LanguageCode;
@@ -34,7 +34,9 @@ export interface AppPreferences {
   targetBedtimeHour: number;
   activePage: HudPage;
   viewMode: HudViewMode;
-  /** Auto-pause running Focus timer when G2 reports isWearing === false (default true). */
+  /** Daily hydration target in cups (adjustable 4..16, default 8). */
+  waterGoalCups: number;
+  /** Auto-pause running Focus/Break timer when G2 reports isWearing === false (default true). */
   autoPauseOnRemove: boolean;
   /** Opt-in IMU 20-20-20 eye-rest / posture break cue (default false). */
   imuPostureCueEnabled: boolean;
@@ -139,10 +141,12 @@ export interface AirQualitySnapshot {
 }
 
 export type FocusPresetMinutes = 25 | 50 | 90;
+export type FocusSessionMode = "focus" | "break";
 export type FocusTimerStatus = "idle" | "running" | "paused" | "completed";
 
 export interface FocusTimerState {
   presetMinutes: FocusPresetMinutes;
+  sessionMode: FocusSessionMode;
   status: FocusTimerStatus;
   /** Wall-clock epoch ms when the current running span started. */
   startedAt: number | null;
@@ -156,6 +160,8 @@ export interface FocusTimerState {
   lastCompletedDate: string | null;
   /** Number of focus sessions completed on lastCompletedDate. */
   completedCountToday: number;
+  /** Cumulative focus minutes completed on lastCompletedDate. */
+  completedFocusMinutesToday: number;
 }
 
 export type CheckInItemKey = "morningDaylight" | "caffeineCutoff" | "focusBlock";
@@ -164,6 +170,9 @@ export interface DailyCheckInEntry {
   morningDaylight: boolean;
   caffeineCutoff: boolean;
   focusBlock: boolean;
+  waterCups: number;
+  caffeineCups: number;
+  caffeineAfterCutoffCups: number;
 }
 
 export interface DailyCheckInStore {
@@ -189,7 +198,28 @@ export interface PostureCueState {
   triggeredCount: number;
 }
 
-export interface BreatheOverlayState {
-  active: boolean;
-  startedAtMs: number;
+export type Breathe60Phase = "inhale" | "hold" | "exhale";
+export type Breathe60Status = "inactive" | "running" | "paused" | "completed";
+
+export interface Breathe60State {
+  status: Breathe60Status;
+  totalDurationMs: number;
+  startedAtMs: number | null;
+  elapsedBeforeRunMs: number;
+}
+
+export interface Breathe60Snapshot {
+  status: Breathe60Status;
+  phase: Breathe60Phase;
+  /** 0..1 expansion factor for optical concentric rings. */
+  ringFactor01: number;
+  /** Remaining whole seconds in the current 4s/4s/6s phase. */
+  phaseSecondsLeft: number;
+  /** Remaining total ms in the 60s breathing session. */
+  totalRemainingMs: number;
+  /** Overall 0..1 progress across 60s. */
+  totalProgress01: number;
+  /** Current breath cycle (1..4). */
+  cycleNumber: number;
+  totalCycles: number;
 }

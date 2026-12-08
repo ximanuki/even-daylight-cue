@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { validateEvenHubPageContainer } from "@evenrealities/even_hub_sdk";
+import {
+  ListContainerProperty,
+  ListItemContainerProperty,
+  validateEvenHubPageContainer,
+} from "@evenrealities/even_hub_sdk";
+import { createInactiveBreathe60, startBreathe60 } from "../src/breathe60";
 import { findCityPreset, presetToLocation } from "../src/cities";
 import { computeCircadianSnapshot } from "../src/circadian";
 import {
+  adjustWaterCups,
   createInitialCheckInStore,
   createInitialFocusTimer,
+  logCaffeineCup,
   setCheckInItem,
   startOrResumeTimer,
 } from "../src/focusCheckin";
@@ -65,7 +72,7 @@ function sampleForecast(): ForecastPayload {
 }
 
 describe("localStorage persistence & graceful fallback", () => {
-  it("persists and restores focus timer timestamps, check-in streak, location, prefs, and weather cache", () => {
+  it("persists and restores focus timer, check-in/water/caffeine, location, prefs, and weather cache", () => {
     const store = new MemoryStorage();
     const loc = presetToLocation(findCityPreset("london"));
     expect(saveLocation(loc, store)).toBe(true);
@@ -77,13 +84,19 @@ describe("localStorage persistence & graceful fallback", () => {
     expect(restoredTimer.startedAt).toBe(1_796_700_000_000);
     expect(restoredTimer.durationMs).toBe(50 * 60_000);
     expect(restoredTimer.status).toBe("running");
+    expect(restoredTimer.sessionMode).toBe("focus");
 
     let checkIn = createInitialCheckInStore();
     checkIn = setCheckInItem(checkIn, "2026-12-07", "morningDaylight", true);
     checkIn = setCheckInItem(checkIn, "2026-12-08", "focusBlock", true);
+    checkIn = adjustWaterCups(checkIn, "2026-12-08", 4);
+    checkIn = logCaffeineCup(checkIn, "2026-12-08", true);
     expect(saveCheckInStore(checkIn, store)).toBe(true);
     const restoredCheckIn = loadCheckInStore(Date.UTC(2026, 11, 8, 2, 0, 0), store);
     expect(restoredCheckIn.streak).toBe(2);
+    expect(restoredCheckIn.days["2026-12-08"].waterCups).toBe(4);
+    expect(restoredCheckIn.days["2026-12-08"].caffeineCups).toBe(1);
+    expect(restoredCheckIn.days["2026-12-08"].caffeineAfterCutoffCups).toBe(1);
 
     const cache: CachedEnvironmentData = {
       locationKey: "51.51,-0.13",
@@ -106,6 +119,7 @@ describe("localStorage persistence & graceful fallback", () => {
           viewMode: "card",
           autoPauseOnRemove: false,
           imuPostureCueEnabled: true,
+          waterGoalCups: 10,
         },
         store
       )
@@ -117,6 +131,7 @@ describe("localStorage persistence & graceful fallback", () => {
     expect(restoredPrefs.targetBedtimeHour).toBe(22);
     expect(restoredPrefs.autoPauseOnRemove).toBe(false);
     expect(restoredPrefs.imuPostureCueEnabled).toBe(true);
+    expect(restoredPrefs.waterGoalCups).toBe(10);
   });
 
   it("falls back safely on corrupt JSON or unavailable storage", () => {
@@ -183,8 +198,8 @@ describe("Open-Meteo URL builder & graceful air quality fallback", () => {
   });
 });
 
-describe("Even G2 Optical HUD & SDK 0.0.16 validation across all modes", () => {
-  it("passes validateEvenHubPageContainer and bounds checks on all 3 pages + Card/Breathe/EyeRest", () => {
+describe("Even G2 Optical HUD & SDK 0.0.16 validation across all v0.3.0 modes", () => {
+  it("passes validateEvenHubPageContainer and bounds checks on all 3 pages + BaroDetail/Card/Breathe60/EyeRest", () => {
     const encoder = new TextEncoder();
     const forecast = sampleForecast();
     const nowMs = forecast.currentTimeSec * 1000;
@@ -201,11 +216,12 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all modes", () => {
 
     const modes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 }> = [
       { overlay: "none", page: 0 },
+      { overlay: "baroDetail", page: 0 },
       { overlay: "none", page: 1 },
+      { overlay: "breathe60", page: 1 },
       { overlay: "none", page: 2 },
       { overlay: "card", page: 0 },
-      { overlay: "breathe", page: 0 },
-      { overlay: "eyeRest", page: 2 },
+      { overlay: "eyeRest", page: 1 },
     ];
 
     for (const m of modes) {
@@ -220,7 +236,8 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all modes", () => {
         airQuality,
         focusTimer: timer,
         checkInStore: checkIn,
-        breathe: { active: m.overlay === "breathe", startedAtMs: nowMs - 2000 },
+        waterGoalCups: 8,
+        breathe60: m.overlay === "breathe60" ? startBreathe60(nowMs - 2000) : createInactiveBreathe60(),
         postureCue: createInitialPostureCueState(),
         imuActive: false,
         isWearing: true,
@@ -229,15 +246,42 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all modes", () => {
         statusBanner: "",
       });
 
+      const listObject = frame.listBoxes.map(
+        (lb) =>
+          new ListContainerProperty({
+            xPosition: lb.xPosition,
+            yPosition: lb.yPosition,
+            width: lb.width,
+            height: lb.height,
+            containerID: lb.containerID,
+            containerName: lb.containerName,
+            zOrderIndex: lb.zOrderIndex,
+            isEventCapture: lb.isEventCapture,
+            borderWidth: lb.borderWidth,
+            borderColor: lb.borderColor,
+            borderRadius: lb.borderRadius,
+            paddingLength: lb.paddingLength,
+            itemContainer: new ListItemContainerProperty({
+              itemCount: lb.itemNames.length,
+              itemWidth: lb.itemWidth,
+              isItemSelectBorderEn: lb.isItemSelectBorderEn,
+              itemName: lb.itemNames,
+            }),
+          })
+      );
+
       const validation = validateEvenHubPageContainer({
         textObject: frame.textBoxes,
-        imageObject: frame.imageBoxes,
+        imageObject: frame.imageBoxes.length > 0 ? frame.imageBoxes : undefined,
+        listObject: listObject.length > 0 ? listObject : undefined,
         menuObject: { menuItems: frame.menuItems },
       });
       expect(validation.valid, `Invalid container for ${m.overlay}:${m.page}`).toBe(true);
 
-      // Exactly one event-capture container
-      const captureCount = frame.textBoxes.filter((b) => b.isEventCapture === 1).length;
+      // Exactly one event-capture container across textBoxes + listBoxes
+      const captureCount =
+        frame.textBoxes.filter((b) => b.isEventCapture === 1).length +
+        frame.listBoxes.filter((b) => b.isEventCapture === 1).length;
       expect(captureCount).toBe(1);
 
       // Image containers strictly within SDK 20..288 x 20..144
@@ -252,6 +296,13 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all modes", () => {
         expect(encoder.encode(box.content).length).toBeLessThanOrEqual(900);
         expect(box.content).not.toContain("µ");
         expect(box.content).not.toContain("`");
+      }
+
+      for (const lb of frame.listBoxes) {
+        expect(lb.itemNames.length).toBe(6);
+        for (const row of lb.itemNames) {
+          expect(encoder.encode(row).length).toBeLessThanOrEqual(60);
+        }
       }
     }
 

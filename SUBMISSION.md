@@ -1,6 +1,6 @@
-# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.2.0`)
+# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.3.0`)
 
-Ready-to-paste metadata, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.2.0`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Ready-to-paste metadata, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.3.0`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -9,43 +9,33 @@ Ready-to-paste metadata, compliance text, reviewer verification steps, and local
 - **Challenge Track:** `Routines`
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
-- **Tagline (<= 50 chars):** `Circadian light, pressure & focus cues on G2` (`44` chars)
-- **Version:** `0.2.0`
+- **Tagline (<= 50 chars):** `Daylight, pressure, focus & daily actions on G2` (`47` chars)
+- **Version:** `0.3.0`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for official declarative Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
-- **Supported Languages:** `en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`
+- **Supported Languages:** `en`, `de`, `fr`, `es`, `it`, `zh`, `ja`, `ko`
 - **Icon Asset:** `icon_24.png` (24×24 RGBA PNG, opaque `#F4F4F4` raster-consumed 2×2 blocks on transparent background)
 
-### Changelog (`v0.2.0`, <= 500 chars)
-Optical Instrument HUD overhaul with 4-bit grayscale Canvas graphics (Solar Horizon Arc, 12h Barometric Sparkline, US AQI Radial Meter, Focus Progress Ring, Rhythm Constellation) over a serialized BLE image queue; full 8-language i18n (en/ja/zh/ko/de/fr/es/it); isWearing smart auto-pause; left-temple Hold-to-Breathe; opt-in 1Hz IMU 20-20-20 eye-rest cues; upgraded Official Glasses Widget with static sun-arc graphic & localized bindings.
+### Changelog (`v0.3.0`, <= 500 chars)
+Major glasses-first daily loop upgrade: unified Page 1 Condition HUD (Solar Horizon Arc + Hero Countdown + Compact Baro/AQI Pill with tap-to-open 12h Sparkline & AQI Gauge detail); Page 2 Focus & Auto-Break cycles (25/5, 50/10, 90/20m) plus standalone 60s 4-4-6 Optical Breathing Pacer on long-press; Page 3 Daily Actions using native SDK ListContainer for 1-tap Check-Ins, Hydration (+1/goal bar), and Caffeine cutoff tracking, with full 8-language support.
 
 ### Short Description
-Worldwide 8-language optical HUD & Glasses Widget for circadian light, 12h barometric sparkline, US AQI radial meter, and drift-free focus — zero API keys.
+Zero-setup 8-language optical HUD & Glasses Widget: unified solar/baro/AQI view, focus-break + 60s breathe pacer, and native G2 action list.
 
-### Full Description
-**Daylight & Focus Cue** turns your Even Realities G2 into a quiet, high-craft optical daily rhythm instrument that works worldwide in 8 languages right out of the box with zero setup and no API keys.
+### Full Description (< 2,000 chars)
+Daylight & Focus Cue turns Even Realities G2 into a quiet, glasses-first optical daily rhythm instrument in 8 languages (EN/JA/ZH/KO/DE/FR/ES/IT) with zero setup and no API keys.
 
-**Optical Instrument HUD (4-Bit 16-Level Grayscale Graphics + 5-Step Luminance Hierarchy):**
-1. **Circadian Cue (`1/3 CIRCADIAN`)** — Features a live **Solar Horizon Arc** showing sunrise-to-sunset progression, glowing sun position orb, highlighted Deep Work Peak segment, Caffeine Cutoff tick, and cloud cover veils alongside an oversized countdown and cloudy-day outdoor light duration adjustment (~10m clear, ~15–20m partly cloudy, ~25–30m overcast).
-2. **Pressure & Air Guard (`2/3 PRESSURE & AIR`)** — Combines a **12-hour Barometric Sparkline** (current hPa, Δ3h, Δ6h, `DROP ALERT` / `WATCH` / `STABLE` / `RISING`) with a **Semi-Circular US AQI Radial Meter** (EPA tier + PM2.5 µg/m³) and clear informational-only cues.
-3. **Focus Session & Daily Check-In (`3/3 FOCUS & RHYTHM`)** — Pairs a **Circular Focus Progress Ring** (`25m / 50m / 90m` drift-free wall-clock timer) with a **3-Node Rhythm Constellation** (`Morning Daylight`, `Caffeine Cutoff`, `Focus Block` auto-marked on finish) and consecutive-day streak persistence.
-4. **Smart G2 Hardware Integration** — Supports `isWearing` automatic focus pause/resume when glasses are removed/worn, **Left Temple Hold-to-Breathe** expanding ring guide, and an **opt-in (OFF by default)** 1Hz IMU **20-20-20 Eye-Rest** posture break cue.
-5. **Official Declarative Glasses Widget (`Card 352×288` + `Expanded 576×288`)** — Displays a crisp sun-horizon graphic (`sun_arc.png`) and live Open-Meteo sky/pressure/solar readings localized to the user's chosen language and location via `localStorage` bindings.
+Three glanceable 4-bit grayscale pages:
+1. Unified Condition (Page 1) — Solar Horizon Arc (sunrise/sunset, sun orb, Deep Work Peak, Caffeine Cutoff, cloud veil), Hero Countdown, and Compact Baro & AQI Pill (hPa, 3h delta, inverted Drop Alert badge, US AQI, PM2.5) on one screen. Tap once to open the full 12h Barometric Sparkline & US AQI Radial Gauge; tap or double-tap to return. Weather auto-syncs quietly in the background.
+2. Focus & Auto-Break + 60s Breathe (Page 2) — Drift-free wall-clock cycles (25/5m, 50/10m, 90/20m) that transition automatically from Focus into a calm Break countdown (Skip Break in menu) and track today's blocks and focus minutes. Long-press anywhere on Page 2 for the standalone 60-second Optical Breathing Pacer (4s Inhale / 4s Hold / 6s Exhale). Includes isWearing auto-pause and an opt-in (OFF by default) 1Hz IMU 20-20-20 Eye-Rest cue.
+3. Daily Actions (Page 3) — Native Even G2 ListContainer paired with a vertical 3-node Rhythm Constellation and Hydration progress bar. Scroll and tap from R1 or temple to toggle Morning Daylight, Caffeine Cutoff, and Focus Block, log Water (+1) and Coffee (+1, flagging after-cutoff cups), or jump back to Page 1.
 
-**Controls (R1 Ring / Temple — Dev Portal Exit Compliant):**
-- **Scroll Up / Down:** Cycle root pages `1/3 -> 2/3 -> 3/3`
-- **Single Tap:** Start/Pause focus timer (Page 3), dismiss overlay / return from Card, or Refresh weather (Pages 1–2)
-- **Right Temple / R1 Long Press:** Open Compact Summary Card (Pages 1–2) or switch `25m / 50m / 90m` preset (Page 3)
-- **Left Temple Long Press / Release:** Tactile **Hold-to-Breathe** optical ring guide while held; release to return
-- **Double Tap:** Calls `shutDownPageContainer(1)` (Even OS exit confirmation dialog) on all 3 root pages; returns cleanly to Expanded root from Summary Card, Breathe, or Eye-Rest overlays
-- **Contextual Menu:** Localized (`<= 32` UTF-8 bytes in all 8 languages) access to Summary Card, Focus controls, Breathe Guide, all 3 check-ins, and Refresh
+Includes the Official Declarative Glasses Widget (Card 352x288 + Expanded 576x288) with sun-arc graphics and localized Open-Meteo bindings.
 
-**Data Attribution (CC BY 4.0):**
-Weather, solar, and barometric pressure data provided by Open-Meteo (`https://open-meteo.com/`); air quality data provided by Open-Meteo & Copernicus Atmosphere Monitoring Service (CAMS, `https://atmosphere.copernicus.eu/`) under the CC BY 4.0 license.
+Controls: Scroll switches pages (or moves cursor on P3); Tap opens Baro Detail (P1), starts/pauses Focus/Break (P2), or runs selected row (P3); Hold opens Summary Card (P1), 60s Breathe (P2), or jumps to P1 (P3); Double-tap exits via shutDownPageContainer(1) on root pages and returns from sub-views.
 
-**Informational-Only Disclaimer:**
-Circadian light windows, barometric pressure alerts, eye-rest reminders, and air quality indicators are strictly for general informational and daily routine awareness. They do not constitute medical advice, diagnosis, or clinical treatment.
+Attribution (CC BY 4.0): Open-Meteo & CAMS. Informational wellness cues only — not medical advice or diagnosis.
 
 ---
 
@@ -60,21 +50,18 @@ Circadian light windows, barometric pressure alerts, eye-rest reminders, and air
 
 ## 3. Reviewer Verification Steps
 
-1. **Zero-Setup & 8-Language Localization:** Open the app (auto-detects browser language; switch between `JA`, `EN`, `ZH`, `KO`, `DE`, `FR`, `ES`, `IT` in the companion Language dropdown). Confirm all HUD headers, optical canvases, menus, CC BY 4.0 attribution, and informational disclaimer update cleanly with zero emojis or truncation.
-2. **Optical Instrument Pages & Serialized Images:** Scroll through `1/3 CIRCADIAN` (Solar Horizon Arc + hero countdown), `2/3 PRESSURE & AIR` (12h Barometric Sparkline + US AQI Radial Meter), and `3/3 FOCUS & RHYTHM` (Focus Progress Ring + 3-Node Rhythm Constellation).
-3. **Smart Hardware & Overlays:**
-   - Test Left-temple Hold (or Companion `L-Hold Breathe`) to open Hold-to-Breathe and release to return.
-   - Test Right-temple Hold on Page 1–2 to open Compact Summary Card, double-tap to return to root without exiting, then double-tap on any root page to verify Even OS exit confirmation (`shutDownPageContainer(1)`).
-   - Tap `Preview 20-20-20 Cue` in Companion UI to inspect the Eye-Rest overlay; confirm opt-in IMU toggle defaults to OFF and only activates 1Hz IMU while Focus is running.
-4. **Persistence & Offline Fallback:** Start Focus, reload the WebView to confirm drift-free wall-clock remaining time and streak persistence; disconnect network to verify `[CACHED]` fallback.
-5. **Official Glasses Widget (`Even App >= 2.5.0`):** Pin the widget and verify Card (`352×288`) and Expanded (`576×288`) render `sun_arc.png` and live Open-Meteo readings adapted to the user's selected city & language.
+1. **Unified Page 1 & On-Demand Baro Detail:** Open Page 1 (`1/3 Condition`) and confirm Solar Horizon Arc + Hero Countdown + Compact Baro/AQI Pill render crisply without clipping. Single-tap to open the `12h Baro & AQI Detail` sub-view (12h sparkline + radial AQI gauge); tap or double-tap to return to Page 1 without exiting.
+2. **Focus & Auto-Break + 60s Optical Breathe (Page 2):** Scroll to Page 2, tap to start/pause Focus (`25/5m`, `50/10m`, `90/20m`), verify Auto-Break mode and `Skip Break` in menu/companion, and long-press to launch the standalone 60s 4-4-6 Optical Breathing Pacer (tap pauses/resumes, long-press or double-tap returns to Page 2). Confirm opt-in IMU defaults to OFF and only runs during active Focus.
+3. **Native G2 ListContainer Daily Actions (Page 3):** Scroll to Page 3, move selection across all 6 rows using R1/temple, tap to toggle check-ins, log Water (`+1`), log Coffee (`+1`, clearing Cutoff check-in if past cutoff), and select `>> Condition` (or long-press) to return to Page 1. Confirm background ticks never reset the list cursor.
+4. **Root Double-Tap Exit & 8 Languages:** Double-tap on any root page (Pages 1, 2, 3) to verify `shutDownPageContainer(1)` exit confirmation (with IMU stopped first). Switch between `EN`, `JA`, `ZH`, `KO`, `DE`, `FR`, `ES`, `IT` to verify zero emojis and clean truncation.
+5. **Official Glasses Widget (`Even App >= 2.5.0`):** Pin the widget and verify Card (`352×288`) and Expanded (`576×288`) layouts render `sun_arc.png` and live Open-Meteo readings.
 
 ---
 
 ## 4. TOMO's Local Commands (Manual Execution Only)
 
 ```bash
-# 1. Verify tests (41 tests), typecheck, production build, and 0.3.1 .ehpk pack
+# 1. Verify tests, typecheck, production build, and 0.3.1 .ehpk pack
 npm run test
 npx tsc --noEmit
 npm run build
@@ -84,7 +71,7 @@ npm run pack
 npm run dev
 npx --yes @evenrealities/evenhub-cli@0.3.1 qr --port 5173
 
-# 3. Upload v0.2.0 build to existing Even Hub Draft/App (manual CLI)
+# 3. Upload v0.3.0 build to existing Even Hub Draft/App (manual CLI)
 npx --yes @evenrealities/evenhub-cli@0.3.1 upload even-daylight-cue.ehpk \
-  -m "v0.2.0: 4-bit optical Canvas HUD, 8-language i18n, isWearing auto-pause, Left Hold-to-Breathe, opt-in 1Hz IMU 20-20-20 eye-rest, upgraded Glasses Widget"
+  -m "v0.3.0: Unified Condition HUD + tap 12h Baro Detail, Focus & Auto-Break + 60s 4-4-6 Breathe Pacer, Native ListContainer Daily Actions (Check-ins, Hydration, Caffeine)"
 ```
