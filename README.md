@@ -1,10 +1,20 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.3.3
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.4.0
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track optical instrument HUD & Glasses Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** daily rhythm instrument with **no API keys** and **no backend required**.
 
-## What's New in `v0.3.3`
+## What's New in `v0.4.0`
+- **4 Flat Circular Root Pages (`1/4` ↔ `2/4` ↔ `3/4` ↔ `4/4`)**:
+  - **`1/4` Condition**: Tap opens 12h Baro/AQI Detail; long-press refreshes forecast/AQI; double-tap invokes `shutDownPageContainer(1)`.
+  - **`2/4` Focus & Auto-Break**: Tap starts/pauses; long-press **cycles presets (`25/5` → `50/10` → `90/20`)** when idle or **resets timer** cleanly when running/paused/in-break, with context-sensitive single-line footers.
+  - **`3/4` 60s Breathing Reset**: Independent root page (4-4-6 chibi pacer) — calm ready state on entry, pauses automatically on swipe away, tap starts/pauses, long-press resets to `01:00`, double-tap invokes `shutDownPageContainer(1)`.
+  - **`4/4` Daily Actions**: Native SDK `ListContainer` check-ins, Hydration, and Caffeine log (`-> Condition (1/4)`).
+- **Zero-Lag Breathing BLE Sync (~75% Traffic Reduction) & Single-Source Counters**:
+  - Removed all per-second numerals from the `160×144` breathing Canvas PNG so `updateImageRawData` uploads strictly **3 PNGs per 14s cycle** (on phase transition only).
+  - Bottom-left `TextContainer` displays live phase seconds (`← あと 4秒` / `◎ あと 4秒` / `→ あと 6秒`); right panel displays overall timer + cycle once (`残り 00:56 · サイクル 1/4`) plus calm natural Japanese copy (`ひと息ついて、リズムを整える`).
+
+## Previous Polish (`v0.3.3`)
 - **Cultural Time-Unit Localization (Unicode CLDR Narrow / Wearable Standard)**:
   - **CJK (`ja`, `zh`, `ko`)**: Native time units across every HUD page, Canvas graphic, Summary Card, Eye-Rest overlay, and Companion control — **Japanese** (`4秒` / `10分` / `25/5分` / `12時間` / `13時間54分`), **Chinese** (`4秒` / `10分` / `25/5分` / `12小时` / `13小时54分`), and **Korean** (`4초` / `10분` / `25/5분` / `12시간` / `13시간54분`), while preserving distance meters (`6m先`) and scientific units (`hPa`, `UV`, `AQI`, `PM2.5`).
   - **Western 5 (`en`, `de`, `fr`, `es`, `it`)**: Crisp international units (`4s` / `6s` / `25/5m` / `12h` / `2h 12m` / `13h 54m`).

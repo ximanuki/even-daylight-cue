@@ -77,7 +77,7 @@ function createMockBridge() {
 }
 
 describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navigation", () => {
-  it("invokes imuControl(false) and bridge.shutDownPageContainer(1) on root DOUBLE_CLICK_EVENT (including Page 3 listEvent)", async () => {
+  it("invokes imuControl(false) and bridge.shutDownPageContainer(1) on root DOUBLE_CLICK_EVENT across all 4 root pages (including Page 4 listEvent)", async () => {
     const { bridge, shutDownPageContainer, imuControl, emit } = createMockBridge();
 
     let overlay: HudOverlayMode = "none";
@@ -85,10 +85,10 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
 
     const controller = new EvenHudController({
       onNextPage: () => {
-        page = ((page + 1) % 3) as HudPage;
+        page = ((page + 1) % 4) as HudPage;
       },
       onPrevPage: () => {
-        page = ((page + 2) % 3) as HudPage;
+        page = ((page + 3) % 4) as HudPage;
       },
       onTap: () => {},
       onListItemClick: () => {},
@@ -114,27 +114,28 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
     await controller.setImuEnabled(true);
     expect(imuControl).toHaveBeenCalledWith(true, ImuReportPace.P1000);
 
-    // Page 1 & Page 2 via sysEvent
-    for (const rootPage of [0, 1] as const) {
+    // Pages 1, 2, 3 via sysEvent
+    for (const rootPage of [0, 1, 2] as const) {
       page = rootPage;
       overlay = "none";
       emit({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } as any });
     }
-    // Page 3 via listEvent DOUBLE_CLICK_EVENT
-    page = 2;
+    // Page 4 via listEvent DOUBLE_CLICK_EVENT
+    page = 3;
     overlay = "none";
     emit({ listEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } as any });
 
     await new Promise((r) => setTimeout(r, 10));
     expect(imuControl).toHaveBeenCalledWith(false, undefined);
-    expect(shutDownPageContainer).toHaveBeenCalledTimes(3);
+    expect(shutDownPageContainer).toHaveBeenCalledTimes(4);
     expect(shutDownPageContainer).toHaveBeenNthCalledWith(1, 1);
     expect(shutDownPageContainer).toHaveBeenNthCalledWith(2, 1);
     expect(shutDownPageContainer).toHaveBeenNthCalledWith(3, 1);
+    expect(shutDownPageContainer).toHaveBeenNthCalledWith(4, 1);
     expect(shutDownPageContainer).not.toHaveBeenCalledWith(0);
   });
 
-  it("routes Page 1 tap -> baroDetail, Page 2 hold -> breathe60, Page 3 list clicks (CLICK_EVENT + undefined), and sub-view 2x -> back", () => {
+  it("routes 4-page circular navigation, Page 1 tap -> baroDetail, Page 4 list clicks (CLICK_EVENT + undefined), and sub-view 2x -> back", () => {
     const { bridge, shutDownPageContainer, emit } = createMockBridge();
 
     let overlay: HudOverlayMode = "none";
@@ -143,10 +144,10 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
 
     const controller = new EvenHudController({
       onNextPage: () => {
-        page = ((page + 1) % 3) as HudPage;
+        page = ((page + 1) % 4) as HudPage;
       },
       onPrevPage: () => {
-        page = ((page + 2) % 3) as HudPage;
+        page = ((page + 3) % 4) as HudPage;
       },
       onTap: () => {
         if (overlay === "baroDetail") {
@@ -166,18 +167,14 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
           void controller.requestSystemExitConfirm();
         }
       },
-      onLongPress: (source) => {
+      onLongPress: (_source) => {
         if (overlay !== "none") {
           overlay = "none";
           return;
         }
-        if (page === 1) {
-          overlay = "breathe60";
-        } else if (page === 2) {
+        if (page === 3) {
           page = 0;
-        } else if (source === EventSourceType.TOUCH_EVENT_FROM_GLASSES_L) {
-          overlay = "breathe60";
-        } else {
+        } else if (page === 0) {
           overlay = "card";
         }
       },
@@ -200,21 +197,20 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
     expect(overlay).toBe("none");
     expect(shutDownPageContainer).not.toHaveBeenCalled();
 
-    // Page 2 any long-press opens 60s Breathe; double-tap returns to Page 2 WITHOUT exiting
-    page = 1;
+    // Card overlay double-tap returns to Page 1 WITHOUT exiting
     emit({
       sysEvent: {
         eventType: OsEventTypeList.LONG_PRESS_EVENT,
         eventSource: EventSourceType.TOUCH_EVENT_FROM_GLASSES_R,
       } as any,
     });
-    expect(overlay).toBe("breathe60");
+    expect(overlay).toBe("card");
     emit({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } as any });
     expect(overlay).toBe("none");
     expect(shutDownPageContainer).not.toHaveBeenCalled();
 
-    // Page 3 listEvent: proto3 default-0 omitted (undefined eventType & index) AND explicit CLICK_EVENT
-    page = 2;
+    // Page 4 listEvent: proto3 default-0 omitted (undefined eventType & index) AND explicit CLICK_EVENT
+    page = 3;
     emit({ listEvent: {} as any }); // defaults to index 0 click
     emit({
       listEvent: {
@@ -224,7 +220,7 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
     });
     // Scroll events on listEvent must NOT change page
     emit({ listEvent: { eventType: OsEventTypeList.SCROLL_BOTTOM_EVENT } as any });
-    expect(page).toBe(2);
+    expect(page).toBe(3);
     // Row 5 jumps back to Page 1
     emit({
       listEvent: {
@@ -237,7 +233,7 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
     expect(shutDownPageContainer).not.toHaveBeenCalled();
   });
 
-  it("renders crisp single-line [2x] Exit footers on all 3 root pages and Back on sub-views", () => {
+  it("renders crisp single-line [2x] Exit footers on all 4 root pages and Back on sub-views", () => {
     const loc = presetToLocation(findCityPreset("tokyo"));
     const base = {
       nowMs: Date.UTC(2026, 11, 8, 0, 0, 0),
@@ -258,13 +254,13 @@ describe("Root double-tap exit compliance, IMU stop, listEvent, & sub-view navig
       statusBanner: "",
     };
 
-    for (const p of [0, 1, 2] as const) {
+    for (const p of [0, 1, 2, 3] as const) {
       const f = buildHudRenderFrame({ ...base, overlay: "none", page: p });
       expect(f.footer).toContain("[2x] Exit");
       expect(f.footer.length).toBeLessThanOrEqual(52);
     }
 
-    for (const ov of ["card", "baroDetail", "breathe60"] as const) {
+    for (const ov of ["card", "baroDetail"] as const) {
       const f = buildHudRenderFrame({ ...base, overlay: ov, page: 0 });
       expect(f.footer).toContain("Back");
       expect(f.footer.length).toBeLessThanOrEqual(52);

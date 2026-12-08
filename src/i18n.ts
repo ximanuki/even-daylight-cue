@@ -110,10 +110,12 @@ export interface I18nStrings {
   syncWaiting: string;
   tabCondition: string;
   tabFocusBreak: string;
+  tabBreathe: string;
   tabActions: string;
   cardConditionTitle: string;
   cardBaroDetailTitle: string;
   cardFocusTitle: string;
+  cardBreatheTitle: string;
   cardActionsTitle: string;
   btnOpenBaroDetail: string;
   btnSkipBreak: string;
@@ -177,7 +179,13 @@ export interface I18nStrings {
   hudFooterP1: string;
   hudFooterBaroDetail: string;
   hudFooterP2: string;
+  hudFooterP2Idle: string;
+  hudFooterP2Running: string;
+  hudFooterP2Paused: string;
   hudFooterBreathe60: string;
+  hudFooterBreatheIdle: string;
+  hudFooterBreatheRunning: string;
+  hudFooterBreathePaused: string;
   hudFooterP3: string;
   hudFooterCard: string;
   hudFooterEyeRest: string;
@@ -225,6 +233,12 @@ export interface I18nStrings {
   hudBreatheHoldShort: string;
   hudBreatheExhaleShort: string;
   hudBreatheCycle: (cur: number, total: number) => string;
+  hudBreatheOverall: (mmss: string, cur: number, total: number) => string;
+  hudBreathePhaseSub: (
+    icon: string,
+    secText: string,
+    status: "inactive" | "running" | "paused" | "completed"
+  ) => string;
   hudBreatheCalmCue: string;
   hudBreatheDone: string;
   hudEyeRestHeadline: string;
@@ -250,6 +264,7 @@ export interface I18nStrings {
   menuPage1: string;
   menuPage2: string;
   menuPage3: string;
+  menuPage4: string;
   menuSummaryCard: string;
   menuBackExpanded: string;
   menuBaroDetail: string;
@@ -280,7 +295,7 @@ const EN: I18nStrings = {
   btnCardView: "Card View",
   btnExpandedView: "Expanded View",
   hudMirrorLabel: "EVEN G2 OPTICAL HUD MIRROR (576x288)",
-  hudModeExpanded: (p) => `Expanded · Page ${p}/3`,
+  hudModeExpanded: (p) => `Expanded · Page ${p}/4`,
   hudModeBaroDetail: "12h Baro & AQI Detail",
   hudModeCard: "Summary Card Sub-View",
   hudModeBreathe60: "60s Breathing Reset",
@@ -306,13 +321,15 @@ const EN: I18nStrings = {
   syncOfflineCached: (m) => `Offline · Cached ${m}m ago`,
   syncOfflineEmpty: "Offline · No cached data",
   syncWaiting: "Waiting for data...",
-  tabCondition: "1. Condition",
-  tabFocusBreak: "2. Focus & Break",
-  tabActions: "3. Actions",
+  tabCondition: "1. Status",
+  tabFocusBreak: "2. Focus",
+  tabBreathe: "3. Breathe",
+  tabActions: "4. Actions",
   cardConditionTitle: "1. Unified Condition (Light + Baro + AQI)",
   cardBaroDetailTitle: "12h Barometric Trend & Air Quality",
-  cardFocusTitle: "2. Focus & Auto-Break + 60s Breathe",
-  cardActionsTitle: "3. Daily Actions (Hydration & Caffeine)",
+  cardFocusTitle: "2. Focus & Auto-Break",
+  cardBreatheTitle: "3. 60s Breathing Reset (4-4-6)",
+  cardActionsTitle: "4. Daily Actions (Hydration & Caffeine)",
   btnOpenBaroDetail: "12h Baro & AQI",
   btnSkipBreak: "Skip Break",
   btnStartBreathe60: "60s Breathing Reset",
@@ -366,17 +383,23 @@ const EN: I18nStrings = {
     "<strong>Informational Disclaimer:</strong> Circadian windows, barometric pressure alerts, hydration/caffeine logs, eye-rest reminders, and air-quality indicators are provided strictly for general informational and daily routine awareness. They do not constitute medical advice, diagnosis, or treatment.",
   logSummary: "Bridge & Sync Log",
 
-  hudHeaderP1: "1/3 CONDITION",
-  hudHeaderBaroDetail: "1/3 12H BARO & AQI",
-  hudHeaderP2: (m) => `2/3 FOCUS & BREAK | ${m}m`,
-  hudHeaderBreathe60: "2/3 BREATHE 60S | 4-4-6",
-  hudHeaderP3: (s) => `3/3 ACTIONS | ${s}d`,
+  hudHeaderP1: "1/4 CONDITION",
+  hudHeaderBaroDetail: "1/4 12H BARO & AQI",
+  hudHeaderP2: (m) => `2/4 FOCUS & BREAK | ${m}m`,
+  hudHeaderBreathe60: "3/4 BREATHE 60S | 4-4-6",
+  hudHeaderP3: (s) => `4/4 ACTIONS | ${s}d`,
   hudHeaderCard: "DAYLIGHT CUE",
   hudHeaderEyeRest: "20-20-20 EYE REST",
-  hudFooterP1: "[Scroll] Page [Tap] Baro [Hold] Card [2x] Exit",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Back to Condition (1/3)",
-  hudFooterP2: "[Tap] Start/Pause [Hold] Breathe 60s [2x] Exit",
-  hudFooterBreathe60: "[Tap] Pause/Resume [Hold/2x] Back to Focus",
+  hudFooterP1: "[Scroll] Page [Tap] Baro [Hold] Sync [2x] Exit",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Back to Condition (1/4)",
+  hudFooterP2: "[Tap] Start [Hold] Cycle [Scroll] Pg [2x] Exit",
+  hudFooterP2Idle: "[Tap] Start [Hold] Cycle [Scroll] Pg [2x] Exit",
+  hudFooterP2Running: "[Tap] Pause [Hold] Reset [Scroll] Pg [2x] Exit",
+  hudFooterP2Paused: "[Tap] Resume [Hold] Reset [Scroll] Pg [2x] Exit",
+  hudFooterBreathe60: "[Tap] Start [Hold] Reset [Scroll] Pg [2x] Exit",
+  hudFooterBreatheIdle: "[Tap] Start [Hold] Reset [Scroll] Pg [2x] Exit",
+  hudFooterBreatheRunning: "[Tap] Pause [Hold] Reset [Scroll] Pg [2x] Exit",
+  hudFooterBreathePaused: "[Tap] Resume [Hold] Reset [Scroll] Pg [2x] Exit",
   hudFooterP3: "[Scroll] Select [Tap] Log/+1 [Hold] Pg1 [2x] Exit",
   hudFooterCard: "[Tap/2x] Back [Hold] Focus [Scroll] Page",
   hudFooterEyeRest: "[Tap/2x] Dismiss  Look 6m away",
@@ -457,6 +480,13 @@ const EN: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `Cycle ${c}/${t}`,
+  hudBreatheOverall: (mmss, c, t) => `Left ${mmss} · Cycle ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "DONE · 60s"
+      : status === "inactive"
+        ? `${icon} ${secText} · READY`
+        : `${icon} ${secText}`,
   hudBreatheCalmCue: "Calm 60s reset before focus",
   hudBreatheDone: "60s reset complete - tap restart",
   hudEyeRestHeadline: "LOOK 6M AWAY",
@@ -481,11 +511,12 @@ const EN: I18nStrings = {
       : isPast
         ? `Coffee ${c} (avoid now)`
         : `Coffee ${c} [+1]`,
-  listRowBackPage1: "-> Condition (1/3)",
+  listRowBackPage1: "-> Condition (1/4)",
 
-  menuPage1: "Page 1: Condition",
-  menuPage2: "Page 2: Focus",
-  menuPage3: "Page 3: Actions",
+  menuPage1: "1/4 Condition",
+  menuPage2: "2/4 Focus",
+  menuPage3: "3/4 Breathe 60s",
+  menuPage4: "4/4 Actions",
   menuSummaryCard: "Summary Card",
   menuBackExpanded: "Back to Page",
   menuBaroDetail: "12h Baro & AQI",
@@ -515,7 +546,7 @@ const JA: I18nStrings = {
   btnCardView: "カード表示",
   btnExpandedView: "通常表示",
   hudMirrorLabel: "EVEN G2 光学HUDミラー (576x288)",
-  hudModeExpanded: (p) => `通常表示 · ページ ${p}/3`,
+  hudModeExpanded: (p) => `通常表示 · ページ ${p}/4`,
   hudModeBaroDetail: "12時間 気圧変化・空気質",
   hudModeCard: "サマリーカード表示",
   hudModeBreathe60: "60秒 呼吸リセット",
@@ -541,13 +572,15 @@ const JA: I18nStrings = {
   syncOfflineCached: (m) => `オフライン · ${m}分前のキャッシュ`,
   syncOfflineEmpty: "オフライン · キャッシュなし",
   syncWaiting: "データ待機中...",
-  tabCondition: "1. コンディション",
-  tabFocusBreak: "2. 集中・休憩",
-  tabActions: "3. アクション",
+  tabCondition: "1. 状態",
+  tabFocusBreak: "2. 集中",
+  tabBreathe: "3. 呼吸",
+  tabActions: "4. 記録",
   cardConditionTitle: "1. コンディション統合 (光 + 気圧 + 空気質)",
   cardBaroDetailTitle: "12時間 気圧変化・空気質",
-  cardFocusTitle: "2. 集中＆自動休憩 + 60秒 呼吸リセット",
-  cardActionsTitle: "3. デイリーアクション (水分・カフェイン)",
+  cardFocusTitle: "2. 集中＆自動休憩",
+  cardBreatheTitle: "3. 60秒 呼吸リセット (4-4-6)",
+  cardActionsTitle: "4. デイリーアクション (水分・カフェイン)",
   btnOpenBaroDetail: "12時間気圧 & 空気質",
   btnSkipBreak: "休憩をスキップ",
   btnStartBreathe60: "60秒 呼吸リセット",
@@ -601,17 +634,23 @@ const JA: I18nStrings = {
     "<strong>免責事項（情報提供のみ）:</strong> 体内時計・気圧変化・水分/カフェイン記録・大気質・目の休息キューは日常リズムの参考情報であり、医療行為・診断・治療を目的としたものではありません。",
   logSummary: "ブリッジ・同期ログ",
 
-  hudHeaderP1: "1/3 コンディション",
-  hudHeaderBaroDetail: "1/3 12時間気圧 & 空気質",
-  hudHeaderP2: (m) => `2/3 集中 & 自動休憩 | 本日 ${m}分`,
-  hudHeaderBreathe60: "2/3 60秒 呼吸リセット | 4-4-6",
-  hudHeaderP3: (s) => `3/3 デイリーアクション | 連続 ${s}日`,
+  hudHeaderP1: "1/4 コンディション",
+  hudHeaderBaroDetail: "1/4 12時間気圧 & 空気質",
+  hudHeaderP2: (m) => `2/4 集中 & 自動休憩 | 本日 ${m}分`,
+  hudHeaderBreathe60: "3/4 60秒 呼吸リセット | 4-4-6",
+  hudHeaderP3: (s) => `4/4 デイリーアクション | 連続 ${s}日`,
   hudHeaderCard: "デイライトキュー",
   hudHeaderEyeRest: "20-20-20 目の休息",
-  hudFooterP1: "[上下] ページ [押] 気圧詳細 [長押] カード [2x] 終了",
-  hudFooterBaroDetail: "[押/2x/上下] コンディションへ戻る",
-  hudFooterP2: "[押] 開始/停止 [長押] 呼吸60秒 [上下] ページ [2x] 終了",
-  hudFooterBreathe60: "[押] 一時停止/再開 [長押/2x] 集中へ戻る",
+  hudFooterP1: "[上下] ページ [押] 気圧詳細 [長押] 更新 [2x] 終了",
+  hudFooterBaroDetail: "[押/2x/上下] コンディション(1/4)へ戻る",
+  hudFooterP2: "[押] 開始 [長押] 時間切替 [上下] ページ [2x] 終了",
+  hudFooterP2Idle: "[押] 開始 [長押] 時間切替 [上下] ページ [2x] 終了",
+  hudFooterP2Running: "[押] 停止 [長押] リセット [上下] ページ [2x] 終了",
+  hudFooterP2Paused: "[押] 再開 [長押] リセット [上下] ページ [2x] 終了",
+  hudFooterBreathe60: "[押] 開始 [長押] リセット [上下] ページ [2x] 終了",
+  hudFooterBreatheIdle: "[押] 開始 [長押] リセット [上下] ページ [2x] 終了",
+  hudFooterBreatheRunning: "[押] 停止 [長押] リセット [上下] ページ [2x] 終了",
+  hudFooterBreathePaused: "[押] 再開 [長押] リセット [上下] ページ [2x] 終了",
   hudFooterP3: "[上下] 選択 [押] 記録/+1 [長押] ページ [2x] 終了",
   hudFooterCard: "[押/2x] 戻る [長押] 集中 [上下] ページ",
   hudFooterEyeRest: "[押/2x] 閉じる · 6m先を見る",
@@ -692,7 +731,14 @@ const JA: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `サイクル ${c}/${t}`,
-  hudBreatheCalmCue: "会議前・切替時の60秒リセット",
+  hudBreatheOverall: (mmss, c, t) => `残り ${mmss} · サイクル ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "完了 · 60秒"
+      : status === "inactive"
+        ? `${icon} ${secText} · 待機`
+        : `${icon} あと ${secText}`,
+  hudBreatheCalmCue: "ひと息ついて、リズムを整える",
   hudBreatheDone: "60秒リセット完了 - タップで再開",
   hudEyeRestHeadline: "6m先を見て20秒休息",
   hudEyeRestSub: "顔を上げて目と首をほぐす",
@@ -716,12 +762,13 @@ const JA: I18nStrings = {
       : isPast
         ? `コーヒー ${c}杯 (今は控えめ)`
         : `コーヒー ${c}杯 [+1]`,
-  listRowBackPage1: "-> コンディション (1/3)",
+  listRowBackPage1: "-> コンディション (1/4)",
 
   // Strictly <= 32 UTF-8 bytes (each CJK char = 3 bytes -> max 10 chars)
-  menuPage1: "1/3 コンディション",
-  menuPage2: "2/3 集中・休憩",
-  menuPage3: "3/3 アクション",
+  menuPage1: "1/4 コンディション",
+  menuPage2: "2/4 集中・休憩",
+  menuPage3: "3/4 60秒呼吸",
+  menuPage4: "4/4 アクション",
   menuSummaryCard: "カード表示",
   menuBackExpanded: "通常表示に戻る",
   menuBaroDetail: "12時間気圧・空気質",
@@ -760,13 +807,15 @@ const ZH: I18nStrings = {
   labelLanguage: "语言",
   btnUseGps: "GPS定位",
   btnRefresh: "刷新",
-  tabCondition: "1. 综合状态",
-  tabFocusBreak: "2. 专注休息",
-  tabActions: "3. 每日记录",
+  tabCondition: "1. 状态",
+  tabFocusBreak: "2. 专注",
+  tabBreathe: "3. 呼吸",
+  tabActions: "4. 记录",
   cardConditionTitle: "1. 综合状态 (采光 + 气压 + AQI)",
   cardBaroDetailTitle: "12小时 气压趋势与空气质量",
-  cardFocusTitle: "2. 专注自动休息 + 60秒呼吸",
-  cardActionsTitle: "3. 每日打卡 (饮水与咖啡因)",
+  cardFocusTitle: "2. 专注自动休息",
+  cardBreatheTitle: "3. 60秒呼吸重置 (4-4-6)",
+  cardActionsTitle: "4. 每日打卡 (饮水与咖啡因)",
   btnOpenBaroDetail: "12小时气压 & 空气质量",
   btnSkipBreak: "跳过休息",
   btnStartBreathe60: "60秒呼吸引导",
@@ -801,17 +850,23 @@ const ZH: I18nStrings = {
   disclaimerFooterHtml:
     "<strong>免责声明:</strong> 采光、气压、饮水/咖啡因记录、空气质量及护眼提示仅供日常节律参考，不构成医疗建议或诊断。",
 
-  hudHeaderP1: "1/3 综合状态",
-  hudHeaderBaroDetail: "1/3 12小时气压 & 空气质量",
-  hudHeaderP2: (m) => `2/3 专注休息 | 今日 ${m}分`,
-  hudHeaderBreathe60: "2/3 60秒呼吸 | 4-4-6",
-  hudHeaderP3: (s) => `3/3 每日操作 | 连续 ${s}天`,
+  hudHeaderP1: "1/4 综合状态",
+  hudHeaderBaroDetail: "1/4 12小时气压 & 空气质量",
+  hudHeaderP2: (m) => `2/4 专注休息 | 今日 ${m}分`,
+  hudHeaderBreathe60: "3/4 60秒呼吸 | 4-4-6",
+  hudHeaderP3: (s) => `4/4 每日操作 | 连续 ${s}天`,
   hudHeaderCard: "日光节律",
   hudHeaderEyeRest: "20-20-20 护眼",
-  hudFooterP1: "[滚] 切页 [点] 气压详情 [长按] 卡片 [2x] 退出",
-  hudFooterBaroDetail: "[点/2x/滚] 返回综合状态 (1/3)",
-  hudFooterP2: "[点] 启停 [长按] 60秒呼吸 [滚] 切页 [2x] 退出",
-  hudFooterBreathe60: "[点] 暂停/继续 [长按/2x] 返回专注",
+  hudFooterP1: "[滚] 切页 [点] 气压详情 [长按] 刷新 [2x] 退出",
+  hudFooterBaroDetail: "[点/2x/滚] 返回综合状态 (1/4)",
+  hudFooterP2: "[点] 开始 [长按] 切时长 [滚] 切页 [2x] 退出",
+  hudFooterP2Idle: "[点] 开始 [长按] 切时长 [滚] 切页 [2x] 退出",
+  hudFooterP2Running: "[点] 暂停 [长按] 重置 [滚] 切页 [2x] 退出",
+  hudFooterP2Paused: "[点] 继续 [长按] 重置 [滚] 切页 [2x] 退出",
+  hudFooterBreathe60: "[点] 开始 [长按] 重置 [滚] 切页 [2x] 退出",
+  hudFooterBreatheIdle: "[点] 开始 [长按] 重置 [滚] 切页 [2x] 退出",
+  hudFooterBreatheRunning: "[点] 暂停 [长按] 重置 [滚] 切页 [2x] 退出",
+  hudFooterBreathePaused: "[点] 继续 [长按] 重置 [滚] 切页 [2x] 退出",
   hudFooterP3: "[滚] 选择 [点] 记录/+1 [长按] 切页 [2x] 退出",
   hudFooterCard: "[点/2x] 返回 [长按] 专注 [滚] 切页",
   hudFooterEyeRest: "[点/2x] 关闭 · 远眺6米",
@@ -883,7 +938,14 @@ const ZH: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `循环 ${c}/${t}`,
-  hudBreatheCalmCue: "60秒平稳呼吸重置状态",
+  hudBreatheOverall: (mmss, c, t) => `剩余 ${mmss} · 循环 ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "完成 · 60秒"
+      : status === "inactive"
+        ? `${icon} ${secText} · 待机`
+        : `${icon} 剩 ${secText}`,
+  hudBreatheCalmCue: "深呼吸片刻，调整专注节奏",
   hudBreatheDone: "60秒完成 - 轻点重新开始",
   hudConstellationLabel: "达成",
   hudStreakShort: (d) => `连续 ${d}天`,
@@ -903,11 +965,12 @@ const ZH: I18nStrings = {
       : isPast
         ? `咖啡 ${c}杯 (此时宜少喝)`
         : `咖啡 ${c}杯 [+1]`,
-  listRowBackPage1: "-> 综合状态 (1/3)",
+  listRowBackPage1: "-> 综合状态 (1/4)",
 
-  menuPage1: "1/3 综合状态",
-  menuPage2: "2/3 专注休息",
-  menuPage3: "3/3 每日操作",
+  menuPage1: "1/4 综合状态",
+  menuPage2: "2/4 专注休息",
+  menuPage3: "3/4 60秒呼吸",
+  menuPage4: "4/4 每日操作",
   menuSummaryCard: "摘要卡片",
   menuBackExpanded: "返回页面",
   menuBaroDetail: "12小时气压曲线",
@@ -947,9 +1010,11 @@ const KO: I18nStrings = {
   btnUseGps: "GPS",
   btnRefresh: "새로고침",
   tabCondition: "1. 컨디션",
-  tabFocusBreak: "2. 집중·휴식",
-  tabActions: "3. 액션",
+  tabFocusBreak: "2. 집중",
+  tabBreathe: "3. 호흡",
+  tabActions: "4. 액션",
   cardBaroDetailTitle: "12시간 기압 추이 & 공기질",
+  cardBreatheTitle: "3. 60초 호흡 리셋 (4-4-6)",
   hudModeBaroDetail: "12시간 기압 & 공기질",
   hudModeBreathe60: "60초 호흡 리셋",
   btnOpenBaroDetail: "12시간 기압 & 공기질",
@@ -982,17 +1047,23 @@ const KO: I18nStrings = {
   disclaimerFooterHtml:
     "<strong>정보 안내:</strong> 생체리듬, 기압, 수분/카페인 기록, 대기질 및 눈 휴식 큐는 일상 참고용이며 의학적 조언이나 진단이 아닙니다.",
 
-  hudHeaderP1: "1/3 컨디션",
-  hudHeaderBaroDetail: "1/3 12시간 기압 & 공기질",
-  hudHeaderP2: (m) => `2/3 집중·휴식 | 오늘 ${m}분`,
-  hudHeaderBreathe60: "2/3 60초 호흡 | 4-4-6",
-  hudHeaderP3: (s) => `3/3 액션 | 연속 ${s}일`,
+  hudHeaderP1: "1/4 컨디션",
+  hudHeaderBaroDetail: "1/4 12시간 기압 & 공기질",
+  hudHeaderP2: (m) => `2/4 집중·휴식 | 오늘 ${m}분`,
+  hudHeaderBreathe60: "3/4 60초 호흡 | 4-4-6",
+  hudHeaderP3: (s) => `4/4 액션 | 연속 ${s}일`,
   hudHeaderCard: "데이라이트 큐",
   hudHeaderEyeRest: "20-20-20 눈 휴식",
-  hudFooterP1: "[스크롤] 페이지 [탭] 기압상세 [홀드] 카드 [2x] 종료",
-  hudFooterBaroDetail: "[탭/2x/스크롤] 컨디션(1/3) 복귀",
-  hudFooterP2: "[탭] 시작/정지 [홀드] 호흡60초 [2x] 종료",
-  hudFooterBreathe60: "[탭] 정지/재개 [홀드/2x] 집중 복귀",
+  hudFooterP1: "[스크롤] 페이지 [탭] 기압상세 [홀드] 갱신 [2x] 종료",
+  hudFooterBaroDetail: "[탭/2x/스크롤] 컨디션(1/4) 복귀",
+  hudFooterP2: "[탭] 시작 [홀드] 시간 [스크롤] 페이지 [2x] 종료",
+  hudFooterP2Idle: "[탭] 시작 [홀드] 시간 [스크롤] 페이지 [2x] 종료",
+  hudFooterP2Running: "[탭] 정지 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
+  hudFooterP2Paused: "[탭] 재개 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
+  hudFooterBreathe60: "[탭] 시작 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
+  hudFooterBreatheIdle: "[탭] 시작 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
+  hudFooterBreatheRunning: "[탭] 정지 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
+  hudFooterBreathePaused: "[탭] 재개 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
   hudFooterP3: "[스크롤] 선택 [탭] 기록/+1 [홀드] 페이지 [2x] 종료",
   hudFooterCard: "[탭/2x] 복귀 [홀드] 집중 [스크롤] 페이지",
   hudFooterEyeRest: "[탭/2x] 닫기 · 6m 먼 곳 보기",
@@ -1064,7 +1135,14 @@ const KO: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `사이클 ${c}/${t}`,
-  hudBreatheCalmCue: "집중 전 60초 호흡 리셋",
+  hudBreatheOverall: (mmss, c, t) => `남음 ${mmss} · 사이클 ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "완료 · 60초"
+      : status === "inactive"
+        ? `${icon} ${secText} · 대기`
+        : `${icon} ${secText}`,
+  hudBreatheCalmCue: "잠시 숨을 고르며 리듬 정돈",
   hudBreatheDone: "60초 완료 - 탭하여 다시 시작",
   hudConstellationLabel: "달성",
   hudStreakShort: (d) => `연속 ${d}일`,
@@ -1084,11 +1162,12 @@ const KO: I18nStrings = {
       : isPast
         ? `커피 ${c}잔 (지금은 자제)`
         : `커피 ${c}잔 [+1]`,
-  listRowBackPage1: "-> 컨디션 (1/3)",
+  listRowBackPage1: "-> 컨디션 (1/4)",
 
-  menuPage1: "1/3 컨디션",
-  menuPage2: "2/3 집중·휴식",
-  menuPage3: "3/3 액션",
+  menuPage1: "1/4 컨디션",
+  menuPage2: "2/4 집중·휴식",
+  menuPage3: "3/4 60초 호흡",
+  menuPage4: "4/4 액션",
   menuSummaryCard: "요약 카드",
   menuBackExpanded: "기본 화면",
   menuBaroDetail: "12시간 기압상세",
@@ -1128,8 +1207,10 @@ const DE: I18nStrings = {
   btnUseGps: "GPS",
   btnRefresh: "Sync",
   tabCondition: "1. Zustand",
-  tabFocusBreak: "2. Fokus & Pause",
-  tabActions: "3. Aktionen",
+  tabFocusBreak: "2. Fokus",
+  tabBreathe: "3. Atem",
+  tabActions: "4. Aktionen",
+  cardBreatheTitle: "3. 60s Atem-Reset (4-4-6)",
   btnOpenBaroDetail: "12h Druck & AQI",
   btnSkipBreak: "Pause ueberspr.",
   btnStartBreathe60: "60s Atem-Reset",
@@ -1149,16 +1230,22 @@ const DE: I18nStrings = {
   disclaimerFooterHtml:
     "<strong>Hinweis:</strong> Licht-, Luftdruck-, Wasser/Koffein-, Luftqualitaets- und Augenpausen-Signale dienen ausschliesslich der allgemeinen Orientierung und stellen keine medizinische Beratung dar.",
 
-  hudHeaderP1: "1/3 ZUSTAND",
-  hudHeaderBaroDetail: "1/3 DRUCK 12H & AQI",
-  hudHeaderP2: (m) => `2/3 FOKUS & PAUSE | ${m}m`,
-  hudHeaderBreathe60: "2/3 60S ATEM | 4-4-6",
-  hudHeaderP3: (s) => `3/3 AKTIONEN | ${s}T`,
+  hudHeaderP1: "1/4 ZUSTAND",
+  hudHeaderBaroDetail: "1/4 DRUCK 12H & AQI",
+  hudHeaderP2: (m) => `2/4 FOKUS & PAUSE | ${m}m`,
+  hudHeaderBreathe60: "3/4 60S ATEM | 4-4-6",
+  hudHeaderP3: (s) => `4/4 AKTIONEN | ${s}T`,
   hudHeaderEyeRest: "20-20-20 AUGENPAUSE",
-  hudFooterP1: "[Scroll] S. [Tap] Druck [Hold] Karte [2x] Exit",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Zurueck zu Zustand (1/3)",
-  hudFooterP2: "[Tap] Start/Pause [Hold] 60s Atem [2x] Exit",
-  hudFooterBreathe60: "[Tap] Pause [Hold/2x] Zurueck zu Fokus",
+  hudFooterP1: "[Scroll] S. [Tap] Druck [Hold] Sync [2x] Exit",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Zurueck zu Zustand (1/4)",
+  hudFooterP2: "[Tap] Start [Hold] Takt [Scroll] S. [2x] Exit",
+  hudFooterP2Idle: "[Tap] Start [Hold] Takt [Scroll] S. [2x] Exit",
+  hudFooterP2Running: "[Tap] Pause [Hold] Reset [Scroll] S. [2x] Exit",
+  hudFooterP2Paused: "[Tap] Weiter [Hold] Reset [Scroll] S. [2x] Exit",
+  hudFooterBreathe60: "[Tap] Start [Hold] Reset [Scroll] S. [2x] Exit",
+  hudFooterBreatheIdle: "[Tap] Start [Hold] Reset [Scroll] S. [2x] Exit",
+  hudFooterBreatheRunning: "[Tap] Pause [Hold] Reset [Scroll] S. [2x] Exit",
+  hudFooterBreathePaused: "[Tap] Weiter [Hold] Reset [Scroll] S. [2x] Exit",
   hudFooterP3: "[Scroll] Wahl [Tap] +1/OK [Hold] S1 [2x] Exit",
   hudFooterCard: "[Tap/2x] Zurueck [Hold] Fokus [Scroll] S.",
   hudFooterEyeRest: "[Tap/2x] Weiter · 6m fernsehen",
@@ -1225,6 +1312,13 @@ const DE: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `Zyklus ${c}/${t}`,
+  hudBreatheOverall: (mmss, c, t) => `Rest ${mmss} · Zyklus ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "FERTIG · 60s"
+      : status === "inactive"
+        ? `${icon} ${secText} · BEREIT`
+        : `${icon} ${secText}`,
   hudBreatheCalmCue: "60s ruhiger Reset vor Fokus",
   hudBreatheDone: "60s fertig - Tippen Neustart",
   hudConstellationLabel: "Ziel",
@@ -1245,11 +1339,12 @@ const DE: I18nStrings = {
       : isPast
         ? `Kaffee ${c} (jetzt meiden)`
         : `Kaffee ${c} [+1]`,
-  listRowBackPage1: "-> Zustand (1/3)",
+  listRowBackPage1: "-> Zustand (1/4)",
 
-  menuPage1: "1/3 Zustand",
-  menuPage2: "2/3 Fokus",
-  menuPage3: "3/3 Aktionen",
+  menuPage1: "1/4 Zustand",
+  menuPage2: "2/4 Fokus",
+  menuPage3: "3/4 60s Atem",
+  menuPage4: "4/4 Aktionen",
   menuSummaryCard: "Kurz-Karte",
   menuBackExpanded: "Zurueck",
   menuBaroDetail: "12h Druck & AQI",
@@ -1289,8 +1384,10 @@ const FR: I18nStrings = {
   btnUseGps: "GPS",
   btnRefresh: "Sync",
   tabCondition: "1. Etat",
-  tabFocusBreak: "2. Focus & Pause",
-  tabActions: "3. Actions",
+  tabFocusBreak: "2. Focus",
+  tabBreathe: "3. Resp.",
+  tabActions: "4. Actions",
+  cardBreatheTitle: "3. Respiration 60s (4-4-6)",
   btnOpenBaroDetail: "Courbe 12h",
   btnSkipBreak: "Passer pause",
   btnStartBreathe60: "Respiration 60s",
@@ -1310,16 +1407,22 @@ const FR: I18nStrings = {
   disclaimerFooterHtml:
     "<strong>Avertissement:</strong> Les reperes de lumiere, pression, eau/cafeine, qualite de l'air et pause visuelle sont fournis a titre informatif uniquement et ne constituent pas un avis medical.",
 
-  hudHeaderP1: "1/3 ETAT DU JOUR",
-  hudHeaderBaroDetail: "1/3 PRESSION 12H & AQI",
-  hudHeaderP2: (m) => `2/3 FOCUS & PAUSE | ${m}m`,
-  hudHeaderBreathe60: "2/3 RESP. 60S | 4-4-6",
-  hudHeaderP3: (s) => `3/3 ACTIONS | ${s}j`,
+  hudHeaderP1: "1/4 ETAT DU JOUR",
+  hudHeaderBaroDetail: "1/4 PRESSION 12H & AQI",
+  hudHeaderP2: (m) => `2/4 FOCUS & PAUSE | ${m}m`,
+  hudHeaderBreathe60: "3/4 RESP. 60S | 4-4-6",
+  hudHeaderP3: (s) => `4/4 ACTIONS | ${s}j`,
   hudHeaderEyeRest: "PAUSE YEUX 20-20-20",
-  hudFooterP1: "[Scroll] P. [Tap] Courbe [Hold] Carte [2x] Exit",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Retour Etat (1/3)",
-  hudFooterP2: "[Tap] Start/Pause [Hold] Resp 60s [2x] Exit",
-  hudFooterBreathe60: "[Tap] Pause [Hold/2x] Retour Focus",
+  hudFooterP1: "[Scroll] P. [Tap] Courbe [Hold] Sync [2x] Exit",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Retour Etat (1/4)",
+  hudFooterP2: "[Tap] Start [Hold] Cycle [Scroll] P. [2x] Exit",
+  hudFooterP2Idle: "[Tap] Start [Hold] Cycle [Scroll] P. [2x] Exit",
+  hudFooterP2Running: "[Tap] Pause [Hold] Reset [Scroll] P. [2x] Exit",
+  hudFooterP2Paused: "[Tap] Suite [Hold] Reset [Scroll] P. [2x] Exit",
+  hudFooterBreathe60: "[Tap] Start [Hold] Reset [Scroll] P. [2x] Exit",
+  hudFooterBreatheIdle: "[Tap] Start [Hold] Reset [Scroll] P. [2x] Exit",
+  hudFooterBreatheRunning: "[Tap] Pause [Hold] Reset [Scroll] P. [2x] Exit",
+  hudFooterBreathePaused: "[Tap] Suite [Hold] Reset [Scroll] P. [2x] Exit",
   hudFooterP3: "[Scroll] Choix [Tap] +1/OK [Hold] P1 [2x] Exit",
   hudFooterCard: "[Tap/2x] Retour [Hold] Focus [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Fermer · Regard 6m",
@@ -1377,6 +1480,13 @@ const FR: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `Cycle ${c}/${t}`,
+  hudBreatheOverall: (mmss, c, t) => `Reste ${mmss} · Cycle ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "FINI · 60s"
+      : status === "inactive"
+        ? `${icon} ${secText} · PRET`
+        : `${icon} ${secText}`,
   hudBreatheCalmCue: "Reset calme 60s avant focus",
   hudBreatheDone: "60s termine - Tap relancer",
   hudConstellationLabel: "Fait",
@@ -1397,11 +1507,12 @@ const FR: I18nStrings = {
       : isPast
         ? `Cafe ${c} (a eviter)`
         : `Cafe ${c} [+1]`,
-  listRowBackPage1: "-> Etat (1/3)",
+  listRowBackPage1: "-> Etat (1/4)",
 
-  menuPage1: "1/3 Etat",
-  menuPage2: "2/3 Focus",
-  menuPage3: "3/3 Actions",
+  menuPage1: "1/4 Etat",
+  menuPage2: "2/4 Focus",
+  menuPage3: "3/4 Resp. 60s",
+  menuPage4: "4/4 Actions",
   menuSummaryCard: "Carte Resume",
   menuBackExpanded: "Vue Complete",
   menuBaroDetail: "Courbe 12h",
@@ -1441,8 +1552,10 @@ const ES: I18nStrings = {
   btnUseGps: "GPS",
   btnRefresh: "Sync",
   tabCondition: "1. Estado",
-  tabFocusBreak: "2. Foco y Pausa",
-  tabActions: "3. Acciones",
+  tabFocusBreak: "2. Foco",
+  tabBreathe: "3. Resp.",
+  tabActions: "4. Acciones",
+  cardBreatheTitle: "3. Respirar 60s (4-4-6)",
   btnOpenBaroDetail: "Curva 12h",
   btnSkipBreak: "Saltar pausa",
   btnStartBreathe60: "Respirar 60s",
@@ -1462,16 +1575,22 @@ const ES: I18nStrings = {
   disclaimerFooterHtml:
     "<strong>Aviso informativo:</strong> Las senales circadianas, de presion, agua/cafeina, aire y descanso visual son solo orientativas y no constituyen consejo medico.",
 
-  hudHeaderP1: "1/3 ESTADO",
-  hudHeaderBaroDetail: "1/3 PRESION 12H & AQI",
-  hudHeaderP2: (m) => `2/3 FOCO & PAUSA | ${m}m`,
-  hudHeaderBreathe60: "2/3 RESP. 60S | 4-4-6",
-  hudHeaderP3: (s) => `3/3 ACCIONES | ${s}d`,
+  hudHeaderP1: "1/4 ESTADO",
+  hudHeaderBaroDetail: "1/4 PRESION 12H & AQI",
+  hudHeaderP2: (m) => `2/4 FOCO & PAUSA | ${m}m`,
+  hudHeaderBreathe60: "3/4 RESP. 60S | 4-4-6",
+  hudHeaderP3: (s) => `4/4 ACCIONES | ${s}d`,
   hudHeaderEyeRest: "DESCANSO 20-20-20",
-  hudFooterP1: "[Scroll] P. [Tap] Curva [Hold] Card [2x] Salir",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Volver a Estado (1/3)",
-  hudFooterP2: "[Tap] Inicio/Pausa [Hold] Resp 60s [2x] Salir",
-  hudFooterBreathe60: "[Tap] Pausa [Hold/2x] Volver a Foco",
+  hudFooterP1: "[Scroll] P. [Tap] Curva [Hold] Sync [2x] Salir",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Volver a Estado (1/4)",
+  hudFooterP2: "[Tap] Inicio [Hold] Ciclo [Scroll] P. [2x] Salir",
+  hudFooterP2Idle: "[Tap] Inicio [Hold] Ciclo [Scroll] P. [2x] Salir",
+  hudFooterP2Running: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Salir",
+  hudFooterP2Paused: "[Tap] Seguir [Hold] Reset [Scroll] P. [2x] Salir",
+  hudFooterBreathe60: "[Tap] Inicio [Hold] Reset [Scroll] P. [2x] Salir",
+  hudFooterBreatheIdle: "[Tap] Inicio [Hold] Reset [Scroll] P. [2x] Salir",
+  hudFooterBreatheRunning: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Salir",
+  hudFooterBreathePaused: "[Tap] Seguir [Hold] Reset [Scroll] P. [2x] Salir",
   hudFooterP3: "[Scroll] Elegir [Tap] +1/OK [Hold] P1 [2x] Salir",
   hudFooterCard: "[Tap/2x] Volver [Hold] Foco [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Cerrar · Mira a 6m",
@@ -1529,6 +1648,13 @@ const ES: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `Ciclo ${c}/${t}`,
+  hudBreatheOverall: (mmss, c, t) => `Resta ${mmss} · Ciclo ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "LISTO · 60s"
+      : status === "inactive"
+        ? `${icon} ${secText} · LISTO`
+        : `${icon} ${secText}`,
   hudBreatheCalmCue: "Reset tranquilo de 60s",
   hudBreatheDone: "60s listo - Toque reiniciar",
   hudConstellationLabel: "Hecho",
@@ -1549,11 +1675,12 @@ const ES: I18nStrings = {
       : isPast
         ? `Cafe ${c} (evitar ahora)`
         : `Cafe ${c} [+1]`,
-  listRowBackPage1: "-> Estado (1/3)",
+  listRowBackPage1: "-> Estado (1/4)",
 
-  menuPage1: "1/3 Estado",
-  menuPage2: "2/3 Foco",
-  menuPage3: "3/3 Acciones",
+  menuPage1: "1/4 Estado",
+  menuPage2: "2/4 Foco",
+  menuPage3: "3/4 Resp. 60s",
+  menuPage4: "4/4 Acciones",
   menuSummaryCard: "Tarjeta Resumen",
   menuBackExpanded: "Volver",
   menuBaroDetail: "Curva 12h",
@@ -1593,8 +1720,10 @@ const IT: I18nStrings = {
   btnUseGps: "GPS",
   btnRefresh: "Sync",
   tabCondition: "1. Stato",
-  tabFocusBreak: "2. Focus & Pausa",
-  tabActions: "3. Azioni",
+  tabFocusBreak: "2. Focus",
+  tabBreathe: "3. Resp.",
+  tabActions: "4. Azioni",
+  cardBreatheTitle: "3. Respiro 60s (4-4-6)",
   btnOpenBaroDetail: "Curva 12h",
   btnSkipBreak: "Salta pausa",
   btnStartBreathe60: "Respiro 60s",
@@ -1614,16 +1743,22 @@ const IT: I18nStrings = {
   disclaimerFooterHtml:
     "<strong>Nota informativa:</strong> I segnali circadiani, di pressione, acqua/caffeina, aria e pausa visiva sono puramente informativi e non costituiscono consulenza medica.",
 
-  hudHeaderP1: "1/3 STATO",
-  hudHeaderBaroDetail: "1/3 PRESSIONE 12H & AQI",
-  hudHeaderP2: (m) => `2/3 FOCUS & PAUSA | ${m}m`,
-  hudHeaderBreathe60: "2/3 RESPIRO 60S | 4-4-6",
-  hudHeaderP3: (s) => `3/3 AZIONI | ${s}g`,
+  hudHeaderP1: "1/4 STATO",
+  hudHeaderBaroDetail: "1/4 PRESSIONE 12H & AQI",
+  hudHeaderP2: (m) => `2/4 FOCUS & PAUSA | ${m}m`,
+  hudHeaderBreathe60: "3/4 RESPIRO 60S | 4-4-6",
+  hudHeaderP3: (s) => `4/4 AZIONI | ${s}g`,
   hudHeaderEyeRest: "PAUSA OCCHI 20-20-20",
-  hudFooterP1: "[Scroll] P. [Tap] Curva [Hold] Card [2x] Esci",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Torna a Stato (1/3)",
-  hudFooterP2: "[Tap] Avvia/Pausa [Hold] Resp 60s [2x] Esci",
-  hudFooterBreathe60: "[Tap] Pausa [Hold/2x] Torna a Focus",
+  hudFooterP1: "[Scroll] P. [Tap] Curva [Hold] Sync [2x] Esci",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Torna a Stato (1/4)",
+  hudFooterP2: "[Tap] Avvia [Hold] Ciclo [Scroll] P. [2x] Esci",
+  hudFooterP2Idle: "[Tap] Avvia [Hold] Ciclo [Scroll] P. [2x] Esci",
+  hudFooterP2Running: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Esci",
+  hudFooterP2Paused: "[Tap] Ripr. [Hold] Reset [Scroll] P. [2x] Esci",
+  hudFooterBreathe60: "[Tap] Avvia [Hold] Reset [Scroll] P. [2x] Esci",
+  hudFooterBreatheIdle: "[Tap] Avvia [Hold] Reset [Scroll] P. [2x] Esci",
+  hudFooterBreatheRunning: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Esci",
+  hudFooterBreathePaused: "[Tap] Ripr. [Hold] Reset [Scroll] P. [2x] Esci",
   hudFooterP3: "[Scroll] Scelta [Tap] +1/OK [Hold] P1 [2x] Esci",
   hudFooterCard: "[Tap/2x] Indietro [Hold] Focus [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Chiudi · Guarda 6m",
@@ -1681,6 +1816,13 @@ const IT: I18nStrings = {
   hudBreatheHoldShort: "HOLD",
   hudBreatheExhaleShort: "EXHALE",
   hudBreatheCycle: (c, t) => `Ciclo ${c}/${t}`,
+  hudBreatheOverall: (mmss, c, t) => `Resta ${mmss} · Ciclo ${c}/${t}`,
+  hudBreathePhaseSub: (icon, secText, status) =>
+    status === "completed"
+      ? "FATTO · 60s"
+      : status === "inactive"
+        ? `${icon} ${secText} · PRONTO`
+        : `${icon} ${secText}`,
   hudBreatheCalmCue: "Reset calmo 60s prima focus",
   hudBreatheDone: "60s completato - Tap riavvia",
   hudConstellationLabel: "Fatto",
@@ -1701,11 +1843,12 @@ const IT: I18nStrings = {
       : isPast
         ? `Caffe ${c} (evita ora)`
         : `Caffe ${c} [+1]`,
-  listRowBackPage1: "-> Stato (1/3)",
+  listRowBackPage1: "-> Stato (1/4)",
 
-  menuPage1: "1/3 Stato",
-  menuPage2: "2/3 Focus",
-  menuPage3: "3/3 Azioni",
+  menuPage1: "1/4 Stato",
+  menuPage2: "2/4 Focus",
+  menuPage3: "3/4 Respiro 60s",
+  menuPage4: "4/4 Azioni",
   menuSummaryCard: "Scheda Sintesi",
   menuBackExpanded: "Vista Completa",
   menuBaroDetail: "Curva 12h",

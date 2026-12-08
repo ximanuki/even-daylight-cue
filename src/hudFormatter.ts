@@ -50,6 +50,7 @@ export const MENU_IDS = {
   OPEN_BREATHE_60: 10,
   WATER_MINUS: 11,
   COFFEE_MINUS: 12,
+  OPEN_PAGE_4: 13,
 } as const;
 
 export interface HudMenuItemSpec {
@@ -187,6 +188,7 @@ export function buildMenuForState(
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_1, itemName: t.menuPage1 });
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_2, itemName: t.menuPage2 });
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_3, itemName: t.menuPage3 });
+    raw.push({ itemID: MENU_IDS.OPEN_PAGE_4, itemName: t.menuPage4 });
     raw.push({
       itemID: MENU_IDS.TOGGLE_TIMER,
       itemName: timerRunning ? t.menuPauseFocus : t.menuStartFocus,
@@ -198,7 +200,7 @@ export function buildMenuForState(
     raw.push({ itemID: MENU_IDS.OPEN_BARO_DETAIL, itemName: t.menuBaroDetail });
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_2, itemName: t.menuPage2 });
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_3, itemName: t.menuPage3 });
-    raw.push({ itemID: MENU_IDS.OPEN_BREATHE_60, itemName: t.menuBreathe60 });
+    raw.push({ itemID: MENU_IDS.OPEN_PAGE_4, itemName: t.menuPage4 });
     raw.push({ itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: t.menuSummaryCard });
   } else if (page === 1) {
     raw.push({
@@ -210,20 +212,27 @@ export function buildMenuForState(
       raw.push({ itemID: MENU_IDS.SKIP_BREAK, itemName: t.menuSkipBreak });
     }
     raw.push({ itemID: MENU_IDS.RESET_TIMER, itemName: t.menuResetTimer });
-    raw.push({ itemID: MENU_IDS.OPEN_BREATHE_60, itemName: t.menuBreathe60 });
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_1, itemName: t.menuPage1 });
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_3, itemName: t.menuPage3 });
+    raw.push({ itemID: MENU_IDS.OPEN_PAGE_4, itemName: t.menuPage4 });
+    raw.push({ itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: t.menuSummaryCard });
+  } else if (page === 2) {
+    // Keep Page 3/4 menu invariant across start/pause ticks so BLE never rebuilds the image container
+    raw.push({ itemID: MENU_IDS.RESET_TIMER, itemName: t.menuResetTimer });
+    raw.push({ itemID: MENU_IDS.OPEN_PAGE_1, itemName: t.menuPage1 });
+    raw.push({ itemID: MENU_IDS.OPEN_PAGE_2, itemName: t.menuPage2 });
+    raw.push({ itemID: MENU_IDS.OPEN_PAGE_4, itemName: t.menuPage4 });
     raw.push({ itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: t.menuSummaryCard });
   } else {
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_1, itemName: t.menuPage1 });
     raw.push({ itemID: MENU_IDS.OPEN_PAGE_2, itemName: t.menuPage2 });
+    raw.push({ itemID: MENU_IDS.OPEN_PAGE_3, itemName: t.menuPage3 });
     raw.push({ itemID: MENU_IDS.WATER_MINUS, itemName: t.menuWaterMinus });
     raw.push({ itemID: MENU_IDS.COFFEE_MINUS, itemName: t.menuCoffeeMinus });
     raw.push({
       itemID: MENU_IDS.TOGGLE_TIMER,
       itemName: timerRunning ? t.menuPauseFocus : t.menuStartFocus,
     });
-    raw.push({ itemID: MENU_IDS.OPEN_BREATHE_60, itemName: t.menuBreathe60 });
     raw.push({ itemID: MENU_IDS.TOGGLE_VIEW_MODE, itemName: t.menuSummaryCard });
   }
 
@@ -333,128 +342,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
   let headerText = "";
   let footerText = "";
 
-  if (overlay === "breathe60") {
-    headerText = `${t.hudHeaderBreathe60} | ${clock}`;
-    const snap = getBreathe60Snapshot(breathe60, nowMs);
-    const phaseLabel =
-      snap.status === "completed"
-        ? "DONE"
-        : snap.phase === "inhale"
-          ? t.hudBreatheInhaleShort
-          : snap.phase === "hold"
-            ? t.hudBreatheHoldShort
-            : t.hudBreatheExhaleShort;
-    const ringSub =
-      snap.status === "completed"
-        ? "DONE"
-        : snap.status === "paused"
-          ? "PAUSE"
-          : formatSeconds(snap.phaseSecondsLeft, language);
-
-    const inh = `← ${formatSeconds(4, language)}`;
-    const hld = `◎ ${formatSeconds(4, language)}`;
-    const exh = `→ ${formatSeconds(6, language)}`;
-    const rhythmLine =
-      snap.status === "completed"
-        ? t.hudBreatheDone
-        : snap.phase === "inhale"
-          ? `[${inh}] > ${hld} > ${exh}`
-          : snap.phase === "hold"
-            ? `${inh} > [${hld}] > ${exh}`
-            : `${inh} > ${hld} > [${exh}]`;
-
-    const totalMMSS = formatCountdownMMSS(snap.totalRemainingMs);
-
-    textBoxes.push({
-      containerID: 1,
-      containerName: "hdr",
-      xPosition: 0,
-      yPosition: 0,
-      width: 576,
-      height: 34,
-      zOrderIndex: 1,
-      content: truncateUtf8(headerText, 110),
-      textColor: 3,
-      isEventCapture: 0,
-    });
-
-    imageBoxes.push(
-      makeTile(
-        2,
-        "br_ring",
-        8,
-        44,
-        2,
-        `br60:${language}:${snap.status}:${snap.phase}:${snap.phaseSecondsLeft}`,
-        {
-          kind: "breatheRing",
-          width: 160,
-          height: 144,
-          phase: snap.phase,
-          status: snap.status,
-          phase01: snap.ringFactor01,
-          phaseSecondsLeft: snap.phaseSecondsLeft,
-          label: sanitizeForGlasses(phaseLabel),
-          subLabel: ringSub,
-        }
-      )
-    );
-
-    textBoxes.push({
-      containerID: 3,
-      containerName: "br_text",
-      xPosition: 180,
-      yPosition: 44,
-      width: 392,
-      height: 196,
-      zOrderIndex: 3,
-      content: truncateUtf8(
-        [
-          rhythmLine,
-          `${totalMMSS}   ${t.hudBreatheCycle(snap.cycleNumber, snap.totalCycles)}`,
-          snap.status === "completed" ? t.hudBreatheDone : t.hudBreatheCalmCue,
-        ].join("\n\n"),
-        360,
-        true
-      ),
-      textColor: 4,
-      isEventCapture: 1,
-      borderWidth: 1,
-      borderColor: 5,
-      borderRadius: 6,
-      paddingLength: 6,
-    });
-
-    textBoxes.push({
-      containerID: 4,
-      containerName: "br_sub",
-      xPosition: 8,
-      yPosition: 194,
-      width: 160,
-      height: 46,
-      zOrderIndex: 4,
-      content: truncateUtf8(
-        `${totalMMSS} | ${snap.cycleNumber}/${snap.totalCycles}`,
-        80
-      ),
-      textColor: 2,
-      isEventCapture: 0,
-    });
-
-    footerText = statusBanner || t.hudFooterBreathe60;
-    textBoxes.push({
-      containerID: 5,
-      containerName: "foot",
-      xPosition: 0,
-      yPosition: 252,
-      width: 576,
-      height: 34,
-      zOrderIndex: 5,
-      content: truncateUtf8(footerText, 110),
-      textColor: statusBanner ? 3 : 1,
-      isEventCapture: 0,
-    });
-  } else if (overlay === "eyeRest") {
+  if (overlay === "eyeRest") {
     headerText = `${t.hudHeaderEyeRest} | ${clock}`;
     const restRemMs = getEyeRestRemainingMs(postureCue, nowMs);
     const secLeft = Math.ceil(restRemMs / 1000);
@@ -919,7 +807,141 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
 
-    footerText = statusBanner || t.hudFooterP2;
+    const p2DefaultFooter =
+      focusTimer.status === "idle" && focusTimer.sessionMode === "focus"
+        ? t.hudFooterP2Idle
+        : focusTimer.status === "running"
+          ? t.hudFooterP2Running
+          : t.hudFooterP2Paused;
+    footerText = statusBanner || p2DefaultFooter;
+    textBoxes.push({
+      containerID: 5,
+      containerName: "foot",
+      xPosition: 0,
+      yPosition: 252,
+      width: 576,
+      height: 34,
+      zOrderIndex: 5,
+      content: truncateUtf8(footerText, 110),
+      textColor: statusBanner ? 3 : 1,
+      isEventCapture: 0,
+    });
+  } else if (page === 2) {
+    // Page 3/4: Independent 60s 4-4-6 Breathing Pacer (Q1/Q2/Q3 Option A)
+    headerText = `${t.hudHeaderBreathe60} | ${clock}`;
+    const snap = getBreathe60Snapshot(breathe60, nowMs);
+    const visualPhase: "inhale" | "hold" | "exhale" | "paused" | "completed" =
+      snap.status === "completed"
+        ? "completed"
+        : snap.status === "paused"
+          ? "paused"
+          : snap.status === "inactive"
+            ? "inhale"
+            : snap.phase;
+    const phaseLabel =
+      snap.status === "completed"
+        ? "DONE"
+        : snap.phase === "inhale"
+          ? t.hudBreatheInhaleShort
+          : snap.phase === "hold"
+            ? t.hudBreatheHoldShort
+            : t.hudBreatheExhaleShort;
+    const phaseIcon = snap.phase === "inhale" ? "←" : snap.phase === "hold" ? "◎" : "→";
+
+    const inh = `← ${formatSeconds(4, language)}`;
+    const hld = `◎ ${formatSeconds(4, language)}`;
+    const exh = `→ ${formatSeconds(6, language)}`;
+    const rhythmLine =
+      snap.status === "completed"
+        ? t.hudBreatheDone
+        : snap.phase === "inhale"
+          ? `[${inh}] > ${hld} > ${exh}`
+          : snap.phase === "hold"
+            ? `${inh} > [${hld}] > ${exh}`
+            : `${inh} > ${hld} > [${exh}]`;
+
+    const totalMMSS = formatCountdownMMSS(snap.totalRemainingMs);
+    const overallLine = t.hudBreatheOverall(totalMMSS, snap.cycleNumber, snap.totalCycles);
+    const phaseSubLine = t.hudBreathePhaseSub(
+      phaseIcon,
+      formatSeconds(snap.phaseSecondsLeft, language),
+      snap.status
+    );
+
+    textBoxes.push({
+      containerID: 1,
+      containerName: "hdr",
+      xPosition: 0,
+      yPosition: 0,
+      width: 576,
+      height: 34,
+      zOrderIndex: 1,
+      content: truncateUtf8(headerText, 110),
+      textColor: 3,
+      isEventCapture: 0,
+    });
+
+    // Pure phase-keyed BLE dedup: NO per-second suffix -> uploads ONLY on page entry or phase switch!
+    imageBoxes.push(
+      makeTile(2, "br_ring", 8, 44, 2, `br60:v040:${visualPhase}`, {
+        kind: "breatheRing",
+        width: 160,
+        height: 144,
+        phase: snap.phase,
+        status: snap.status,
+        phase01: snap.ringFactor01,
+        phaseSecondsLeft: snap.phaseSecondsLeft,
+        label: sanitizeForGlasses(phaseLabel),
+        subLabel: "",
+      })
+    );
+
+    textBoxes.push({
+      containerID: 3,
+      containerName: "br_text",
+      xPosition: 180,
+      yPosition: 44,
+      width: 392,
+      height: 196,
+      zOrderIndex: 3,
+      content: truncateUtf8(
+        [
+          rhythmLine,
+          overallLine,
+          snap.status === "completed" ? t.hudBreatheDone : t.hudBreatheCalmCue,
+        ].join("\n\n"),
+        360,
+        true
+      ),
+      textColor: 4,
+      isEventCapture: 1,
+      borderWidth: 1,
+      borderColor: 5,
+      borderRadius: 6,
+      paddingLength: 6,
+    });
+
+    // Bottom-left TextContainer: current-phase icon + remaining phase seconds ONLY (zero duplicate timer!)
+    textBoxes.push({
+      containerID: 4,
+      containerName: "br_sub",
+      xPosition: 8,
+      yPosition: 194,
+      width: 160,
+      height: 46,
+      zOrderIndex: 4,
+      content: truncateUtf8(phaseSubLine, 80),
+      textColor: 3,
+      isEventCapture: 0,
+    });
+
+    const p3BreatheFooter =
+      snap.status === "running"
+        ? t.hudFooterBreatheRunning
+        : snap.status === "paused"
+          ? t.hudFooterBreathePaused
+          : t.hudFooterBreatheIdle;
+    footerText = statusBanner || p3BreatheFooter;
     textBoxes.push({
       containerID: 5,
       containerName: "foot",
@@ -933,7 +955,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
   } else {
-    // Page 3: Daily Actions (Native SDK ListContainer + Vertical Rhythm Constellation + Hydration)
+    // Page 4/4: Daily Actions (Native SDK ListContainer + Vertical Rhythm Progress + Hydration)
     headerText = `${t.hudHeaderP3(checkInStore.streak)} | ${clock}`;
 
     textBoxes.push({

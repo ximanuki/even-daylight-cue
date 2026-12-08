@@ -21,9 +21,9 @@ export interface ActiveLocation {
 
 export type CaffeineAnchorMode = "sunset" | "bedtime";
 
-export type HudPage = 0 | 1 | 2;
+export type HudPage = 0 | 1 | 2 | 3;
 export type HudViewMode = "expanded" | "card";
-export type HudOverlayMode = "none" | "baroDetail" | "card" | "breathe60" | "eyeRest";
+export type HudOverlayMode = "none" | "baroDetail" | "card" | "eyeRest";
 
 export interface AppPreferences {
   language: LanguageCode;

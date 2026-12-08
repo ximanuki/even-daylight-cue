@@ -306,16 +306,7 @@ export function drawOpticalGraphic(
       );
       break;
     case "breatheRing":
-      drawBreatheCharacter(
-        ctx,
-        w,
-        h,
-        spec.phase,
-        spec.status,
-        spec.phase01,
-        spec.phaseSecondsLeft ?? 4,
-        spec.subLabel
-      );
+      drawBreatheCharacter(ctx, w, h, spec.phase, spec.status);
       break;
     case "eyeRest":
       drawEyeRestTarget(ctx, w, h, spec.progress01, spec.secondsLeft, spec.secText);
@@ -1056,104 +1047,38 @@ function drawMiniSummaryDial(
 }
 
 /**
- * Draw crisp vector icon at (cx, cy) inside the bottom phase cue bar so Canvas never
- * relies on system Unicode glyphs for arrows or concentric rings.
- */
-function drawBottomPhaseVectorIcon(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  kind: "inhale" | "hold" | "exhale" | "paused" | "completed",
-  level: number
-): void {
-  ctx.save();
-  ctx.strokeStyle = gray(level);
-  ctx.fillStyle = gray(level);
-  ctx.lineWidth = 2;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  if (kind === "inhale") {
-    // Left arrow ←
-    ctx.beginPath();
-    ctx.moveTo(cx + 6, cy);
-    ctx.lineTo(cx - 5, cy);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 1, cy - 4);
-    ctx.lineTo(cx - 5.5, cy);
-    ctx.lineTo(cx - 1, cy + 4);
-    ctx.stroke();
-  } else if (kind === "hold") {
-    // Concentric dot ◎
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 5.4, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (kind === "exhale") {
-    // Right arrow →
-    ctx.beginPath();
-    ctx.moveTo(cx - 6, cy);
-    ctx.lineTo(cx + 5, cy);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx + 1, cy - 4);
-    ctx.lineTo(cx + 5.5, cy);
-    ctx.lineTo(cx + 1, cy + 4);
-    ctx.stroke();
-  } else if (kind === "paused") {
-    // Pause bars ||
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(cx - 2.5, cy - 4.5);
-    ctx.lineTo(cx - 2.5, cy + 4.5);
-    ctx.moveTo(cx + 2.5, cy - 4.5);
-    ctx.lineTo(cx + 2.5, cy + 4.5);
-    ctx.stroke();
-  } else {
-    // Completed checkmark
-    ctx.lineWidth = 2.1;
-    ctx.beginPath();
-    ctx.moveTo(cx - 5, cy + 0.5);
-    ctx.lineTo(cx - 1.5, cy + 4);
-    ctx.lineTo(cx + 5.5, cy - 4);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-/**
  * Approved Option A ("Chubby Round Chibi Side Profile" / まん丸デフォルメ横顔キャラ)
  * drawn natively at 160x144 in 4-bit 16-level grayscale for Even G2 & Companion HUD mirror.
+ * v0.4.0 (Q2 Option A): Pure phase character art with ZERO per-second numerals/text inside
+ * the PNG so BLE updateImageRawData only fires on phase transitions (3 PNGs per 14s cycle).
  */
 function drawBreatheCharacter(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   phase: Breathe60Phase,
-  status: Breathe60Status,
-  phase01: number,
-  phaseSecondsLeft: number,
-  subLabel: string
+  status: Breathe60Status
 ): void {
   drawFrameBorder(ctx, w, h, status === "running" ? 7 : 4);
 
-  const clamped = Math.max(0, Math.min(1, phase01));
   const isPaused = status === "paused";
   const isCompleted = status === "completed";
   const effectiveMode: "inhale" | "hold" | "exhale" | "paused" | "completed" = isCompleted
     ? "completed"
     : isPaused
       ? "paused"
-      : phase;
+      : status === "inactive"
+        ? "inhale"
+        : phase;
 
   ctx.save();
   if (w !== 160 || h !== 144) {
     ctx.scale(w / 160, h / 144);
   }
+  // Center the pure character composition cleanly across the full 160x144 height (no bottom text bar)
+  ctx.translate(80, 74);
+  ctx.scale(1.08, 1.08);
+  ctx.translate(-80, -66);
 
   // 1. Petite rounded 2-head-tall body (low luminance fill so facial features pop on G2)
   ctx.beginPath();
@@ -1208,7 +1133,7 @@ function drawBreatheCharacter(
   ctx.fill();
   ctx.stroke();
 
-  // 3. Facial expression + airflow / stillness graphics
+  // 3. Facial expression + airflow / stillness graphics (static per phase for zero-lag BLE dedup)
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -1227,19 +1152,18 @@ function drawBreatheCharacter(
     ctx.quadraticCurveTo(65, 62, 65, 65);
     ctx.stroke();
 
-    // 3 intake wind lines pulling LEFT into nose (gentle 1Hz leftward pull)
-    const dx = Math.round((1 - clamped) * 5) - 1; // +4 -> -1
+    // 3 intake wind lines pulling LEFT into nose
     const drawLeftArrowLine = (y: number, xStart: number, xEnd: number, level: number) => {
       ctx.strokeStyle = gray(level);
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(xStart + dx, y);
-      ctx.lineTo(xEnd + dx, y);
+      ctx.moveTo(xStart, y);
+      ctx.lineTo(xEnd, y);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(xEnd + 6 + dx, y - 5);
-      ctx.lineTo(xEnd - 3 + dx, y);
-      ctx.lineTo(xEnd + 6 + dx, y + 5);
+      ctx.moveTo(xEnd + 6, y - 5);
+      ctx.lineTo(xEnd - 3, y);
+      ctx.lineTo(xEnd + 6, y + 5);
       ctx.stroke();
     };
     drawLeftArrowLine(41, 138, 84, 15);
@@ -1267,16 +1191,13 @@ function drawBreatheCharacter(
     ctx.lineTo(66, 63);
     ctx.stroke();
 
-    // Serene concentric stillness rings (gentle 1Hz outer halo pulse)
-    const haloPulse = phaseSecondsLeft % 2 === 0 ? 1.4 : 0;
-    const outerR = 19.2 + haloPulse;
-
+    // Serene concentric stillness rings
     ctx.fillStyle = gray(1);
     ctx.strokeStyle = gray(7);
     ctx.lineWidth = 1.8;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.arc(112, 58, outerR, 0, Math.PI * 2);
+    ctx.arc(112, 58, 20, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
@@ -1311,46 +1232,40 @@ function drawBreatheCharacter(
     ctx.fill();
     ctx.stroke();
 
-    // 3 SF-Symbols-inspired wind curls flowing RIGHT (gentle rightward flow across 6s)
-    const exhaleProg = 1 - clamped;
-    const dx = Math.round(exhaleProg * 6) - 2; // -2 -> +4
-
-    // Top upward curl
+    // 3 SF-Symbols-inspired wind curls flowing RIGHT
     ctx.strokeStyle = gray(15);
     ctx.lineWidth = 3.1;
     ctx.beginPath();
-    ctx.moveTo(80 + dx, 48);
-    ctx.lineTo(122 + dx, 48);
-    ctx.bezierCurveTo(130 + dx, 48, 134 + dx, 44, 134 + dx, 39);
-    ctx.bezierCurveTo(134 + dx, 34, 129 + dx, 31, 124 + dx, 33);
-    ctx.bezierCurveTo(120 + dx, 35, 120 + dx, 39, 123 + dx, 41);
+    ctx.moveTo(80, 48);
+    ctx.lineTo(122, 48);
+    ctx.bezierCurveTo(130, 48, 134, 44, 134, 39);
+    ctx.bezierCurveTo(134, 34, 129, 31, 124, 33);
+    ctx.bezierCurveTo(120, 35, 120, 39, 123, 41);
     ctx.stroke();
 
-    // Center straight arrow
     ctx.strokeStyle = gray(15);
     ctx.lineWidth = 3.1;
     ctx.beginPath();
-    ctx.moveTo(80 + dx, 62);
-    ctx.lineTo(140 + dx, 62);
+    ctx.moveTo(80, 62);
+    ctx.lineTo(140, 62);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(134 + dx, 56);
-    ctx.lineTo(143 + dx, 62);
-    ctx.lineTo(134 + dx, 68);
+    ctx.moveTo(134, 56);
+    ctx.lineTo(143, 62);
+    ctx.lineTo(134, 68);
     ctx.stroke();
 
-    // Bottom downward curl
     ctx.strokeStyle = gray(12);
     ctx.lineWidth = 3.1;
     ctx.beginPath();
-    ctx.moveTo(80 + dx, 76);
-    ctx.lineTo(118 + dx, 76);
-    ctx.bezierCurveTo(126 + dx, 76, 130 + dx, 80, 130 + dx, 85);
-    ctx.bezierCurveTo(130 + dx, 90, 125 + dx, 93, 120 + dx, 91);
-    ctx.bezierCurveTo(116 + dx, 89, 116 + dx, 85, 119 + dx, 83);
+    ctx.moveTo(80, 76);
+    ctx.lineTo(118, 76);
+    ctx.bezierCurveTo(126, 76, 130, 80, 130, 85);
+    ctx.bezierCurveTo(130, 90, 125, 93, 120, 91);
+    ctx.bezierCurveTo(116, 89, 116, 85, 119, 83);
     ctx.stroke();
   } else if (effectiveMode === "paused") {
-    // Calm closed horizontal eye + neutral mouth
+    // Calm closed horizontal eye + neutral mouth + subtle pause bars
     ctx.strokeStyle = gray(13);
     ctx.lineWidth = 2.3;
     ctx.beginPath();
@@ -1363,7 +1278,6 @@ function drawBreatheCharacter(
     ctx.lineTo(65, 63);
     ctx.stroke();
 
-    // Subtle pause cue bars
     ctx.strokeStyle = gray(9);
     ctx.lineWidth = 3.6;
     ctx.beginPath();
@@ -1402,32 +1316,6 @@ function drawBreatheCharacter(
     ctx.lineTo(120, 52.5);
     ctx.stroke();
   }
-
-  // 4. Bottom vector phase icon + live countdown seconds (zero Unicode font dependency)
-  const bottomLevel =
-    effectiveMode === "exhale"
-      ? 12
-      : effectiveMode === "paused"
-        ? 10
-        : effectiveMode === "completed"
-          ? 14
-          : 15;
-  const labelText = subLabel || "4s";
-  ctx.font = `600 13.5px ${CJK_SANS_FONT}`;
-  const measuredW = Math.ceil(ctx.measureText(labelText).width);
-  const iconW = 14;
-  const gap = 6;
-  const totalW = iconW + gap + measuredW;
-  const startX = Math.round((160 - totalW) / 2);
-  const footY = 128;
-
-  drawBottomPhaseVectorIcon(ctx, startX + 7, footY, effectiveMode, bottomLevel);
-
-  ctx.fillStyle = gray(bottomLevel);
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(labelText, startX + iconW + gap, footY + 0.5);
-  ctx.textBaseline = "alphabetic";
 
   ctx.restore();
 }

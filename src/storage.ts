@@ -153,7 +153,10 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
         ? saved.targetBedtimeHour
         : base.targetBedtimeHour,
     activePage:
-      saved.activePage === 0 || saved.activePage === 1 || saved.activePage === 2
+      saved.activePage === 0 ||
+      saved.activePage === 1 ||
+      saved.activePage === 2 ||
+      saved.activePage === 3
         ? saved.activePage
         : 0,
     viewMode: saved.viewMode === "card" ? "card" : "expanded",

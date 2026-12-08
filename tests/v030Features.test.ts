@@ -64,8 +64,8 @@ describe("v0.3.0 Standalone 60s 4-4-6 Optical Breathing Pacer", () => {
   });
 });
 
-describe("v0.3.0 Page 3 Native ListContainer Cursor Stability", () => {
-  it("never calls rebuildPageContainer on background 1s/1min ticks while cursor is on Page 3, and DOES rebuild when an action changes list labels", async () => {
+describe("v0.4.0 Page 4 Native ListContainer Cursor Stability", () => {
+  it("never calls rebuildPageContainer on background 1s/1min ticks while cursor is on Page 4, and DOES rebuild when an action changes list labels", async () => {
     const createStartUpPageContainer = vi.fn(async () => 0);
     const rebuildPageContainer = vi.fn(async () => true);
     const textContainerUpgrade = vi.fn(async () => true);
@@ -111,7 +111,7 @@ describe("v0.3.0 Page 3 Native ListContainer Cursor Stability", () => {
         nowMs,
         language: "ja",
         location: loc,
-        page: 2,
+        page: 3,
         overlay: "none",
         circadian: null,
         barometric: null,
@@ -149,15 +149,15 @@ describe("v0.3.0 Page 3 Native ListContainer Cursor Stability", () => {
   });
 });
 
-describe("v0.3.3 Manifest, Submission & Copy-Hygiene Gates", () => {
-  it("keeps app.json & package.json at v0.3.3, min_app_version 2.5.0, 8 languages, and SUBMISSION.md Full Description < 2000 chars", () => {
+describe("v0.4.0 Manifest, Submission & Copy-Hygiene Gates", () => {
+  it("keeps app.json & package.json at v0.4.0, min_app_version 2.5.0, 8 languages, and SUBMISSION.md Full Description < 2000 chars", () => {
     const root = path.resolve(import.meta.dirname, "..");
     const appJson = JSON.parse(fs.readFileSync(path.join(root, "app.json"), "utf8"));
     const pkgJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
     const submission = fs.readFileSync(path.join(root, "SUBMISSION.md"), "utf8");
 
-    expect(appJson.version).toBe("0.3.3");
-    expect(pkgJson.version).toBe("0.3.3");
+    expect(appJson.version).toBe("0.4.0");
+    expect(pkgJson.version).toBe("0.4.0");
     expect(appJson.min_app_version).toBe("2.5.0");
     expect(appJson.min_sdk_version).toBe("0.0.16");
     expect(appJson.supported_languages).toHaveLength(8);

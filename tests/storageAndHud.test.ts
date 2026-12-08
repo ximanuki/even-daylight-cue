@@ -115,7 +115,7 @@ describe("localStorage persistence & graceful fallback", () => {
           caffeineAnchorMode: "bedtime",
           caffeineBeforeSunsetMinutes: 180,
           targetBedtimeHour: 22,
-          activePage: 2,
+          activePage: 3,
           viewMode: "card",
           autoPauseOnRemove: false,
           imuPostureCueEnabled: true,
@@ -127,7 +127,7 @@ describe("localStorage persistence & graceful fallback", () => {
     const restoredPrefs = loadPreferences(store);
     expect(restoredPrefs.language).toBe("ja");
     expect(restoredPrefs.viewMode).toBe("card");
-    expect(restoredPrefs.activePage).toBe(2);
+    expect(restoredPrefs.activePage).toBe(3);
     expect(restoredPrefs.targetBedtimeHour).toBe(22);
     expect(restoredPrefs.autoPauseOnRemove).toBe(false);
     expect(restoredPrefs.imuPostureCueEnabled).toBe(true);
@@ -198,8 +198,8 @@ describe("Open-Meteo URL builder & graceful air quality fallback", () => {
   });
 });
 
-describe("Even G2 Optical HUD & SDK 0.0.16 validation across all v0.3.0 modes", () => {
-  it("passes validateEvenHubPageContainer and bounds checks on all 3 pages + BaroDetail/Card/Breathe60/EyeRest", () => {
+describe("Even G2 Optical HUD & SDK 0.0.16 validation across all v0.4.0 modes", () => {
+  it("passes validateEvenHubPageContainer and bounds checks on all 4 root pages + BaroDetail/Card/EyeRest", () => {
     const encoder = new TextEncoder();
     const forecast = sampleForecast();
     const nowMs = forecast.currentTimeSec * 1000;
@@ -214,12 +214,12 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all v0.3.0 modes", 
     const checkIn = createInitialCheckInStore();
     const location = presetToLocation(findCityPreset("tokyo"));
 
-    const modes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 }> = [
+    const modes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 | 3 }> = [
       { overlay: "none", page: 0 },
       { overlay: "baroDetail", page: 0 },
       { overlay: "none", page: 1 },
-      { overlay: "breathe60", page: 1 },
       { overlay: "none", page: 2 },
+      { overlay: "none", page: 3 },
       { overlay: "card", page: 0 },
       { overlay: "eyeRest", page: 1 },
     ];
@@ -237,7 +237,7 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all v0.3.0 modes", 
         focusTimer: timer,
         checkInStore: checkIn,
         waterGoalCups: 8,
-        breathe60: m.overlay === "breathe60" ? startBreathe60(nowMs - 2000) : createInactiveBreathe60(),
+        breathe60: m.page === 2 ? startBreathe60(nowMs - 2000) : createInactiveBreathe60(),
         postureCue: createInitialPostureCueState(),
         imuActive: false,
         isWearing: true,

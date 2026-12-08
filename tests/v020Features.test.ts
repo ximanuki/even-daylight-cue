@@ -40,16 +40,22 @@ describe("8-language i18n completeness, <= 32 byte G2 menus, <= 60 byte List row
   });
 
   it("guarantees every G2 contextual menu item is <= 32 UTF-8 bytes, List row <= 60 bytes, and emoji-free across all 8 languages", () => {
-    const overlays: HudOverlayMode[] = ["none", "baroDetail", "card", "breathe60", "eyeRest"];
-    const pages: Array<0 | 1 | 2> = [0, 1, 2];
+    const overlays: HudOverlayMode[] = ["none", "baroDetail", "card", "eyeRest"];
+    const pages: Array<0 | 1 | 2 | 3> = [0, 1, 2, 3];
 
     for (const lang of SUPPORTED_LANGUAGES) {
       const t = getStrings(lang);
       expect(t.hudHeaderP1).not.toMatch(EMOJI_RE);
       expect(t.hudHeaderP2(50)).not.toMatch(EMOJI_RE);
+      expect(t.hudHeaderBreathe60).not.toMatch(EMOJI_RE);
       expect(t.hudHeaderP3(3)).not.toMatch(EMOJI_RE);
       expect(t.hudFooterP1).not.toMatch(EMOJI_RE);
-      expect(t.hudFooterP2).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterP2Idle).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterP2Running).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterP2Paused).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterBreatheIdle).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterBreatheRunning).not.toMatch(EMOJI_RE);
+      expect(t.hudFooterBreathePaused).not.toMatch(EMOJI_RE);
       expect(t.hudFooterP3).not.toMatch(EMOJI_RE);
 
       for (const overlay of overlays) {
@@ -69,12 +75,12 @@ describe("8-language i18n completeness, <= 32 byte G2 menus, <= 60 byte List row
         }
       }
 
-      // Render Page 1, Page 2, Page 3 (ListContainer), and 60s Breathe per language
+      // Render Page 1, Page 2, Page 3 (60s Breathe), and Page 4 (ListContainer) per language
       for (const cfg of [
         { overlay: "none" as const, page: 0 as const },
         { overlay: "none" as const, page: 1 as const },
         { overlay: "none" as const, page: 2 as const },
-        { overlay: "breathe60" as const, page: 1 as const },
+        { overlay: "none" as const, page: 3 as const },
       ]) {
         const nowMs = Date.UTC(2026, 11, 8, 1, 0, 0);
         const frame = buildHudRenderFrame({
@@ -89,7 +95,7 @@ describe("8-language i18n completeness, <= 32 byte G2 menus, <= 60 byte List row
           focusTimer: createInitialFocusTimer(25),
           checkInStore: createInitialCheckInStore(),
           waterGoalCups: 8,
-          breathe60: cfg.overlay === "breathe60" ? startBreathe60(nowMs - 2000) : createInactiveBreathe60(),
+          breathe60: cfg.page === 2 ? startBreathe60(nowMs - 2000) : createInactiveBreathe60(),
           postureCue: createInitialPostureCueState(),
           imuActive: false,
           isWearing: true,

@@ -158,8 +158,8 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
           nowMs: t0 + offsetMs,
           language: lang,
           location: loc,
-          page: 1,
-          overlay: "breathe60",
+          page: 2,
+          overlay: "none",
           circadian: null,
           barometric: null,
           airQuality: null,
@@ -202,6 +202,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
         textBaseline: "alphabetic",
         save: () => ops.push("save"),
         restore: () => ops.push("restore"),
+        translate: (x: number, y: number) => ops.push(`translate(${x},${y})`),
         scale: (x: number, y: number) => ops.push(`scale(${x},${y})`),
         fillRect: (x: number, y: number, w: number, h: number) => ops.push(`fillRect(${x},${y},${w},${h})`),
         beginPath: () => ops.push("beginPath"),
@@ -281,12 +282,15 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       doneOps.join("|"),
     ]);
     expect(sigs.size).toBe(5);
-    // Inhale draws dot eye + countdown 4s; Hold draws puffed cheek curve + dashed stillness halo; Exhale draws hollow o mouth + 6s
+    // Inhale draws dot eye; Hold draws puffed cheek curve + dashed stillness halo; Exhale draws hollow o mouth
+    // v0.4.0 Q2 Option A: ZERO text/numerals inside the breathing PNG!
     expect(inhaleOps).toContain("A(55.0,46.0,2.9)");
     expect(holdOps).toContain("C(70.0,67.0,61.0,76.0,44.0,76.0)");
     expect(holdOps).toContain("dash(4,3)");
     expect(exhaleOps).toContain("A(63.0,63.0,2.7)");
-    expect(exhaleOps).toContain("text(6s@82.0,128.5)");
+    for (const opList of [inhaleOps, holdOps, exhaleOps, pausedOps, doneOps]) {
+      expect(opList.filter((o) => o.startsWith("text("))).toHaveLength(0);
+    }
 
     // Verify 4-bit quantization snaps every RGB channel to exact multiples of 17
     const buf = new Uint8ClampedArray([100, 150, 200, 255, 10, 20, 30, 128]);
@@ -411,7 +415,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     const p2Meta = p2Break.textBoxes.find((b) => b.containerName === "p2_meta")?.content ?? "";
     expect(p2Meta).toContain("達成 0/3");
 
-    // 4. Page 3 Daily Actions: 3 coffee states + dynamic 13:27 cutoff row + 達成 1/3 + カフェイン node
+    // 4. Page 4 Daily Actions: 3 coffee states + dynamic 13:27 cutoff row + 達成 1/3 + カフェイン node
     let store = createInitialCheckInStore();
     store = setCheckInItem(store, "2026-12-08", "morningDaylight", true);
 
@@ -420,7 +424,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       nowMs: dayNowMs,
       language: "ja",
       location: loc,
-      page: 2,
+      page: 3,
       overlay: "none",
       circadian: dayCirc,
       barometric,
@@ -445,7 +449,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       nowMs: eveNowMs,
       language: "ja",
       location: loc,
-      page: 2,
+      page: 3,
       overlay: "none",
       circadian: eveCirc,
       barometric,
@@ -469,7 +473,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       nowMs: eveNowMs,
       language: "ja",
       location: loc,
-      page: 2,
+      page: 3,
       overlay: "none",
       circadian: eveCirc,
       barometric,
@@ -494,13 +498,13 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       expect(constImg.nodeLabels).toEqual(["朝の光", "カフェイン", "集中"]);
     }
 
-    // 5. Verify zero banned terms across ALL rendered JA overlays
-    const allModes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 }> = [
+    // 5. Verify zero banned terms across ALL rendered JA pages & overlays
+    const allModes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 | 3 }> = [
       { overlay: "none", page: 0 },
       { overlay: "baroDetail", page: 0 },
       { overlay: "none", page: 1 },
-      { overlay: "breathe60", page: 1 },
       { overlay: "none", page: 2 },
+      { overlay: "none", page: 3 },
       { overlay: "card", page: 0 },
       { overlay: "eyeRest", page: 1 },
     ];
@@ -517,7 +521,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
         focusTimer: inBreak,
         checkInStore: storeWithLateCoffee,
         waterGoalCups: 8,
-        breathe60: m.overlay === "breathe60" ? startBreathe60(eveNowMs - 5_000) : createInactiveBreathe60(),
+        breathe60: m.page === 2 ? startBreathe60(eveNowMs - 5_000) : createInactiveBreathe60(),
         postureCue:
           m.overlay === "eyeRest"
             ? triggerPreviewEyeRest(createInitialPostureCueState(), eveNowMs)
@@ -626,12 +630,12 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     const running = startOrResumeTimer(createInitialFocusTimer(25), eveNowMs - 26 * 60_000);
     const inBreak = reconcileTimer(running, eveNowMs).state;
 
-    const allModes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 }> = [
+    const allModes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 | 3 }> = [
       { overlay: "none", page: 0 },
       { overlay: "baroDetail", page: 0 },
       { overlay: "none", page: 1 },
-      { overlay: "breathe60", page: 1 },
       { overlay: "none", page: 2 },
+      { overlay: "none", page: 3 },
       { overlay: "card", page: 0 },
       { overlay: "eyeRest", page: 1 },
     ];
@@ -648,7 +652,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
         focusTimer: inBreak,
         checkInStore: createInitialCheckInStore(),
         waterGoalCups: 8,
-        breathe60: m.overlay === "breathe60" ? startBreathe60(eveNowMs - 5_000) : createInactiveBreathe60(),
+        breathe60: m.page === 2 ? startBreathe60(eveNowMs - 5_000) : createInactiveBreathe60(),
         postureCue:
           m.overlay === "eyeRest"
             ? triggerPreviewEyeRest(createInitialPostureCueState(), eveNowMs)

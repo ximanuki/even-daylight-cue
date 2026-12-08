@@ -1,6 +1,7 @@
 import "./styles.css";
 import {
   createInactiveBreathe60,
+  getBreathe60Snapshot,
   reconcileBreathe60,
   startBreathe60,
   stopBreathe60,
@@ -33,6 +34,7 @@ import {
   formatDurationHm,
   formatMinutes,
   formatPresetCycle,
+  formatSeconds,
   getStrings,
   isSupportedLanguage,
   LANGUAGE_NAMES,
@@ -120,7 +122,6 @@ const elControlsLabel = document.getElementById("controlsLabel")!;
 const elBtnPrevPage = document.getElementById("btnPrevPage")!;
 const elBtnTapAction = document.getElementById("btnTapAction")!;
 const elBtnHoldAction = document.getElementById("btnHoldAction")!;
-const elBtnLeftHoldBreathe = document.getElementById("btnLeftHoldBreathe")!;
 const elBtnDoubleTap = document.getElementById("btnDoubleTap")!;
 const elBtnNextPage = document.getElementById("btnNextPage")!;
 const elLabelLocation = document.getElementById("labelLocation")!;
@@ -155,7 +156,13 @@ const elFocusStatusBadge = document.getElementById("focusStatusBadge")!;
 const elBtnTimerToggle = document.getElementById("btnTimerToggle")!;
 const elBtnSkipBreak = document.getElementById("btnSkipBreak") as HTMLButtonElement;
 const elBtnTimerReset = document.getElementById("btnTimerReset")!;
-const elBtnStartBreathe60 = document.getElementById("btnStartBreathe60")!;
+const elBreathePhaseBadge = document.getElementById("breathePhaseBadge")!;
+const elBreatheClock = document.getElementById("breatheClock")!;
+const elBreatheCycleSummary = document.getElementById("breatheCycleSummary")!;
+const elBreatheStatusBadge = document.getElementById("breatheStatusBadge")!;
+const elBreatheCueText = document.getElementById("breatheCueText")!;
+const elBtnBreatheToggle = document.getElementById("btnBreatheToggle")!;
+const elBtnBreatheReset = document.getElementById("btnBreatheReset")!;
 const elStreakBadge = document.getElementById("streakBadge")!;
 const elCheckinCount = document.getElementById("checkinCount")!;
 const elWaterCountBadge = document.getElementById("waterCountBadge")!;
@@ -181,12 +188,11 @@ function log(msg: string): void {
   elEventLog.textContent = `[${ts}] ${msg}\n` + elEventLog.textContent.slice(0, 3000);
 }
 
-function isBreathe60Open(): boolean {
-  return breathe60.status !== "inactive";
+function isBreathe60Running(): boolean {
+  return breathe60.status === "running";
 }
 
 function activeOverlayMode(): HudOverlayMode {
-  if (isBreathe60Open()) return "breathe60";
   if (postureCue.phase === "resting") return "eyeRest";
   if (baroDetailOpen) return "baroDetail";
   return prefs.viewMode === "card" ? "card" : "none";
@@ -204,14 +210,14 @@ function flashBanner(message: string, durationMs = 2400): void {
 
 /**
  * Opt-in 1Hz IMU is strictly active ONLY during an active Focus session while wearing G2.
- * Automatically stopped during Break, 60s Breathe, Pause, Idle, Off-head, or Exit.
+ * Automatically stopped during Break, active 60s Breathe, Pause, Idle, Off-head, or Exit.
  */
 function syncImuLifecycle(): void {
   const shouldRunImu =
     prefs.imuPostureCueEnabled &&
     focusTimer.status === "running" &&
     focusTimer.sessionMode === "focus" &&
-    !isBreathe60Open() &&
+    !isBreathe60Running() &&
     isWearing;
   void hudController.setImuEnabled(shouldRunImu);
 }
@@ -221,10 +227,17 @@ function getCurrentCircadian(nowMs = appNowMs()): CircadianSnapshot | null {
   return cache ? computeCircadianSnapshot(cache.forecast, nowMs, prefs) : null;
 }
 
+function pauseBreatheIfLeaving(nextPage: HudPage): void {
+  if (prefs.activePage === 2 && nextPage !== 2 && breathe60.status === "running") {
+    breathe60 = togglePauseBreathe60(breathe60, appNowMs());
+    log("Paused 60s breathing timer on leaving Page 3/4.");
+  }
+}
+
 function setPage(nextPage: HudPage): void {
+  pauseBreatheIfLeaving(nextPage);
   baroDetailOpen = false;
-  if (isBreathe60Open()) breathe60 = stopBreathe60();
-  if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, Date.now());
+  if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, appNowMs());
   prefs = { ...prefs, viewMode: "expanded", activePage: nextPage };
   savePreferences(prefs);
   syncImuLifecycle();
@@ -232,8 +245,8 @@ function setPage(nextPage: HudPage): void {
 }
 
 function openBaroDetail(): void {
-  if (isBreathe60Open()) breathe60 = stopBreathe60();
-  if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, Date.now());
+  pauseBreatheIfLeaving(0);
+  if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, appNowMs());
   prefs = { ...prefs, viewMode: "expanded", activePage: 0 };
   savePreferences(prefs);
   baroDetailOpen = true;
@@ -247,44 +260,40 @@ function closeBaroDetail(): void {
 }
 
 function toggleViewMode(): void {
-  if (isBreathe60Open()) {
-    breathe60 = stopBreathe60();
-    syncImuLifecycle();
-  } else if (postureCue.phase === "resting") {
-    postureCue = dismissEyeRest(postureCue, Date.now());
+  if (postureCue.phase === "resting") {
+    postureCue = dismissEyeRest(postureCue, appNowMs());
   } else if (baroDetailOpen) {
     baroDetailOpen = false;
   } else {
+    if (prefs.viewMode !== "card" && breathe60.status === "running") {
+      breathe60 = togglePauseBreathe60(breathe60, appNowMs());
+    }
     prefs = { ...prefs, viewMode: prefs.viewMode === "card" ? "expanded" : "card" };
     savePreferences(prefs);
   }
-  renderAll();
-}
-
-function openBreathe60(): void {
-  baroDetailOpen = false;
-  if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, appNowMs());
-  breathe60 = startBreathe60(appNowMs());
   syncImuLifecycle();
-  log("Started 60s breathing reset (4-4-6).");
   renderAll();
 }
 
-function closeBreathe60(): void {
-  if (!isBreathe60Open()) return;
+function handleToggleBreathe60(): void {
+  const now = appNowMs();
+  breathe60 = togglePauseBreathe60(breathe60, now);
+  syncImuLifecycle();
+  log(`60s breathing -> ${breathe60.status}`);
+  renderAll();
+}
+
+function handleResetBreathe60(): void {
   breathe60 = stopBreathe60();
   syncImuLifecycle();
-  log("Closed 60s optical breathing pacer.");
-  renderAll();
+  const t = getStrings(prefs.language);
+  log("Reset 60s breathing session to 01:00.");
+  flashBanner(`${t.btnReset} (01:00)`);
 }
 
 function handleDoubleTapAction(): void {
-  if (isBreathe60Open()) {
-    closeBreathe60();
-    return;
-  }
   if (postureCue.phase === "resting") {
-    postureCue = dismissEyeRest(postureCue, Date.now());
+    postureCue = dismissEyeRest(postureCue, appNowMs());
     renderAll();
     return;
   }
@@ -298,20 +307,19 @@ function handleDoubleTapAction(): void {
     renderAll();
     return;
   }
-  // Root screen (Pages 1, 2, 3): MUST stop IMU and invoke shutDownPageContainer(1)
+  // Root screen (Pages 1/4, 2/4, 3/4, 4/4): MUST stop IMU and invoke shutDownPageContainer(1)
+  if (breathe60.status === "running") {
+    breathe60 = togglePauseBreathe60(breathe60, appNowMs());
+  }
   if (!hudController.isConnected) {
     flashBanner("2x Exit -> G2 confirm dialog", 2200);
   }
   void hudController.requestSystemExitConfirm();
 }
 
-function handleLongPressAction(source?: EventSourceType): void {
-  if (isBreathe60Open()) {
-    closeBreathe60();
-    return;
-  }
+function handleLongPressAction(_source?: EventSourceType): void {
   if (postureCue.phase === "resting") {
-    postureCue = dismissEyeRest(postureCue, Date.now());
+    postureCue = dismissEyeRest(postureCue, appNowMs());
     renderAll();
     return;
   }
@@ -323,24 +331,27 @@ function handleLongPressAction(source?: EventSourceType): void {
     handleToggleFocusTimer();
     return;
   }
-  // Page 2 (Focus & Break): ANY long-press launches standalone 60s Breathing Pacer
+  // Page 1/4 (Condition): Long-press triggers manual forecast/AQI refresh
+  if (prefs.activePage === 0) {
+    void refreshEnvironment(true);
+    return;
+  }
+  // Page 2/4 (Focus & Break): Context-aware Reset (when active/paused/break) OR Preset Cycle (when idle)
   if (prefs.activePage === 1) {
-    openBreathe60();
+    if (focusTimer.status === "idle" && focusTimer.sessionMode === "focus") {
+      handleCyclePreset();
+    } else {
+      handleResetFocusTimer();
+    }
     return;
   }
-  // Page 3 (Daily Actions): long-press jumps straight back to Page 1 Condition
+  // Page 3/4 (60s Breathing): Long-press resets breathing session cleanly to 01:00
   if (prefs.activePage === 2) {
-    setPage(0);
+    handleResetBreathe60();
     return;
   }
-  // Page 1 (Condition): Left temple hold opens 60s Breathe; Right/Generic hold opens Summary Card
-  if (source === EventSourceType.TOUCH_EVENT_FROM_GLASSES_L) {
-    openBreathe60();
-    return;
-  }
-  prefs = { ...prefs, viewMode: "card" };
-  savePreferences(prefs);
-  renderAll();
+  // Page 4/4 (Daily Actions): Long-press jumps cleanly back to Page 1/4 Condition
+  setPage(0);
 }
 
 function handleLongPressReleaseAction(_source?: EventSourceType): void {
@@ -508,13 +519,13 @@ function reconcileTimersNow(): void {
     }
   }
 
-  if (isBreathe60Open()) {
+  if (breathe60.status === "running") {
     const prevStatus = breathe60.status;
     const nextBreathe = reconcileBreathe60(breathe60, now);
     if (nextBreathe !== breathe60) {
       breathe60 = nextBreathe;
       if (prevStatus === "running" && nextBreathe.status === "completed") {
-        log("60s optical breathing pacer completed.");
+        log("60s breathing pacer completed.");
       }
     }
   }
@@ -526,13 +537,8 @@ function reconcileTimersNow(): void {
 }
 
 function handleTapAction(): void {
-  if (isBreathe60Open()) {
-    breathe60 = togglePauseBreathe60(breathe60, Date.now());
-    renderAll();
-    return;
-  }
   if (postureCue.phase === "resting") {
-    postureCue = dismissEyeRest(postureCue, Date.now());
+    postureCue = dismissEyeRest(postureCue, appNowMs());
     renderAll();
     return;
   }
@@ -550,6 +556,8 @@ function handleTapAction(): void {
     openBaroDetail();
   } else if (prefs.activePage === 1) {
     handleToggleFocusTimer();
+  } else if (prefs.activePage === 2) {
+    handleToggleBreathe60();
   } else {
     handlePage3ListAction(mirrorSelectedListIndex);
   }
@@ -557,7 +565,7 @@ function handleTapAction(): void {
 
 const hudController = new EvenHudController({
   onNextPage: () => {
-    if (isBreathe60Open() || postureCue.phase === "resting") return;
+    if (postureCue.phase === "resting") return;
     if (baroDetailOpen) {
       closeBaroDetail();
       return;
@@ -568,10 +576,10 @@ const hudController = new EvenHudController({
       renderAll();
       return;
     }
-    setPage(((prefs.activePage + 1) % 3) as HudPage);
+    setPage(((prefs.activePage + 1) % 4) as HudPage);
   },
   onPrevPage: () => {
-    if (isBreathe60Open() || postureCue.phase === "resting") return;
+    if (postureCue.phase === "resting") return;
     if (baroDetailOpen) {
       closeBaroDetail();
       return;
@@ -582,7 +590,7 @@ const hudController = new EvenHudController({
       renderAll();
       return;
     }
-    setPage(((prefs.activePage + 2) % 3) as HudPage);
+    setPage(((prefs.activePage + 3) % 4) as HudPage);
   },
   onTap: () => handleTapAction(),
   onListItemClick: (index) => handlePage3ListAction(index),
@@ -603,6 +611,9 @@ const hudController = new EvenHudController({
       case MENU_IDS.OPEN_PAGE_3:
         setPage(2);
         break;
+      case MENU_IDS.OPEN_PAGE_4:
+        setPage(3);
+        break;
       case MENU_IDS.OPEN_BARO_DETAIL:
         openBaroDetail();
         break;
@@ -616,10 +627,14 @@ const hudController = new EvenHudController({
         handleSkipBreak();
         break;
       case MENU_IDS.RESET_TIMER:
-        handleResetFocusTimer();
+        if (prefs.activePage === 2 && activeOverlayMode() === "none") {
+          handleResetBreathe60();
+        } else {
+          handleResetFocusTimer();
+        }
         break;
       case MENU_IDS.OPEN_BREATHE_60:
-        openBreathe60();
+        setPage(2);
         break;
       case MENU_IDS.WATER_MINUS:
         handleAdjustWater(-1);
@@ -661,7 +676,7 @@ const hudController = new EvenHudController({
       !prefs.imuPostureCueEnabled ||
       focusTimer.status !== "running" ||
       focusTimer.sessionMode !== "focus" ||
-      isBreathe60Open()
+      isBreathe60Running()
     ) {
       return;
     }
@@ -750,7 +765,6 @@ function applyStaticLocalization(): void {
   elBtnPrevPage.textContent = `▲ ${t.btnPrev}`;
   elBtnTapAction.textContent = `● ${t.btnTap}`;
   elBtnHoldAction.textContent = `◆ ${t.btnHoldR}`;
-  elBtnLeftHoldBreathe.textContent = `◇ ${t.btnHoldL}`;
   elBtnNextPage.textContent = `▼ ${t.btnNext}`;
   elLabelLocation.textContent = t.labelLocation;
   elLabelLanguage.textContent = t.labelLanguage;
@@ -758,14 +772,17 @@ function applyStaticLocalization(): void {
   elBtnRefresh.textContent = `↻ ${t.btnRefresh}`;
   document.getElementById("tabPage0")!.textContent = t.tabCondition;
   document.getElementById("tabPage1")!.textContent = t.tabFocusBreak;
-  document.getElementById("tabPage2")!.textContent = t.tabActions;
+  document.getElementById("tabPage2")!.textContent = t.tabBreathe;
+  document.getElementById("tabPage3")!.textContent = t.tabActions;
   document.getElementById("cardConditionTitle")!.textContent = t.cardConditionTitle;
   document.getElementById("cardBaroDetailTitle")!.textContent = t.cardBaroDetailTitle;
   document.getElementById("cardFocusTitle")!.textContent = t.cardFocusTitle;
+  document.getElementById("cardBreatheTitle")!.textContent = t.cardBreatheTitle;
   document.getElementById("cardActionsTitle")!.textContent = t.cardActionsTitle;
   elBtnOpenBaroDetail.textContent = t.btnOpenBaroDetail;
   elBtnSkipBreak.textContent = t.btnSkipBreak;
-  elBtnStartBreathe60.textContent = t.btnStartBreathe60;
+  elBtnBreatheReset.textContent = t.btnReset;
+  elBreatheCueText.textContent = t.hudBreatheCalmCue;
   document.getElementById("dtMorningLight")!.textContent = t.metricMorningLight;
   document.getElementById("dtDeepWork")!.textContent = t.metricDeepWork;
   document.getElementById("dtCaffeine")!.textContent = t.metricCaffeine;
@@ -851,17 +868,15 @@ function renderAll(): void {
   elBtnDoubleTap.textContent =
     overlay !== "none" ? `●● ${t.btnDoubleBack}` : `●● ${t.btnDoubleExit}`;
   elHudModeBadge.textContent =
-    overlay === "breathe60"
-      ? t.hudModeBreathe60
-      : overlay === "eyeRest"
-        ? t.hudModeEyeRest
-        : overlay === "baroDetail"
-          ? t.hudModeBaroDetail
-          : overlay === "card"
-            ? t.hudModeCard
-            : t.hudModeExpanded(prefs.activePage + 1);
+    overlay === "eyeRest"
+      ? t.hudModeEyeRest
+      : overlay === "baroDetail"
+        ? t.hudModeBaroDetail
+        : overlay === "card"
+          ? t.hudModeCard
+          : t.hudModeExpanded(prefs.activePage + 1);
 
-  for (let p = 0; p < 3; p++) {
+  for (let p = 0; p < 4; p++) {
     document.getElementById(`tabPage${p}`)?.classList.toggle("active", prefs.activePage === p);
     document.getElementById(`cardPage${p}`)?.classList.toggle("active-card", prefs.activePage === p);
   }
@@ -988,7 +1003,42 @@ function renderAll(): void {
     btn.classList.toggle("active", val === focusTimer.presetMinutes);
   });
 
-  // Card 3: Daily Actions (Check-Ins + Hydration + Caffeine)
+  // Card 3: Standalone 60s Breathing Reset (4-4-6)
+  const bSnap = getBreathe60Snapshot(breathe60, nowMs);
+  const bIcon = bSnap.phase === "inhale" ? "←" : bSnap.phase === "hold" ? "◎" : "→";
+  const bTotalMMSS = formatCountdownMMSS(bSnap.totalRemainingMs);
+  elBreatheClock.textContent = bTotalMMSS;
+  elBreathePhaseBadge.textContent = t.hudBreathePhaseSub(
+    bIcon,
+    formatSeconds(bSnap.phaseSecondsLeft, prefs.language),
+    bSnap.status
+  );
+  elBreatheCycleSummary.textContent = t.hudBreatheOverall(
+    bTotalMMSS,
+    bSnap.cycleNumber,
+    bSnap.totalCycles
+  );
+  elBreatheCueText.textContent =
+    bSnap.status === "completed" ? t.hudBreatheDone : t.hudBreatheCalmCue;
+  elBreatheStatusBadge.textContent =
+    bSnap.status === "inactive" ? "READY" : bSnap.status.toUpperCase();
+  elBreatheStatusBadge.className =
+    "badge " +
+    (bSnap.status === "running"
+      ? "ok"
+      : bSnap.status === "paused"
+        ? "warn"
+        : bSnap.status === "completed"
+          ? "accent"
+          : "");
+  elBtnBreatheToggle.textContent =
+    bSnap.status === "running"
+      ? t.btnPauseFocus
+      : bSnap.status === "paused"
+        ? t.btnResumeFocus
+        : t.btnStartBreathe60;
+
+  // Card 4: Daily Actions (Check-Ins + Hydration + Caffeine)
   const todayKey = toLocalDateKey(nowMs);
   const entry = getTodayEntry(checkInStore, todayKey);
   const doneCount = countCheckedItems(entry);
@@ -1149,34 +1199,30 @@ function bindDomEvents(): void {
   elBtnPrevPage.onclick = () => {
     if (baroDetailOpen) {
       closeBaroDetail();
-    } else if (prefs.activePage === 2) {
+    } else if (prefs.activePage === 3) {
       mirrorSelectedListIndex = (mirrorSelectedListIndex + 5) % 6;
       lastMirrorSignature = "";
       renderAll();
     } else {
-      setPage(((prefs.activePage + 2) % 3) as HudPage);
+      setPage(((prefs.activePage + 3) % 4) as HudPage);
     }
   };
   elBtnNextPage.onclick = () => {
     if (baroDetailOpen) {
       closeBaroDetail();
-    } else if (prefs.activePage === 2) {
+    } else if (prefs.activePage === 3) {
       mirrorSelectedListIndex = (mirrorSelectedListIndex + 1) % 6;
       lastMirrorSignature = "";
       renderAll();
     } else {
-      setPage(((prefs.activePage + 1) % 3) as HudPage);
+      setPage(((prefs.activePage + 1) % 4) as HudPage);
     }
   };
   elBtnTapAction.onclick = () => handleTapAction();
   elBtnHoldAction.onclick = () => handleLongPressAction(EventSourceType.TOUCH_EVENT_FROM_GLASSES_R);
-  elBtnLeftHoldBreathe.onclick = () => {
-    if (isBreathe60Open()) closeBreathe60();
-    else openBreathe60();
-  };
   elBtnDoubleTap.onclick = () => handleDoubleTapAction();
 
-  for (let p = 0; p < 3; p++) {
+  for (let p = 0; p < 4; p++) {
     document.getElementById(`tabPage${p}`)?.addEventListener("click", () => {
       setPage(p as HudPage);
     });
@@ -1221,9 +1267,13 @@ function bindDomEvents(): void {
   elBtnTimerToggle.onclick = () => handleToggleFocusTimer();
   elBtnSkipBreak.onclick = () => handleSkipBreak();
   elBtnTimerReset.onclick = () => handleResetFocusTimer();
-  elBtnStartBreathe60.onclick = () => {
-    if (isBreathe60Open()) closeBreathe60();
-    else openBreathe60();
+  elBtnBreatheToggle.onclick = () => {
+    if (prefs.activePage !== 2) setPage(2);
+    handleToggleBreathe60();
+  };
+  elBtnBreatheReset.onclick = () => {
+    if (prefs.activePage !== 2) setPage(2);
+    handleResetBreathe60();
   };
 
   document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
@@ -1303,7 +1353,7 @@ async function boot(): Promise<void> {
       prefs = { ...prefs, language: qLang };
     }
     const qPage = qp.get("page");
-    if (qPage === "0" || qPage === "1" || qPage === "2") {
+    if (qPage === "0" || qPage === "1" || qPage === "2" || qPage === "3") {
       prefs = { ...prefs, activePage: Number(qPage) as HudPage, viewMode: "expanded" };
     }
     const qPreview = qp.get("preview");
@@ -1312,8 +1362,19 @@ async function boot(): Promise<void> {
     } else if (qPreview === "baroDetail") {
       prefs = { ...prefs, activePage: 0, viewMode: "expanded" };
       baroDetailOpen = true;
-    } else if (qPreview === "breathe60") {
+    } else if (qPreview === "focusIdle") {
       prefs = { ...prefs, activePage: 1, viewMode: "expanded" };
+      focusTimer = resetTimer(focusTimer);
+    } else if (qPreview === "focusRunning") {
+      const now = appNowMs();
+      prefs = { ...prefs, activePage: 1, viewMode: "expanded" };
+      focusTimer = {
+        ...resetTimer(focusTimer),
+        status: "running",
+        startedAt: now - 3 * 60_000 - 15_000,
+      };
+    } else if (qPreview === "breathe60") {
+      prefs = { ...prefs, activePage: 2, viewMode: "expanded" };
       const qPhase = qp.get("phase");
       const now = appNowMs();
       if (qPhase === "hold") {
@@ -1328,6 +1389,8 @@ async function boot(): Promise<void> {
         };
       } else if (qPhase === "inhale") {
         breathe60 = startBreathe60(now + 1_800);
+      } else if (qPhase === "idle") {
+        breathe60 = stopBreathe60();
       } else {
         breathe60 = startBreathe60(now);
       }
@@ -1405,7 +1468,7 @@ async function boot(): Promise<void> {
   // Lightweight 1s tick (skips G2 redraws when signature is unchanged or paused off-head)
   setInterval(() => {
     reconcileTimersNow();
-    if (!isWearing && focusTimer.status !== "running" && !isBreathe60Open()) {
+    if (!isWearing && focusTimer.status !== "running" && !isBreathe60Running()) {
       return;
     }
     renderAll();
