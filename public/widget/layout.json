@@ -1,6 +1,17 @@
 {
   "card": {
-    "containerTotalNum": 3,
+    "containerTotalNum": 4,
+    "imageObject": [
+      {
+        "containerID": 4,
+        "containerName": "w_card_art",
+        "xPosition": 204,
+        "yPosition": 42,
+        "width": 144,
+        "height": 96,
+        "image": "sun_arc.png"
+      }
+    ],
     "textObject": [
       {
         "containerID": 1,
@@ -18,9 +29,9 @@
         "containerName": "w_card_body",
         "xPosition": 0,
         "yPosition": 42,
-        "width": 352,
+        "width": 200,
         "height": 200,
-        "content": "Cloud: 42%  UV: 1.8\nBaro : 1012.4 hPa\nRise : 2026-12-08T06:38\nSet  : 2026-12-08T16:27",
+        "content": "Cloud: 42%  UV: 1.8\nBaro: 1012.4 hPa\nRise: 2026-12-08T06:38\nSet: 2026-12-08T16:27",
         "textColor": 4,
         "isEventCapture": 1
       },
@@ -32,13 +43,24 @@
         "width": 352,
         "height": 36,
         "content": "Open-Meteo | GMT+9",
-        "textColor": 2,
+        "textColor": 1,
         "isEventCapture": 0
       }
     ]
   },
   "expanded": {
-    "containerTotalNum": 3,
+    "containerTotalNum": 4,
+    "imageObject": [
+      {
+        "containerID": 4,
+        "containerName": "w_exp_art",
+        "xPosition": 10,
+        "yPosition": 52,
+        "width": 144,
+        "height": 96,
+        "image": "sun_arc.png"
+      }
+    ],
     "textObject": [
       {
         "containerID": 1,
@@ -47,18 +69,18 @@
         "yPosition": 0,
         "width": 576,
         "height": 36,
-        "content": "DAYLIGHT & FOCUS CUE | Tokyo | GMT+9",
+        "content": "DAYLIGHT | Tokyo | GMT+9",
         "textColor": 3,
         "isEventCapture": 0
       },
       {
         "containerID": 2,
         "containerName": "w_exp_body",
-        "xPosition": 0,
+        "xPosition": 168,
         "yPosition": 42,
-        "width": 576,
+        "width": 408,
         "height": 202,
-        "content": "Sky  : 42% cloud | UV 1.8\nBaro : 1012.4 hPa (surface)\nRise : 2026-12-08T06:38\nSet  : 2026-12-08T16:27\nInfo wellness cue only - Open-Meteo",
+        "content": "Cloud: 42% | UV 1.8\nBaro: 1012.4 hPa\nRise: 2026-12-08T06:38\nSet: 2026-12-08T16:27\nInfo wellness cue only",
         "textColor": 4,
         "isEventCapture": 1
       },
@@ -69,8 +91,8 @@
         "yPosition": 250,
         "width": 576,
         "height": 34,
-        "content": "Open-Meteo (CC BY 4.0) | GMT+9 | Open app for Focus",
-        "textColor": 2,
+        "content": "Open-Meteo (CC BY 4.0) | GMT+9",
+        "textColor": 1,
         "isEventCapture": 0
       }
     ]

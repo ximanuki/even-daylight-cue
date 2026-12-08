@@ -2,7 +2,13 @@
   "config": {
     "lat": "35.6762",
     "lon": "139.6503",
-    "city": "Tokyo"
+    "city": "Tokyo",
+    "title": "DAYLIGHT",
+    "lblCloud": "Cloud",
+    "lblBaro": "Baro",
+    "lblRise": "Rise",
+    "lblSet": "Set",
+    "foot": "Open-Meteo"
   },
   "response": {
     "timezone_abbreviation": "GMT+9",

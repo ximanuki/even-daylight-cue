@@ -1,5 +1,7 @@
 export type LocationSource = "preset" | "geolocation" | "bridge";
 
+export type LanguageCode = "en" | "ja" | "zh" | "ko" | "de" | "fr" | "es" | "it";
+
 export interface CityPreset {
   id: string;
   name: string;
@@ -19,7 +21,12 @@ export interface ActiveLocation {
 
 export type CaffeineAnchorMode = "sunset" | "bedtime";
 
+export type HudPage = 0 | 1 | 2;
+export type HudViewMode = "expanded" | "card";
+export type HudOverlayMode = "none" | "card" | "breathe" | "eyeRest";
+
 export interface AppPreferences {
+  language: LanguageCode;
   caffeineAnchorMode: CaffeineAnchorMode;
   /** Minutes before sunset when caffeineAnchorMode === "sunset" (default 180 = 3h). */
   caffeineBeforeSunsetMinutes: number;
@@ -27,10 +34,11 @@ export interface AppPreferences {
   targetBedtimeHour: number;
   activePage: HudPage;
   viewMode: HudViewMode;
+  /** Auto-pause running Focus timer when G2 reports isWearing === false (default true). */
+  autoPauseOnRemove: boolean;
+  /** Opt-in IMU 20-20-20 eye-rest / posture break cue (default false). */
+  imuPostureCueEnabled: boolean;
 }
-
-export type HudPage = 0 | 1 | 2;
-export type HudViewMode = "expanded" | "card";
 
 export interface ForecastPayload {
   latitude: number;
@@ -106,6 +114,8 @@ export interface BarometricSnapshot {
   currentHpa: number | null;
   delta3h: number | null;
   delta6h: number | null;
+  /** Up to 13 hourly surface pressure points from -12h to current for 12h sparkline. */
+  pressureHistory12h: number[];
   status: PressureStatus;
   statusLabel: string;
   cue: string;
@@ -140,6 +150,8 @@ export interface FocusTimerState {
   durationMs: number;
   /** Remaining ms frozen at pause time. */
   remainingAtPauseMs: number | null;
+  /** True only when paused automatically because G2 isWearing became false. */
+  pausedByRemove?: boolean;
   /** Local date key YYYY-MM-DD of the most recent completed focus block. */
   lastCompletedDate: string | null;
   /** Number of focus sessions completed on lastCompletedDate. */
@@ -157,4 +169,27 @@ export interface DailyCheckInEntry {
 export interface DailyCheckInStore {
   days: Record<string, DailyCheckInEntry>;
   streak: number;
+}
+
+export interface ImuSample {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type PostureCuePhase = "monitoring" | "resting";
+
+export interface PostureCueState {
+  phase: PostureCuePhase;
+  downwardSinceMs: number | null;
+  uprightSinceMs: number | null;
+  restStartedAtMs: number | null;
+  restDurationMs: number;
+  cooldownUntilMs: number;
+  triggeredCount: number;
+}
+
+export interface BreatheOverlayState {
+  active: boolean;
+  startedAtMs: number;
 }

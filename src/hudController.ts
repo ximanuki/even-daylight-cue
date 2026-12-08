@@ -1,6 +1,12 @@
 import {
   AppLocationAccuracy,
   CreateStartUpPageContainer,
+  EventSourceType,
+  formatEvenHubPageContainerValidationError,
+  ImageContainerProperty,
+  ImageRawDataUpdate,
+  ImageRawDataUpdateResult,
+  ImuReportPace,
   MenuContainerProperty,
   MenuItemProperty,
   OsEventTypeList,
@@ -8,23 +14,30 @@ import {
   StartUpPageCreateResult,
   TextContainerProperty,
   TextContainerUpgrade,
+  validateEvenHubPageContainer,
   waitForEvenAppBridge,
   type AppLocation,
+  type DeviceStatus,
   type EvenAppBridge,
   type EvenHubEvent,
+  type LaunchSource,
 } from "@evenrealities/even_hub_sdk";
 import { MENU_IDS, type HudRenderFrame } from "./hudFormatter";
-
-const DISPLAY_W = 576;
+import { ImageTransferQueue } from "./imageQueue";
+import type { ImuSample } from "./types";
 
 export interface HudActionCallbacks {
   onNextPage: () => void;
   onPrevPage: () => void;
   onTap: () => void;
   onDoubleTap: () => void;
-  onLongPress: () => void;
+  onLongPress: (source: EventSourceType | undefined) => void;
+  onLongPressRelease: (source: EventSourceType | undefined) => void;
   onMenuAction: (itemId: number) => void;
   onForegroundEnter: () => void;
+  onWearingChange: (isWearing: boolean) => void;
+  onLaunchSource: (source: LaunchSource) => void;
+  onImuSample: (sample: ImuSample) => void;
   onLog: (msg: string) => void;
   onBridgeStatusChange: (connected: boolean) => void;
 }
@@ -33,32 +46,99 @@ export class EvenHudController {
   private bridge: EvenAppBridge | null = null;
   private pageCreated = false;
   private suspendedForExit = false;
+  private imuRunning = false;
   private lastLayoutKey = "";
-  private lastHeader = "";
-  private lastBody = "";
-  private lastFooter = "";
-  private lastFooterBrightness = -1;
+  private lastTextById = new Map<number, { content: string; textColor: number }>();
   private renderInFlight: Promise<void> | null = null;
   private pendingFrame: HudRenderFrame | null = null;
+  private imageQueue: ImageTransferQueue;
 
-  constructor(private readonly callbacks: HudActionCallbacks) {}
+  constructor(private readonly callbacks: HudActionCallbacks) {
+    this.imageQueue = new ImageTransferQueue(
+      async (containerID, containerName, imageData) => {
+        if (!this.bridge || this.suspendedForExit) {
+          return { ok: false, detail: "bridge-inactive" };
+        }
+        const res = await this.bridge.updateImageRawData(
+          new ImageRawDataUpdate({ containerID, containerName, imageData })
+        );
+        return {
+          ok: res === ImageRawDataUpdateResult.success,
+          detail: String(res),
+        };
+      },
+      (errMsg) => this.callbacks.onLog(errMsg)
+    );
+  }
 
   get isConnected(): boolean {
     return this.bridge !== null;
+  }
+
+  get isImuRunning(): boolean {
+    return this.imuRunning;
   }
 
   /** Attach a pre-created or mocked bridge (used in unit tests). */
   attachBridge(bridge: EvenAppBridge): void {
     this.bridge = bridge;
     this.callbacks.onBridgeStatusChange(true);
-    this.bridge.onEvenHubEvent((event) => this.handleEvent(event));
+    this.subscribeBridgeListeners(bridge);
+  }
+
+  private subscribeBridgeListeners(bridge: EvenAppBridge): void {
+    // Register onLaunchSource early so the initial host push is never missed
+    if (typeof bridge.onLaunchSource === "function") {
+      bridge.onLaunchSource((source) => {
+        this.callbacks.onLog(`Launch source: ${source}`);
+        this.callbacks.onLaunchSource(source);
+      });
+    }
+    if (typeof bridge.onDeviceStatusChanged === "function") {
+      bridge.onDeviceStatusChanged((status: DeviceStatus) => {
+        if (typeof status?.isWearing === "boolean") {
+          this.callbacks.onWearingChange(status.isWearing);
+        }
+      });
+    }
+    bridge.onEvenHubEvent((event) => this.handleEvent(event));
+  }
+
+  /**
+   * Toggle opt-in IMU streaming cleanly at 1Hz (`ImuReportPace.P1000`).
+   * Strictly idempotent so redundant BLE calls are avoided.
+   */
+  async setImuEnabled(enabled: boolean): Promise<boolean> {
+    if (!this.bridge) {
+      this.imuRunning = false;
+      return false;
+    }
+    if (enabled === this.imuRunning) return true;
+    try {
+      const ok = Boolean(
+        await this.bridge.imuControl(enabled, enabled ? ImuReportPace.P1000 : undefined)
+      );
+      if (ok || !enabled) {
+        this.imuRunning = enabled && ok;
+      }
+      this.callbacks.onLog(`G2 imuControl(${enabled}, P1000) -> ${ok}`);
+      return ok;
+    } catch (err) {
+      if (!enabled) this.imuRunning = false;
+      this.callbacks.onLog(`G2 imuControl(${enabled}) error: ${String(err)}`);
+      return false;
+    }
   }
 
   /**
    * Request the official Even OS system exit confirmation dialog (mode 1).
-   * Mandatory for root-page DOUBLE_CLICK_EVENT Dev Portal compliance.
+   * Always stops opt-in IMU first, pauses background HUD ticks, and cancels pending BLE images.
    */
   async requestSystemExitConfirm(): Promise<boolean> {
+    this.imageQueue.bumpEpoch(true);
+    if (this.imuRunning) {
+      await this.setImuEnabled(false);
+    }
     if (!this.bridge) {
       this.callbacks.onLog("Exit requested in browser preview (G2 calls shutDownPageContainer(1)).");
       return false;
@@ -68,6 +148,7 @@ export class EvenHudController {
       this.suspendedForExit = true;
       this.pageCreated = false;
       this.lastLayoutKey = "";
+      this.lastTextById.clear();
     }
     this.callbacks.onLog(`G2 shutDownPageContainer(1) -> ${ok}`);
     return ok;
@@ -94,7 +175,6 @@ export class EvenHudController {
       }
 
       // SDK 0.0.16 resolves waitForEvenAppBridge() on DOMContentLoaded even in plain browsers.
-      // Verify the Flutter WebView host handler is present before claiming G2 bridge connection.
       if (!hasNativeHost()) {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
@@ -107,7 +187,7 @@ export class EvenHudController {
       this.bridge = detected;
       this.callbacks.onBridgeStatusChange(true);
       this.callbacks.onLog("EvenAppBridge connected (SDK 0.0.16).");
-      this.bridge.onEvenHubEvent((event) => this.handleEvent(event));
+      this.subscribeBridgeListeners(detected);
       return true;
     } catch (err) {
       this.callbacks.onBridgeStatusChange(false);
@@ -129,7 +209,8 @@ export class EvenHudController {
   }
 
   /**
-   * Coalesces concurrent updates and skips redundant bridge calls when rendered content is unchanged.
+   * Coalesces concurrent updates, skips redundant text upgrades, and routes image tiles
+   * through the serialized BLE queue with epoch cancellation.
    */
   render(frame: HudRenderFrame): void {
     if (!this.bridge || this.suspendedForExit) return;
@@ -142,7 +223,7 @@ export class EvenHudController {
   }
 
   private async flushRenderQueue(): Promise<void> {
-    while (this.pendingFrame && this.bridge) {
+    while (this.pendingFrame && this.bridge && !this.suspendedForExit) {
       const frame = this.pendingFrame;
       this.pendingFrame = null;
       await this.pushFrameToGlasses(frame);
@@ -150,47 +231,49 @@ export class EvenHudController {
   }
 
   private async pushFrameToGlasses(frame: HudRenderFrame): Promise<void> {
-    if (!this.bridge) return;
+    if (!this.bridge || this.suspendedForExit) return;
 
     const needLayoutRebuild = !this.pageCreated || frame.layoutKey !== this.lastLayoutKey;
     if (needLayoutRebuild) {
+      const epoch = this.imageQueue.bumpEpoch(true);
+
+      const textObject = frame.textBoxes.map(
+        (b) =>
+          new TextContainerProperty({
+            xPosition: b.xPosition,
+            yPosition: b.yPosition,
+            width: b.width,
+            height: b.height,
+            containerID: b.containerID,
+            containerName: b.containerName,
+            zOrderIndex: b.zOrderIndex,
+            content: b.content,
+            textColor: b.textColor,
+            isEventCapture: b.isEventCapture,
+            borderWidth: b.borderWidth,
+            borderColor: b.borderColor,
+            borderRadius: b.borderRadius,
+            paddingLength: b.paddingLength,
+          })
+      );
+
+      const imageObject = frame.imageBoxes.map(
+        (img) =>
+          new ImageContainerProperty({
+            xPosition: img.xPosition,
+            yPosition: img.yPosition,
+            width: img.width,
+            height: img.height,
+            containerID: img.containerID,
+            containerName: img.containerName,
+            zOrderIndex: img.zOrderIndex,
+          })
+      );
+
       const params = {
-        containerTotalNum: 3,
-        textObject: [
-          new TextContainerProperty({
-            xPosition: 0,
-            yPosition: 0,
-            width: DISPLAY_W,
-            height: 36,
-            containerID: 1,
-            containerName: "hdr",
-            content: frame.header,
-            textColor: 3,
-            isEventCapture: 0,
-          }),
-          new TextContainerProperty({
-            xPosition: 0,
-            yPosition: 40,
-            width: DISPLAY_W,
-            height: 208,
-            containerID: 2,
-            containerName: "body",
-            content: frame.body,
-            textColor: 4,
-            isEventCapture: 1,
-          }),
-          new TextContainerProperty({
-            xPosition: 0,
-            yPosition: 252,
-            width: DISPLAY_W,
-            height: 34,
-            containerID: 3,
-            containerName: "foot",
-            content: frame.footer,
-            textColor: frame.footerBrightness,
-            isEventCapture: 0,
-          }),
-        ],
+        containerTotalNum: frame.containerTotalNum,
+        textObject,
+        imageObject: imageObject.length > 0 ? imageObject : undefined,
         menuObject: new MenuContainerProperty({
           menuItems: frame.menuItems.map(
             (m) => new MenuItemProperty({ itemID: m.itemID, itemName: m.itemName })
@@ -198,19 +281,26 @@ export class EvenHudController {
         }),
       };
 
+      const validation = validateEvenHubPageContainer(params);
+      if (!validation.valid) {
+        this.callbacks.onLog(
+          `SDK validation blocked layout: ${formatEvenHubPageContainerValidationError(validation)}`
+        );
+        return;
+      }
+
       let ok = false;
       if (!this.pageCreated) {
         const res = await this.bridge.createStartUpPageContainer(
           new CreateStartUpPageContainer(params)
         );
         this.callbacks.onLog(
-          `G2 startup(${frame.viewMode}:${frame.page}) -> ${StartUpPageCreateResult[res] ?? res}`
+          `G2 startup(${frame.overlay}:${frame.page}) -> ${StartUpPageCreateResult[res] ?? res}`
         );
         if (res === StartUpPageCreateResult.success) {
           this.pageCreated = true;
           ok = true;
         } else {
-          // If WebView reloaded while glasses already hold a startup page, fall back to rebuild.
           ok = Boolean(await this.bridge.rebuildPageContainer(new RebuildPageContainer(params)));
           if (ok) this.pageCreated = true;
           this.callbacks.onLog(`G2 startup-fallback rebuild -> ${ok}`);
@@ -221,58 +311,53 @@ export class EvenHudController {
 
       if (ok) {
         this.lastLayoutKey = frame.layoutKey;
-        this.lastHeader = frame.header;
-        this.lastBody = frame.body;
-        this.lastFooter = frame.footer;
-        this.lastFooterBrightness = frame.footerBrightness;
+        this.lastTextById.clear();
+        for (const b of frame.textBoxes) {
+          this.lastTextById.set(b.containerID, { content: b.content, textColor: b.textColor });
+        }
+        // Enqueue serialized image tile transfers AFTER page container creation succeeds
+        this.imageQueue.enqueue(
+          frame.imageBoxes.map((img) => ({
+            containerID: img.containerID,
+            containerName: img.containerName,
+            renderKey: img.renderKey,
+            produceBytes: img.produceBytes,
+          })),
+          epoch
+        );
       }
       return;
     }
 
-    // In-place differential container upgrades: only transmit containers whose content changed.
-    if (frame.header !== this.lastHeader) {
-      const ok = await this.bridge.textContainerUpgrade(
-        new TextContainerUpgrade({
-          containerID: 1,
-          containerName: "hdr",
-          contentOffset: 0,
-          contentLength: frame.header.length,
-          content: frame.header,
-          textColor: 3,
-        })
-      );
-      if (ok) this.lastHeader = frame.header;
-    }
-
-    if (frame.body !== this.lastBody) {
-      const ok = await this.bridge.textContainerUpgrade(
-        new TextContainerUpgrade({
-          containerID: 2,
-          containerName: "body",
-          contentOffset: 0,
-          contentLength: frame.body.length,
-          content: frame.body,
-          textColor: 4,
-        })
-      );
-      if (ok) this.lastBody = frame.body;
-    }
-
-    if (frame.footer !== this.lastFooter || frame.footerBrightness !== this.lastFooterBrightness) {
-      const ok = await this.bridge.textContainerUpgrade(
-        new TextContainerUpgrade({
-          containerID: 3,
-          containerName: "foot",
-          contentOffset: 0,
-          contentLength: frame.footer.length,
-          content: frame.footer,
-          textColor: frame.footerBrightness,
-        })
-      );
-      if (ok) {
-        this.lastFooter = frame.footer;
-        this.lastFooterBrightness = frame.footerBrightness;
+    // Differential in-place updates: only transmit changed text containers and changed image tiles
+    for (const b of frame.textBoxes) {
+      const prev = this.lastTextById.get(b.containerID);
+      if (!prev || prev.content !== b.content || prev.textColor !== b.textColor) {
+        const ok = await this.bridge.textContainerUpgrade(
+          new TextContainerUpgrade({
+            containerID: b.containerID,
+            containerName: b.containerName,
+            contentOffset: 0,
+            contentLength: b.content.length,
+            content: b.content,
+            textColor: b.textColor,
+          })
+        );
+        if (ok) {
+          this.lastTextById.set(b.containerID, { content: b.content, textColor: b.textColor });
+        }
       }
+    }
+
+    if (frame.imageBoxes.length > 0) {
+      this.imageQueue.enqueue(
+        frame.imageBoxes.map((img) => ({
+          containerID: img.containerID,
+          containerName: img.containerName,
+          renderKey: img.renderKey,
+          produceBytes: img.produceBytes,
+        }))
+      );
     }
   }
 
@@ -283,8 +368,21 @@ export class EvenHudController {
       return;
     }
 
+    // Handle opt-in IMU stream samples (1Hz)
+    if (
+      event.sysEvent?.eventType === OsEventTypeList.IMU_DATA_REPORT &&
+      event.sysEvent.imuData
+    ) {
+      const d = event.sysEvent.imuData;
+      if (typeof d.x === "number" && typeof d.y === "number" && typeof d.z === "number") {
+        this.callbacks.onImuSample({ x: d.x, y: d.y, z: d.z });
+      }
+      return;
+    }
+
     // Proto3 omits default 0 for CLICK_EVENT on textEvent/sysEvent.
     let evType: OsEventTypeList | undefined;
+    const eventSource = event.sysEvent?.eventSource;
     if (event.textEvent) {
       evType = event.textEvent.eventType ?? OsEventTypeList.CLICK_EVENT;
     } else if (event.sysEvent) {
@@ -308,14 +406,17 @@ export class EvenHudController {
     if (
       evType === OsEventTypeList.FOREGROUND_EXIT_EVENT ||
       evType === OsEventTypeList.ABNORMAL_EXIT_EVENT ||
-      evType === OsEventTypeList.SYSTEM_EXIT_EVENT ||
-      evType === OsEventTypeList.IMU_DATA_REPORT ||
-      evType === OsEventTypeList.LONG_PRESS_RELEASE_EVENT
+      evType === OsEventTypeList.SYSTEM_EXIT_EVENT
     ) {
+      if (this.imuRunning) {
+        void this.setImuEnabled(false);
+      }
       return;
     }
 
-    this.callbacks.onLog(`G2 input: ${OsEventTypeList[evType] ?? evType}`);
+    this.callbacks.onLog(
+      `G2 input: ${OsEventTypeList[evType] ?? evType}${eventSource !== undefined ? ` src=${EventSourceType[eventSource] ?? eventSource}` : ""}`
+    );
 
     switch (evType) {
       case OsEventTypeList.SCROLL_BOTTOM_EVENT:
@@ -331,7 +432,10 @@ export class EvenHudController {
         this.callbacks.onDoubleTap();
         break;
       case OsEventTypeList.LONG_PRESS_EVENT:
-        this.callbacks.onLongPress();
+        this.callbacks.onLongPress(eventSource);
+        break;
+      case OsEventTypeList.LONG_PRESS_RELEASE_EVENT:
+        this.callbacks.onLongPressRelease(eventSource);
         break;
       default:
         break;
@@ -339,4 +443,4 @@ export class EvenHudController {
   }
 }
 
-export { MENU_IDS };
+export { EventSourceType, MENU_IDS };

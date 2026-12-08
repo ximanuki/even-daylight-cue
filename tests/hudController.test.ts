@@ -1,17 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { OsEventTypeList, type EvenAppBridge, type EvenHubEvent } from "@evenrealities/even_hub_sdk";
+import {
+  EventSourceType,
+  ImuReportPace,
+  OsEventTypeList,
+  type EvenAppBridge,
+  type EvenHubEvent,
+} from "@evenrealities/even_hub_sdk";
 import { findCityPreset, presetToLocation } from "../src/cities";
 import { createInitialCheckInStore, createInitialFocusTimer, cycleTimerPreset } from "../src/focusCheckin";
 import { EvenHudController } from "../src/hudController";
 import { buildHudRenderFrame } from "../src/hudFormatter";
-import { saveLocation, STORAGE_KEYS, type StorageLike } from "../src/storage";
-import type { HudPage, HudViewMode } from "../src/types";
+import { createInitialPostureCueState } from "../src/postureCue";
+import { saveLocation, STORAGE_KEYS, syncWidgetLanguageKeys, type StorageLike } from "../src/storage";
+import type { HudOverlayMode, HudPage } from "../src/types";
 
 function createMockBridge() {
   let listener: ((event: EvenHubEvent) => void) | null = null;
+  let wearingListener: ((status: any) => void) | null = null;
+  let launchListener: ((src: any) => void) | null = null;
+
   const shutDownPageContainer = vi.fn(async (_mode?: number) => true);
+  const imuControl = vi.fn(async (_open: boolean, _pace?: ImuReportPace) => true);
+
   const bridge = {
     onEvenHubEvent: vi.fn((cb: (event: EvenHubEvent) => void) => {
       listener = cb;
@@ -19,28 +31,49 @@ function createMockBridge() {
         listener = null;
       };
     }),
+    onDeviceStatusChanged: vi.fn((cb: (status: any) => void) => {
+      wearingListener = cb;
+      return () => {
+        wearingListener = null;
+      };
+    }),
+    onLaunchSource: vi.fn((cb: (src: any) => void) => {
+      launchListener = cb;
+      return () => {
+        launchListener = null;
+      };
+    }),
     shutDownPageContainer,
+    imuControl,
     createStartUpPageContainer: vi.fn(async () => 0),
     rebuildPageContainer: vi.fn(async () => true),
     textContainerUpgrade: vi.fn(async () => true),
+    updateImageRawData: vi.fn(async () => "success"),
     getAppLocation: vi.fn(async () => null),
   } as unknown as EvenAppBridge;
 
   return {
     bridge,
     shutDownPageContainer,
+    imuControl,
     emit(event: EvenHubEvent) {
       if (!listener) throw new Error("No EvenHubEvent listener registered");
       listener(event);
     },
+    emitWearing(isWearing: boolean) {
+      wearingListener?.({ isWearing });
+    },
+    emitLaunch(src: "appMenu" | "glassesMenu") {
+      launchListener?.(src);
+    },
   };
 }
 
-describe("Root double-tap exit compliance & sub-view navigation", () => {
-  it("invokes bridge.shutDownPageContainer(1) on DOUBLE_CLICK_EVENT across all 3 root pages", async () => {
-    const { bridge, shutDownPageContainer, emit } = createMockBridge();
+describe("Root double-tap exit compliance, IMU stop, & sub-view navigation", () => {
+  it("invokes imuControl(false) and bridge.shutDownPageContainer(1) on root DOUBLE_CLICK_EVENT", async () => {
+    const { bridge, shutDownPageContainer, imuControl, emit } = createMockBridge();
 
-    let viewMode: HudViewMode = "expanded";
+    let overlay: HudOverlayMode = "none";
     let page: HudPage = 0;
 
     const controller = new EvenHudController({
@@ -52,39 +85,46 @@ describe("Root double-tap exit compliance & sub-view navigation", () => {
       },
       onTap: () => {},
       onDoubleTap: () => {
-        if (viewMode === "card") {
-          viewMode = "expanded";
+        if (overlay !== "none") {
+          overlay = "none";
         } else {
           void controller.requestSystemExitConfirm();
         }
       },
       onLongPress: () => {},
+      onLongPressRelease: () => {},
       onMenuAction: () => {},
       onForegroundEnter: () => {},
+      onWearingChange: () => {},
+      onLaunchSource: () => {},
+      onImuSample: () => {},
       onLog: () => {},
       onBridgeStatusChange: () => {},
     });
 
     controller.attachBridge(bridge);
+    await controller.setImuEnabled(true);
+    expect(imuControl).toHaveBeenCalledWith(true, ImuReportPace.P1000);
 
     for (const rootPage of [0, 1, 2] as const) {
       page = rootPage;
-      viewMode = "expanded";
+      overlay = "none";
       emit({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } as any });
     }
 
+    await new Promise((r) => setTimeout(r, 10));
+    expect(imuControl).toHaveBeenCalledWith(false, undefined);
     expect(shutDownPageContainer).toHaveBeenCalledTimes(3);
     expect(shutDownPageContainer).toHaveBeenNthCalledWith(1, 1);
     expect(shutDownPageContainer).toHaveBeenNthCalledWith(2, 1);
     expect(shutDownPageContainer).toHaveBeenNthCalledWith(3, 1);
-    // Must NEVER use mode 0 (immediate silent exit without confirmation dialog)
     expect(shutDownPageContainer).not.toHaveBeenCalledWith(0);
   });
 
-  it("returns from Compact Summary Card sub-view to root Expanded view on DOUBLE_CLICK_EVENT without exiting", () => {
+  it("routes GLASSES_L hold to Breathe overlay, GLASSES_R hold to Card/Preset, and sub-view 2x to back", () => {
     const { bridge, shutDownPageContainer, emit } = createMockBridge();
 
-    let viewMode: HudViewMode = "card";
+    let overlay: HudOverlayMode = "card";
     let page: HudPage = 0;
     let timer = createInitialFocusTimer(25);
 
@@ -97,48 +137,86 @@ describe("Root double-tap exit compliance & sub-view navigation", () => {
       },
       onTap: () => {},
       onDoubleTap: () => {
-        if (viewMode === "card") {
-          viewMode = "expanded";
+        if (overlay !== "none") {
+          overlay = "none";
         } else {
           void controller.requestSystemExitConfirm();
         }
       },
-      onLongPress: () => {
-        if (viewMode === "expanded" && page === 2) {
+      onLongPress: (source) => {
+        if (source === EventSourceType.TOUCH_EVENT_FROM_GLASSES_L) {
+          overlay = "breathe";
+          return;
+        }
+        if (overlay === "none" && page === 2) {
           timer = cycleTimerPreset(timer);
-        } else if (viewMode === "expanded") {
-          viewMode = "card";
+        } else if (overlay === "none") {
+          overlay = "card";
+        }
+      },
+      onLongPressRelease: (source) => {
+        if (source === EventSourceType.TOUCH_EVENT_FROM_GLASSES_L && overlay === "breathe") {
+          overlay = "none";
         }
       },
       onMenuAction: () => {},
       onForegroundEnter: () => {},
+      onWearingChange: () => {},
+      onLaunchSource: () => {},
+      onImuSample: () => {},
       onLog: () => {},
       onBridgeStatusChange: () => {},
     });
 
     controller.attachBridge(bridge);
 
-    // Double-tap in Card sub-view -> back to root Expanded view, NO exit call
+    // Double-tap in Card sub-view -> back to root, NO exit
     emit({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } as any });
-    expect(viewMode).toBe("expanded");
+    expect(overlay).toBe("none");
     expect(shutDownPageContainer).not.toHaveBeenCalled();
 
-    // Long-press on Page 1 -> opens Card sub-view
-    emit({ sysEvent: { eventType: OsEventTypeList.LONG_PRESS_EVENT } as any });
-    expect(viewMode).toBe("card");
+    // Left temple hold -> Breathe overlay; release -> returns to root
+    emit({
+      sysEvent: {
+        eventType: OsEventTypeList.LONG_PRESS_EVENT,
+        eventSource: EventSourceType.TOUCH_EVENT_FROM_GLASSES_L,
+      } as any,
+    });
+    expect(overlay).toBe("breathe");
+    emit({
+      sysEvent: {
+        eventType: OsEventTypeList.LONG_PRESS_RELEASE_EVENT,
+        eventSource: EventSourceType.TOUCH_EVENT_FROM_GLASSES_L,
+      } as any,
+    });
+    expect(overlay).toBe("none");
 
-    // Double-tap again -> back to root Expanded view
+    // Right temple hold on Page 1 -> opens Card sub-view
+    emit({
+      sysEvent: {
+        eventType: OsEventTypeList.LONG_PRESS_EVENT,
+        eventSource: EventSourceType.TOUCH_EVENT_FROM_GLASSES_R,
+      } as any,
+    });
+    expect(overlay).toBe("card");
+
+    // Double-tap again -> back to root
     emit({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } as any });
-    expect(viewMode).toBe("expanded");
+    expect(overlay).toBe("none");
     expect(shutDownPageContainer).not.toHaveBeenCalled();
 
-    // Long-press on Page 3 -> switches timer preset (25m -> 50m), stays on Expanded view
+    // Right temple hold on Page 3 -> switches timer preset (25m -> 50m)
     page = 2;
-    emit({ sysEvent: { eventType: OsEventTypeList.LONG_PRESS_EVENT } as any });
-    expect(viewMode).toBe("expanded");
+    emit({
+      sysEvent: {
+        eventType: OsEventTypeList.LONG_PRESS_EVENT,
+        eventSource: EventSourceType.TOUCH_EVENT_FROM_GLASSES_R,
+      } as any,
+    });
+    expect(overlay).toBe("none");
     expect(timer.presetMinutes).toBe(50);
 
-    // Double-tap now on root Page 3 -> calls shutDownPageContainer(1)
+    // Double-tap on root Page 3 -> calls shutDownPageContainer(1)
     emit({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } as any });
     expect(shutDownPageContainer).toHaveBeenCalledTimes(1);
     expect(shutDownPageContainer).toHaveBeenCalledWith(1);
@@ -148,31 +226,36 @@ describe("Root double-tap exit compliance & sub-view navigation", () => {
     const loc = presetToLocation(findCityPreset("tokyo"));
     const base = {
       nowMs: Date.UTC(2026, 11, 8, 0, 0, 0),
+      language: "en" as const,
       location: loc,
       circadian: null,
       barometric: null,
       airQuality: null,
       focusTimer: createInitialFocusTimer(25),
       checkInStore: createInitialCheckInStore(),
+      breathe: { active: false, startedAtMs: 0 },
+      postureCue: createInitialPostureCueState(),
+      imuActive: false,
+      isWearing: true,
       fetchedAtMs: null,
       isOffline: false,
       statusBanner: "",
     };
 
     for (const p of [0, 1, 2] as const) {
-      const f = buildHudRenderFrame({ ...base, viewMode: "expanded", page: p });
+      const f = buildHudRenderFrame({ ...base, overlay: "none", page: p });
       expect(f.footer).toContain("[2x] Exit");
       expect(f.footer.length).toBeLessThanOrEqual(48);
     }
 
-    const cardFrame = buildHudRenderFrame({ ...base, viewMode: "card", page: 0 });
+    const cardFrame = buildHudRenderFrame({ ...base, overlay: "card", page: 0 });
     expect(cardFrame.footer).toContain("[Tap/2x] Back");
     expect(cardFrame.footer.length).toBeLessThanOrEqual(48);
   });
 });
 
 describe("Declarative Glasses Widget files & localStorage mirror", () => {
-  it("mirrors location into plain localStorage keys for widget config bindings", () => {
+  it("mirrors location and localized labels into plain localStorage keys for widget bindings", () => {
     const map = new Map<string, string>();
     const storage: StorageLike = {
       getItem: (k) => map.get(k) ?? null,
@@ -181,12 +264,15 @@ describe("Declarative Glasses Widget files & localStorage mirror", () => {
     };
     const loc = presetToLocation(findCityPreset("berlin"));
     expect(saveLocation(loc, storage)).toBe(true);
+    syncWidgetLanguageKeys("ja", storage);
     expect(map.get(STORAGE_KEYS.widgetLat)).toBe("52.5200");
     expect(map.get(STORAGE_KEYS.widgetLon)).toBe("13.4050");
     expect(map.get(STORAGE_KEYS.widgetCity)).toBe("Berlin");
+    expect(map.get(STORAGE_KEYS.widgetTitle)).toBe("光・気圧");
+    expect(map.get(STORAGE_KEYS.widgetLblCloud)).toBe("雲量");
   });
 
-  it("ships valid Card (352x288) and Expanded (576x288) declarative widget files", () => {
+  it("ships valid Card (352x288) and Expanded (576x288) widget files with raw Open-Meteo responseMap match", () => {
     const root = path.resolve(import.meta.dirname, "..");
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "public/widget/manifest.json"), "utf8"));
     const layout = JSON.parse(fs.readFileSync(path.join(root, "public/widget/layout.json"), "utf8"));
@@ -205,9 +291,6 @@ describe("Declarative Glasses Widget files & localStorage mirror", () => {
       expect(c.yPosition + c.height).toBeLessThanOrEqual(288);
     }
 
-    // Regression guard for Even Hub server widget preview (code 1008):
-    // Every JSONPath in data.responseMap must resolve to a non-null, non-undefined value
-    // on both defaultData.response and fixture.json response.
     const resolveJsonPath = (obj: unknown, expr: string): unknown => {
       expect(expr.startsWith("$.")).toBe(true);
       const segments = expr.slice(2).split(".");

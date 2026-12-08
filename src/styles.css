@@ -9,7 +9,10 @@
   --muted: #8ea39a;
   --g2-bg: #030905;
   --g2-green: #4ade80;
-  --g2-green-dim: #22924e;
+  --g2-l4: #5ef295;
+  --g2-l3: #3fd276;
+  --g2-l2: #289a54;
+  --g2-l1: #1c6d3b;
   --warn: #f59e0b;
   --danger: #f87171;
   --ok: #34d399;
@@ -111,42 +114,63 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Even G2 HUD Mirror */
-.hud-screen {
+/* Authentic 576x288 Optical HUD Mirror */
+.hud-stage-wrap {
+  width: 100%;
   background: var(--g2-bg);
   border: 1px solid #164e2a;
   border-radius: 10px;
-  padding: 12px 14px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
-  color: var(--g2-green);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 182px;
-  box-shadow: inset 0 0 24px rgba(34, 197, 94, 0.08);
+  padding: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 0 28px rgba(34, 197, 94, 0.1);
 }
 
-.hud-hdr {
-  font-size: 12px;
-  opacity: 0.85;
-  border-bottom: 1px solid #133e22;
-  padding-bottom: 5px;
+.hud-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  background: var(--g2-bg);
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Hiragino Sans", monospace;
 }
 
-.hud-body {
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 1.48;
+.hud-box-text {
+  position: absolute;
   white-space: pre-wrap;
   word-break: break-word;
-  flex: 1;
+  overflow: hidden;
+  line-height: 1.32;
+  font-size: clamp(9.5px, 2.25vw, 14px);
 }
 
-.hud-foot {
-  font-size: 11.5px;
-  color: var(--g2-green-dim);
-  border-top: 1px solid #133e22;
-  padding-top: 5px;
+.hud-box-text.lum-4 {
+  color: var(--g2-l4);
+  font-weight: 600;
+}
+
+.hud-box-text.lum-3 {
+  color: var(--g2-l3);
+}
+
+.hud-box-text.lum-2 {
+  color: var(--g2-l2);
+}
+
+.hud-box-text.lum-1,
+.hud-box-text.lum-0 {
+  color: var(--g2-l1);
+}
+
+.hud-box-text.bordered {
+  border: 1px solid #1d5d36;
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+.hud-box-canvas {
+  position: absolute;
+  display: block;
+  image-rendering: auto;
 }
 
 .ring-sim {
@@ -163,12 +187,12 @@ body {
   margin-right: 4px;
 }
 
-/* Location panel */
+/* Location & Language panel */
 .location-row {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -177,7 +201,12 @@ body {
   flex-direction: column;
   gap: 4px;
   flex: 1;
-  min-width: 180px;
+  min-width: 140px;
+}
+
+.lang-wrap {
+  flex: 0.7;
+  min-width: 112px;
 }
 
 select {
@@ -383,9 +412,11 @@ select {
   margin-bottom: 10px;
 }
 
-.checkin-block {
+.checkin-block,
+.hardware-block {
   border-top: 1px solid var(--border);
   padding-top: 10px;
+  margin-top: 10px;
 }
 
 .checkin-head {
@@ -425,6 +456,44 @@ select {
 .chk-box {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
+}
+
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.toggle-row strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.toggle-row small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #22c55e;
+  flex-shrink: 0;
+}
+
+.hardware-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 /* Buttons */
@@ -499,14 +568,4 @@ button {
   max-height: 120px;
   overflow-y: auto;
   white-space: pre-wrap;
-}
-
-@media (max-width: 440px) {
-  .hud-hdr,
-  .hud-foot {
-    font-size: 10.5px;
-  }
-  .hud-body {
-    font-size: 11px;
-  }
 }

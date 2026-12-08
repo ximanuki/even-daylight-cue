@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { validateEvenHubPageContainer } from "@evenrealities/even_hub_sdk";
 import { findCityPreset, presetToLocation } from "../src/cities";
 import { computeCircadianSnapshot } from "../src/circadian";
 import {
@@ -9,6 +10,7 @@ import {
 } from "../src/focusCheckin";
 import { buildHudRenderFrame, sanitizeForGlasses } from "../src/hudFormatter";
 import { buildAirQualityUrl, buildForecastUrl, fetchEnvironmentData } from "../src/openMeteo";
+import { createInitialPostureCueState } from "../src/postureCue";
 import { computeAirQualitySnapshot, computeBarometricSnapshot } from "../src/pressureAir";
 import {
   loadCheckInStore,
@@ -24,7 +26,7 @@ import {
   STORAGE_KEYS,
   type StorageLike,
 } from "../src/storage";
-import type { CachedEnvironmentData, ForecastPayload } from "../src/types";
+import type { CachedEnvironmentData, ForecastPayload, HudOverlayMode } from "../src/types";
 
 class MemoryStorage implements StorageLike {
   private map = new Map<string, string>();
@@ -63,7 +65,7 @@ function sampleForecast(): ForecastPayload {
 }
 
 describe("localStorage persistence & graceful fallback", () => {
-  it("persists and restores focus timer timestamps, check-in streak, location, and weather cache", () => {
+  it("persists and restores focus timer timestamps, check-in streak, location, prefs, and weather cache", () => {
     const store = new MemoryStorage();
     const loc = presetToLocation(findCityPreset("london"));
     expect(saveLocation(loc, store)).toBe(true);
@@ -96,19 +98,25 @@ describe("localStorage persistence & graceful fallback", () => {
     expect(
       savePreferences(
         {
+          language: "ja",
           caffeineAnchorMode: "bedtime",
           caffeineBeforeSunsetMinutes: 180,
           targetBedtimeHour: 22,
           activePage: 2,
           viewMode: "card",
+          autoPauseOnRemove: false,
+          imuPostureCueEnabled: true,
         },
         store
       )
     ).toBe(true);
     const restoredPrefs = loadPreferences(store);
+    expect(restoredPrefs.language).toBe("ja");
     expect(restoredPrefs.viewMode).toBe("card");
     expect(restoredPrefs.activePage).toBe(2);
     expect(restoredPrefs.targetBedtimeHour).toBe(22);
+    expect(restoredPrefs.autoPauseOnRemove).toBe(false);
+    expect(restoredPrefs.imuPostureCueEnabled).toBe(true);
   });
 
   it("falls back safely on corrupt JSON or unavailable storage", () => {
@@ -175,54 +183,76 @@ describe("Open-Meteo URL builder & graceful air quality fallback", () => {
   });
 });
 
-describe("Even G2 HUD & Widget Card formatter constraints", () => {
-  it("keeps menu item names <= 32 UTF-8 bytes and strips unsupported glyphs across all pages & card view", () => {
+describe("Even G2 Optical HUD & SDK 0.0.16 validation across all modes", () => {
+  it("passes validateEvenHubPageContainer and bounds checks on all 3 pages + Card/Breathe/EyeRest", () => {
     const encoder = new TextEncoder();
     const forecast = sampleForecast();
     const nowMs = forecast.currentTimeSec * 1000;
     const circadian = computeCircadianSnapshot(forecast, nowMs);
     const barometric = computeBarometricSnapshot(forecast);
-    const airQuality = computeAirQualitySnapshot({ currentTimeSec: forecast.currentTimeSec, usAqi: 42, pm25: 8.6 });
+    const airQuality = computeAirQualitySnapshot({
+      currentTimeSec: forecast.currentTimeSec,
+      usAqi: 42,
+      pm25: 8.6,
+    });
     const timer = createInitialFocusTimer(25);
     const checkIn = createInitialCheckInStore();
     const location = presetToLocation(findCityPreset("tokyo"));
 
-    const modes: Array<{ viewMode: "expanded" | "card"; page: 0 | 1 | 2 }> = [
-      { viewMode: "expanded", page: 0 },
-      { viewMode: "expanded", page: 1 },
-      { viewMode: "expanded", page: 2 },
-      { viewMode: "card", page: 0 },
+    const modes: Array<{ overlay: HudOverlayMode; page: 0 | 1 | 2 }> = [
+      { overlay: "none", page: 0 },
+      { overlay: "none", page: 1 },
+      { overlay: "none", page: 2 },
+      { overlay: "card", page: 0 },
+      { overlay: "breathe", page: 0 },
+      { overlay: "eyeRest", page: 2 },
     ];
 
     for (const m of modes) {
       const frame = buildHudRenderFrame({
         nowMs,
+        language: "en",
         location,
         page: m.page,
-        viewMode: m.viewMode,
+        overlay: m.overlay,
         circadian,
         barometric,
         airQuality,
         focusTimer: timer,
         checkInStore: checkIn,
+        breathe: { active: m.overlay === "breathe", startedAtMs: nowMs - 2000 },
+        postureCue: createInitialPostureCueState(),
+        imuActive: false,
+        isWearing: true,
         fetchedAtMs: nowMs,
         isOffline: false,
         statusBanner: "",
       });
 
-      expect(frame.menuItems.length).toBeGreaterThan(0);
-      expect(frame.menuItems.length).toBeLessThanOrEqual(10);
-      const seenIds = new Set<number>();
-      for (const item of frame.menuItems) {
-        expect(item.itemID).toBeGreaterThan(0);
-        expect(seenIds.has(item.itemID)).toBe(false);
-        seenIds.add(item.itemID);
-        expect(encoder.encode(item.itemName).length).toBeLessThanOrEqual(32);
+      const validation = validateEvenHubPageContainer({
+        textObject: frame.textBoxes,
+        imageObject: frame.imageBoxes,
+        menuObject: { menuItems: frame.menuItems },
+      });
+      expect(validation.valid, `Invalid container for ${m.overlay}:${m.page}`).toBe(true);
+
+      // Exactly one event-capture container
+      const captureCount = frame.textBoxes.filter((b) => b.isEventCapture === 1).length;
+      expect(captureCount).toBe(1);
+
+      // Image containers strictly within SDK 20..288 x 20..144
+      for (const img of frame.imageBoxes) {
+        expect(img.width).toBeGreaterThanOrEqual(20);
+        expect(img.width).toBeLessThanOrEqual(288);
+        expect(img.height).toBeGreaterThanOrEqual(20);
+        expect(img.height).toBeLessThanOrEqual(144);
       }
 
-      expect(encoder.encode(frame.body).length).toBeLessThanOrEqual(900);
-      expect(frame.body).not.toContain("µ");
-      expect(frame.body).not.toContain("`");
+      for (const box of frame.textBoxes) {
+        expect(encoder.encode(box.content).length).toBeLessThanOrEqual(900);
+        expect(box.content).not.toContain("µ");
+        expect(box.content).not.toContain("`");
+      }
     }
 
     expect(sanitizeForGlasses("12.4 µg/m³ `test` — ok")).toBe("12.4 ug/m3 test - ok");

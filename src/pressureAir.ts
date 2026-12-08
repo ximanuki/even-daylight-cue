@@ -37,6 +37,39 @@ export function findPressureNearTime(
 }
 
 /**
+ * Extract an ordered 12-hour barometric history (hourly points from -12h through current)
+ * from the single Open-Meteo forecast payload (which includes `past_days=1`).
+ */
+export function extractPressureHistory12h(
+  forecast: ForecastPayload,
+  nowSecOverride?: number
+): number[] {
+  const refSec = nowSecOverride ?? forecast.currentTimeSec;
+  const points: number[] = [];
+
+  for (let h = 12; h >= 1; h--) {
+    const sample = findPressureNearTime(
+      forecast.hourlyTimeSec,
+      forecast.hourlyPressureHpa,
+      refSec - h * 3600,
+      2400
+    );
+    if (sample !== null) {
+      points.push(round1(sample));
+    }
+  }
+
+  const current =
+    forecast.surfacePressureHpa ??
+    findPressureNearTime(forecast.hourlyTimeSec, forecast.hourlyPressureHpa, refSec);
+  if (current !== null && Number.isFinite(current)) {
+    points.push(round1(current));
+  }
+
+  return points;
+}
+
+/**
  * Classify 3h / 6h barometric pressure deltas into clear informational cues.
  * - DROP_ALERT: delta3h <= -3.0 hPa OR delta6h <= -5.0 hPa
  * - WATCH:      delta3h <= -1.5 hPa OR delta6h <= -3.0 hPa
@@ -46,13 +79,15 @@ export function findPressureNearTime(
 export function classifyBarometricDeltas(
   currentHpa: number | null,
   delta3h: number | null,
-  delta6h: number | null
+  delta6h: number | null,
+  pressureHistory12h: number[] = []
 ): BarometricSnapshot {
   if (currentHpa === null || !Number.isFinite(currentHpa)) {
     return {
       currentHpa: null,
       delta3h: null,
       delta6h: null,
+      pressureHistory12h,
       status: "UNAVAILABLE",
       statusLabel: "UNAVAILABLE",
       cue: "Barometric data unavailable (informational cue only)",
@@ -85,6 +120,7 @@ export function classifyBarometricDeltas(
     currentHpa: cur,
     delta3h: d3,
     delta6h: d6,
+    pressureHistory12h,
     status,
     statusLabel,
     cue,
@@ -99,9 +135,10 @@ export function computeBarometricSnapshot(
   const currentHpa =
     forecast.surfacePressureHpa ??
     findPressureNearTime(forecast.hourlyTimeSec, forecast.hourlyPressureHpa, refSec);
+  const history12h = extractPressureHistory12h(forecast, refSec);
 
   if (currentHpa === null) {
-    return classifyBarometricDeltas(null, null, null);
+    return classifyBarometricDeltas(null, null, null, history12h);
   }
 
   const p3hAgo = findPressureNearTime(
@@ -118,7 +155,7 @@ export function computeBarometricSnapshot(
   const delta3h = p3hAgo !== null ? currentHpa - p3hAgo : null;
   const delta6h = p6hAgo !== null ? currentHpa - p6hAgo : null;
 
-  return classifyBarometricDeltas(currentHpa, delta3h, delta6h);
+  return classifyBarometricDeltas(currentHpa, delta3h, delta6h, history12h);
 }
 
 /** Map US AQI integer value to US EPA tier & informational outdoor wellness cue. */

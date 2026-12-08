@@ -25,6 +25,54 @@
       },
       "required": false,
       "maxLength": 24
+    },
+    "title": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_widget_title"
+      },
+      "required": false,
+      "maxLength": 24
+    },
+    "lblCloud": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_widget_lbl_cloud"
+      },
+      "required": false,
+      "maxLength": 16
+    },
+    "lblBaro": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_widget_lbl_baro"
+      },
+      "required": false,
+      "maxLength": 16
+    },
+    "lblRise": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_widget_lbl_rise"
+      },
+      "required": false,
+      "maxLength": 16
+    },
+    "lblSet": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_widget_lbl_set"
+      },
+      "required": false,
+      "maxLength": 16
+    },
+    "foot": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_widget_foot"
+      },
+      "required": false,
+      "maxLength": 24
     }
   },
   "data": {
@@ -54,7 +102,13 @@
     "config": {
       "lat": "35.6762",
       "lon": "139.6503",
-      "city": "Tokyo"
+      "city": "Tokyo",
+      "title": "DAYLIGHT",
+      "lblCloud": "Cloud",
+      "lblBaro": "Baro",
+      "lblRise": "Rise",
+      "lblSet": "Set",
+      "foot": "Open-Meteo"
     },
     "response": {
       "timezone_abbreviation": "GMT+9",
@@ -75,27 +129,42 @@
   },
   "bindings": {
     "w_card_hdr": {
-      "template": "DAYLIGHT | {city}",
+      "template": "{title} | {city}",
       "values": {
+        "title": {
+          "from": "config.title"
+        },
         "city": {
           "from": "config.city"
         }
       }
     },
     "w_card_body": {
-      "template": "Cloud: {cloud}%  UV: {uv}\nBaro : {pressure} hPa\nRise : {sunrise}\nSet  : {sunset}",
+      "template": "{lblCloud}: {cloud}%  UV {uv}\n{lblBaro}: {pressure} hPa\n{lblRise}: {sunrise}\n{lblSet}: {sunset}",
       "values": {
+        "lblCloud": {
+          "from": "config.lblCloud"
+        },
         "cloud": {
           "from": "data.cloud"
         },
         "uv": {
           "from": "data.uv"
         },
+        "lblBaro": {
+          "from": "config.lblBaro"
+        },
         "pressure": {
           "from": "data.pressure"
         },
+        "lblRise": {
+          "from": "config.lblRise"
+        },
         "sunrise": {
           "from": "data.sunrise"
+        },
+        "lblSet": {
+          "from": "config.lblSet"
         },
         "sunset": {
           "from": "data.sunset"
@@ -103,16 +172,22 @@
       }
     },
     "w_card_foot": {
-      "template": "Open-Meteo | {tz}",
+      "template": "{foot} | {tz}",
       "values": {
+        "foot": {
+          "from": "config.foot"
+        },
         "tz": {
           "from": "data.tz"
         }
       }
     },
     "w_exp_hdr": {
-      "template": "DAYLIGHT & FOCUS CUE | {city} | {tz}",
+      "template": "{title} | {city} | {tz}",
       "values": {
+        "title": {
+          "from": "config.title"
+        },
         "city": {
           "from": "config.city"
         },
@@ -122,19 +197,31 @@
       }
     },
     "w_exp_body": {
-      "template": "Sky  : {cloud}% cloud | UV {uv}\nBaro : {pressure} hPa (surface)\nRise : {sunrise}\nSet  : {sunset}\nInfo wellness cue only - Open-Meteo",
+      "template": "{lblCloud}: {cloud}% | UV {uv}\n{lblBaro}: {pressure} hPa\n{lblRise}: {sunrise}\n{lblSet}: {sunset}\nCC BY 4.0 Open-Meteo (Info cue)",
       "values": {
+        "lblCloud": {
+          "from": "config.lblCloud"
+        },
         "cloud": {
           "from": "data.cloud"
         },
         "uv": {
           "from": "data.uv"
         },
+        "lblBaro": {
+          "from": "config.lblBaro"
+        },
         "pressure": {
           "from": "data.pressure"
         },
+        "lblRise": {
+          "from": "config.lblRise"
+        },
         "sunrise": {
           "from": "data.sunrise"
+        },
+        "lblSet": {
+          "from": "config.lblSet"
         },
         "sunset": {
           "from": "data.sunset"
@@ -142,8 +229,11 @@
       }
     },
     "w_exp_foot": {
-      "template": "Open-Meteo (CC BY 4.0) | {tz} | Open app for Focus",
+      "template": "{foot} (CC BY 4.0) | {tz}",
       "values": {
+        "foot": {
+          "from": "config.foot"
+        },
         "tz": {
           "from": "data.tz"
         }

@@ -6,6 +6,7 @@ import {
   FOCUS_PRESETS,
   toLocalDateKey,
 } from "./focusCheckin";
+import { detectInitialLanguage, getStrings, isSupportedLanguage } from "./i18n";
 import type {
   ActiveLocation,
   AppPreferences,
@@ -14,6 +15,7 @@ import type {
   DailyCheckInStore,
   FocusPresetMinutes,
   FocusTimerState,
+  LanguageCode,
 } from "./types";
 
 export const STORAGE_KEYS = {
@@ -22,9 +24,16 @@ export const STORAGE_KEYS = {
   focusTimer: "edc_focus_timer_v1",
   checkIn: "edc_checkin_v1",
   prefs: "edc_prefs_v1",
+  language: "edc_language",
   widgetLat: "edc_widget_lat",
   widgetLon: "edc_widget_lon",
   widgetCity: "edc_widget_city",
+  widgetTitle: "edc_widget_title",
+  widgetLblCloud: "edc_widget_lbl_cloud",
+  widgetLblBaro: "edc_widget_lbl_baro",
+  widgetLblRise: "edc_widget_lbl_rise",
+  widgetLblSet: "edc_widget_lbl_set",
+  widgetFoot: "edc_widget_foot",
 } as const;
 
 export interface StorageLike {
@@ -68,21 +77,58 @@ function writeJson(key: string, value: unknown, storage?: StorageLike | null): b
   }
 }
 
+/** Mirror localized Official Glasses Widget labels into localStorage. */
+export function syncWidgetLanguageKeys(lang: LanguageCode, storage?: StorageLike | null): void {
+  const s = resolveStorage(storage);
+  if (!s) return;
+  const t = getStrings(lang);
+  try {
+    s.setItem(STORAGE_KEYS.language, lang);
+    s.setItem(STORAGE_KEYS.widgetTitle, t.widgetTitle);
+    s.setItem(STORAGE_KEYS.widgetLblCloud, t.widgetLblCloud);
+    s.setItem(STORAGE_KEYS.widgetLblBaro, t.widgetLblBaro);
+    s.setItem(STORAGE_KEYS.widgetLblRise, t.widgetLblRise);
+    s.setItem(STORAGE_KEYS.widgetLblSet, t.widgetLblSet);
+    s.setItem(STORAGE_KEYS.widgetFoot, t.widgetFoot);
+  } catch {
+    // ignore storage errors in restricted webviews
+  }
+}
+
 export function defaultPreferences(): AppPreferences {
   return {
+    language: detectInitialLanguage(),
     caffeineAnchorMode: "sunset",
     caffeineBeforeSunsetMinutes: 180,
     targetBedtimeHour: 23,
     activePage: 0,
     viewMode: "expanded",
+    autoPauseOnRemove: true,
+    imuPostureCueEnabled: false,
   };
 }
 
 export function loadPreferences(storage?: StorageLike | null): AppPreferences {
   const saved = readJson<Partial<AppPreferences>>(STORAGE_KEYS.prefs, storage);
   const base = defaultPreferences();
-  if (!saved || typeof saved !== "object") return base;
+  const s = resolveStorage(storage);
+  let langFromKey: LanguageCode | null = null;
+  try {
+    const rawLang = s?.getItem(STORAGE_KEYS.language);
+    if (isSupportedLanguage(rawLang)) langFromKey = rawLang;
+  } catch {
+    // ignore
+  }
+
+  if (!saved || typeof saved !== "object") {
+    return {
+      ...base,
+      language: langFromKey ?? base.language,
+    };
+  }
   return {
+    language:
+      langFromKey ?? (isSupportedLanguage(saved.language) ? saved.language : base.language),
     caffeineAnchorMode: saved.caffeineAnchorMode === "bedtime" ? "bedtime" : "sunset",
     caffeineBeforeSunsetMinutes:
       typeof saved.caffeineBeforeSunsetMinutes === "number" &&
@@ -96,12 +142,24 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
       saved.targetBedtimeHour <= 26
         ? saved.targetBedtimeHour
         : base.targetBedtimeHour,
-    activePage: saved.activePage === 0 || saved.activePage === 1 || saved.activePage === 2 ? saved.activePage : 0,
+    activePage:
+      saved.activePage === 0 || saved.activePage === 1 || saved.activePage === 2
+        ? saved.activePage
+        : 0,
     viewMode: saved.viewMode === "card" ? "card" : "expanded",
+    autoPauseOnRemove:
+      typeof saved.autoPauseOnRemove === "boolean"
+        ? saved.autoPauseOnRemove
+        : base.autoPauseOnRemove,
+    imuPostureCueEnabled:
+      typeof saved.imuPostureCueEnabled === "boolean"
+        ? saved.imuPostureCueEnabled
+        : base.imuPostureCueEnabled,
   };
 }
 
 export function savePreferences(prefs: AppPreferences, storage?: StorageLike | null): boolean {
+  syncWidgetLanguageKeys(prefs.language, storage);
   return writeJson(STORAGE_KEYS.prefs, prefs, storage);
 }
 
@@ -116,7 +174,8 @@ export function loadLocation(storage?: StorageLike | null): ActiveLocation {
     typeof saved.label === "string" &&
     saved.label.trim().length > 0
   ) {
-    const presetId = typeof saved.presetId === "string" ? saved.presetId : findCityPreset("tokyo").id;
+    const presetId =
+      typeof saved.presetId === "string" ? saved.presetId : findCityPreset("tokyo").id;
     const source =
       saved.source === "geolocation" || saved.source === "bridge" || saved.source === "preset"
         ? saved.source
@@ -137,7 +196,6 @@ export function saveLocation(loc: ActiveLocation, storage?: StorageLike | null):
   const s = resolveStorage(storage);
   if (s) {
     try {
-      // Mirror plain string keys for the official declarative Glasses Widget config bindings
       s.setItem(STORAGE_KEYS.widgetLat, loc.latitude.toFixed(4));
       s.setItem(STORAGE_KEYS.widgetLon, loc.longitude.toFixed(4));
       s.setItem(STORAGE_KEYS.widgetCity, loc.label.slice(0, 24));
@@ -203,7 +261,6 @@ export function loadFocusTimer(storage?: StorageLike | null): FocusTimerState {
       ? Math.max(0, saved.remainingAtPauseMs)
       : null;
 
-  // Guard against corrupt running state missing startedAt
   if (status === "running" && startedAt === null) {
     return createInitialFocusTimer(presetMinutes);
   }
@@ -214,6 +271,7 @@ export function loadFocusTimer(storage?: StorageLike | null): FocusTimerState {
     startedAt,
     durationMs,
     remainingAtPauseMs,
+    pausedByRemove: Boolean(saved.pausedByRemove),
     lastCompletedDate: typeof saved.lastCompletedDate === "string" ? saved.lastCompletedDate : null,
     completedCountToday:
       typeof saved.completedCountToday === "number" && saved.completedCountToday >= 0

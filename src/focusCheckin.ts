@@ -21,6 +21,7 @@ export function createInitialFocusTimer(presetMinutes: FocusPresetMinutes = 25):
     startedAt: null,
     durationMs: presetMinutes * 60_000,
     remainingAtPauseMs: null,
+    pausedByRemove: false,
     lastCompletedDate: null,
     completedCountToday: 0,
   };
@@ -59,6 +60,7 @@ export function startOrResumeTimer(state: FocusTimerState, nowMs: number): Focus
       startedAt: nowMs,
       durationMs: state.remainingAtPauseMs,
       remainingAtPauseMs: null,
+      pausedByRemove: false,
     };
   }
   const durationMs = state.presetMinutes * 60_000;
@@ -68,10 +70,15 @@ export function startOrResumeTimer(state: FocusTimerState, nowMs: number): Focus
     startedAt: nowMs,
     durationMs,
     remainingAtPauseMs: null,
+    pausedByRemove: false,
   };
 }
 
-export function pauseTimer(state: FocusTimerState, nowMs: number): FocusTimerState {
+export function pauseTimer(
+  state: FocusTimerState,
+  nowMs: number,
+  pausedByRemove = false
+): FocusTimerState {
   if (state.status !== "running") return state;
   const remaining = getRemainingMs(state, nowMs);
   if (remaining <= 0) {
@@ -82,6 +89,7 @@ export function pauseTimer(state: FocusTimerState, nowMs: number): FocusTimerSta
       status: "completed",
       startedAt: null,
       remainingAtPauseMs: 0,
+      pausedByRemove: false,
       lastCompletedDate: todayKey,
       completedCountToday: sameDay ? state.completedCountToday + 1 : 1,
     };
@@ -91,7 +99,26 @@ export function pauseTimer(state: FocusTimerState, nowMs: number): FocusTimerSta
     status: "paused",
     startedAt: null,
     remainingAtPauseMs: remaining,
+    pausedByRemove,
   };
+}
+
+/** Handle G2 `isWearing` device status transitions without disturbing manual pauses. */
+export function applyWearingStatusToTimer(
+  state: FocusTimerState,
+  isWearing: boolean,
+  autoPauseOnRemove: boolean,
+  nowMs: number
+): { state: FocusTimerState; changed: "auto-paused" | "auto-resumed" | null } {
+  if (!autoPauseOnRemove) return { state, changed: null };
+  if (!isWearing && state.status === "running") {
+    const next = pauseTimer(state, nowMs, true);
+    return { state: next, changed: next.status === "paused" ? "auto-paused" : null };
+  }
+  if (isWearing && state.status === "paused" && state.pausedByRemove) {
+    return { state: startOrResumeTimer(state, nowMs), changed: "auto-resumed" };
+  }
+  return { state, changed: null };
 }
 
 export function toggleStartPauseTimer(state: FocusTimerState, nowMs: number): FocusTimerState {
@@ -105,6 +132,7 @@ export function resetTimer(state: FocusTimerState): FocusTimerState {
     startedAt: null,
     durationMs: state.presetMinutes * 60_000,
     remainingAtPauseMs: null,
+    pausedByRemove: false,
   };
 }
 
@@ -119,6 +147,7 @@ export function selectTimerPreset(
     startedAt: null,
     durationMs: presetMinutes * 60_000,
     remainingAtPauseMs: null,
+    pausedByRemove: false,
   };
 }
 
