@@ -1,6 +1,6 @@
-# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.3.1`)
+# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.3.2`)
 
-Ready-to-paste metadata, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.3.1`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Ready-to-paste metadata, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.3.2`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -10,15 +10,15 @@ Ready-to-paste metadata, compliance text, reviewer verification steps, and local
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Daylight, pressure, focus & daily actions on G2` (`47` chars)
-- **Version:** `0.3.1`
+- **Version:** `0.3.2`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for official declarative Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
 - **Supported Languages:** `en`, `de`, `fr`, `es`, `it`, `zh`, `ja`, `ko`
 - **Icon Asset:** `icon_24.png` (24×24 RGBA PNG, opaque `#F4F4F4` raster-consumed 2×2 blocks on transparent background)
 
-### Changelog (`v0.3.1`, <= 500 chars)
-Whole-app wording & UX clarity polish from real Even G2 hardware testing: sleek English INHALE/HOLD/EXHALE breathing cues across all 8 languages, clearer sleep-friendly caffeine guidance with dynamic clock time on Page 3, natural circadian phase cues (including Evening Wind-Down with tomorrow's sunrise), cleaner Japanese/English navigation footers, crisp barometric delta arrows, and clarified focus session labels across HUD, Widget, and Companion UI.
+### Changelog (`v0.3.2`, <= 500 chars)
+Replaced the 60s Breathing Reset ring with an expressive 4-bit grayscale animated side-profile chibi character (160x144 Canvas 2D) that visibly shifts across all 3 phases: dot eye with intake wind arrows (4s inhale), puffed cheek with concentric stillness rings (4s hold), and blissful curved eye with hollow "o" mouth & SF-Symbols wind curls (6s exhale), paired with crisp vector phase icons and a clean language-independent step bar.
 
 ### Short Description
 Zero-setup 8-language optical HUD & Glasses Widget: unified solar/baro/AQI view, focus-break + 60s breathing reset, and native G2 action list.
@@ -28,7 +28,7 @@ Daylight & Focus Cue turns Even Realities G2 into a quiet, glasses-first optical
 
 Three glanceable 4-bit grayscale pages:
 1. Unified Condition (Page 1) — Solar Horizon Arc (sunrise/sunset, sun orb, Deep Work Peak, sleep-friendly caffeine marker, cloud veil), Hero Countdown with natural circadian phase cues (Morning Light, Deep Work Peak, Evening Wind-Down), and Compact Baro & AQI Pill (hPa, 3h delta arrow, Drop Alert badge, US AQI, PM2.5) on one screen. Tap once to open the 12h Barometric Sparkline & US AQI Radial Gauge; tap or double-tap to return. Weather auto-syncs quietly in the background.
-2. Focus & Auto-Break + 60s Breathing Reset (Page 2) — Drift-free cycles (25/5m, 50/10m, 90/20m) that auto-transition from Focus into a calm Break (Skip Break in menu) and track today's sessions and minutes. Long-press on Page 2 for the standalone 60s Breathing Reset (4s INHALE / 4s HOLD / 6s EXHALE). Includes isWearing auto-pause and an opt-in (OFF by default) 1Hz IMU 20-20-20 Eye-Rest cue.
+2. Focus & Auto-Break + 60s Breathing Reset (Page 2) — Drift-free cycles (25/5m, 50/10m, 90/20m) that auto-transition to Break (Skip Break in menu) and track daily sessions. Long-press on Page 2 for the 60s Breathing Reset featuring an animated 160x144 chibi character (4s inhale / 4s puffed-cheek hold / 6s wind-curl exhale). Includes isWearing auto-pause and opt-in (OFF by default) 1Hz IMU 20-20-20 Eye-Rest cue.
 3. Daily Actions (Page 3) — Native Even G2 ListContainer paired with a vertical 3-node progress graphic and Hydration bar. Scroll and tap from R1 or temple to toggle Morning Light, No Caffeine After HH:MM, and 1 Focus Session, log Water (+1) and Coffee (+1, highlighting late cups), or jump back to Page 1.
 
 Includes the Official Declarative Glasses Widget (Card 352x288 + Expanded 576x288) with sun-arc graphics and localized Open-Meteo bindings.
@@ -71,7 +71,7 @@ npm run pack
 npm run dev
 npx --yes @evenrealities/evenhub-cli@0.3.1 qr --port 5173
 
-# 3. Upload v0.3.1 build to existing Even Hub Draft/App (manual CLI)
+# 3. Upload v0.3.2 build to existing Even Hub Draft/App (manual CLI)
 npx --yes @evenrealities/evenhub-cli@0.3.1 upload even-daylight-cue.ehpk \
-  -m "v0.3.1: Full copy & UX clarity polish from real G2 testing (INHALE/HOLD/EXHALE pacer, sleep-friendly caffeine wording, Evening Wind-Down cues, clean JP/EN footers & menus)"
+  -m "v0.3.2: Animated 160x144 4-bit grayscale side-profile chibi Breathing Reset character (inhale/puffed-cheek hold/wind-curl exhale) + icon step bar"
 ```

@@ -14,6 +14,7 @@ import {
   startOrResumeTimer,
 } from "../src/focusCheckin";
 import { buildHudRenderFrame } from "../src/hudFormatter";
+import { drawOpticalGraphic, quantizeCanvasTo4Bit, type OpticalGraphicSpec } from "../src/g2Canvas";
 import { getStrings, SUPPORTED_LANGUAGES } from "../src/i18n";
 import { createInitialPostureCueState, triggerPreviewEyeRest } from "../src/postureCue";
 import { computeAirQualitySnapshot, computeBarometricSnapshot } from "../src/pressureAir";
@@ -126,23 +127,18 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     }
   });
 
-  it("renders sleek English INHALE / HOLD / EXHALE in 60s breathing pacer across all 8 languages including ja & en", () => {
+  it("renders Option A 160x144 chibi breathing character & icon step bar across all 3 phases and all 8 languages", () => {
     const loc = presetToLocation(findCityPreset("tokyo"));
     const t0 = Date.UTC(2026, 11, 8, 1, 0, 0);
     const breathe = startBreathe60(t0);
 
     for (const lang of SUPPORTED_LANGUAGES) {
-      const t = getStrings(lang);
-      expect(t.hudBreatheInhaleShort).toBe("INHALE");
-      expect(t.hudBreatheHoldShort).toBe("HOLD");
-      expect(t.hudBreatheExhaleShort).toBe("EXHALE");
-
-      const phaseOffsets: Array<[number, string]> = [
-        [1_500, "INHALE"],
-        [5_500, "HOLD"],
-        [10_000, "EXHALE"],
+      const phaseCases: Array<[number, string, string]> = [
+        [1_500, "INHALE", "[← 4s] > ◎ 4s > → 6s"],
+        [5_500, "HOLD", "← 4s > [◎ 4s] > → 6s"],
+        [10_000, "EXHALE", "← 4s > ◎ 4s > [→ 6s]"],
       ];
-      for (const [offsetMs, expectedPhase] of phaseOffsets) {
+      for (const [offsetMs, expectedLabel, expectedBar] of phaseCases) {
         const frame = buildHudRenderFrame({
           nowMs: t0 + offsetMs,
           language: lang,
@@ -164,16 +160,131 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
           statusBanner: "",
         });
         const ring = frame.imageBoxes.find((b) => b.containerName === "br_ring");
+        expect(ring?.width).toBe(160);
+        expect(ring?.height).toBe(144);
         expect(ring?.graphic.kind).toBe("breatheRing");
         if (ring?.graphic.kind === "breatheRing") {
-          expect(ring.graphic.label).toBe(expectedPhase);
+          expect(ring.graphic.label).toBe(expectedLabel);
         }
         const brText = frame.textBoxes.find((b) => b.containerName === "br_text")?.content ?? "";
-        expect(brText).toContain("INHALE 4s");
-        expect(brText).toContain("HOLD 4s");
-        expect(brText).toContain("EXHALE 6s");
-        expect(brText).toContain(`[${expectedPhase}`);
+        expect(brText).toContain(expectedBar);
+        expect(brText).not.toMatch(EMOJI_RE);
       }
+    }
+  });
+
+  it("draws distinct, bounded 160x144 4-bit grayscale Canvas 2D geometry for inhale, hold, exhale, paused, and completed", () => {
+    const recordDraw = (spec: OpticalGraphicSpec): string[] => {
+      const ops: string[] = [];
+      const mockCtx = {
+        fillStyle: "",
+        strokeStyle: "",
+        lineWidth: 1,
+        lineCap: "butt",
+        lineJoin: "miter",
+        font: "",
+        textAlign: "left",
+        textBaseline: "alphabetic",
+        save: () => ops.push("save"),
+        restore: () => ops.push("restore"),
+        scale: (x: number, y: number) => ops.push(`scale(${x},${y})`),
+        fillRect: (x: number, y: number, w: number, h: number) => ops.push(`fillRect(${x},${y},${w},${h})`),
+        beginPath: () => ops.push("beginPath"),
+        closePath: () => ops.push("closePath"),
+        moveTo: (x: number, y: number) => ops.push(`M(${x.toFixed(1)},${y.toFixed(1)})`),
+        lineTo: (x: number, y: number) => ops.push(`L(${x.toFixed(1)},${y.toFixed(1)})`),
+        bezierCurveTo: (a: number, b: number, c: number, d: number, e: number, f: number) =>
+          ops.push(`C(${a.toFixed(1)},${b.toFixed(1)},${c.toFixed(1)},${d.toFixed(1)},${e.toFixed(1)},${f.toFixed(1)})`),
+        quadraticCurveTo: (a: number, b: number, c: number, d: number) =>
+          ops.push(`Q(${a.toFixed(1)},${b.toFixed(1)},${c.toFixed(1)},${d.toFixed(1)})`),
+        arc: (x: number, y: number, r: number) => ops.push(`A(${x.toFixed(1)},${y.toFixed(1)},${r.toFixed(1)})`),
+        roundRect: (x: number, y: number, w: number, h: number, r: number) =>
+          ops.push(`RR(${x},${y},${w},${h},${r})`),
+        setLineDash: (arr: number[]) => ops.push(`dash(${arr.join(",")})`),
+        fill: () => ops.push(`fill(${mockCtx.fillStyle})`),
+        stroke: () => ops.push(`stroke(${mockCtx.strokeStyle})`),
+        measureText: (txt: string) => ({ width: txt.length * 8 }),
+        fillText: (txt: string, x: number, y: number) => ops.push(`text(${txt}@${x.toFixed(1)},${y.toFixed(1)})`),
+      } as unknown as CanvasRenderingContext2D;
+
+      drawOpticalGraphic(mockCtx, spec);
+      return ops;
+    };
+
+    const base = { kind: "breatheRing" as const, width: 160, height: 144 };
+    const inhaleOps = recordDraw({
+      ...base,
+      phase: "inhale",
+      status: "running",
+      phase01: 0.25,
+      phaseSecondsLeft: 4,
+      label: "INHALE",
+      subLabel: "4s",
+    });
+    const holdOps = recordDraw({
+      ...base,
+      phase: "hold",
+      status: "running",
+      phase01: 1,
+      phaseSecondsLeft: 4,
+      label: "HOLD",
+      subLabel: "4s",
+    });
+    const exhaleOps = recordDraw({
+      ...base,
+      phase: "exhale",
+      status: "running",
+      phase01: 0.8,
+      phaseSecondsLeft: 6,
+      label: "EXHALE",
+      subLabel: "6s",
+    });
+    const pausedOps = recordDraw({
+      ...base,
+      phase: "hold",
+      status: "paused",
+      phase01: 1,
+      phaseSecondsLeft: 3,
+      label: "HOLD",
+      subLabel: "PAUSE",
+    });
+    const doneOps = recordDraw({
+      ...base,
+      phase: "exhale",
+      status: "completed",
+      phase01: 0.2,
+      phaseSecondsLeft: 0,
+      label: "DONE",
+      subLabel: "DONE",
+    });
+
+    const sigs = new Set([
+      inhaleOps.join("|"),
+      holdOps.join("|"),
+      exhaleOps.join("|"),
+      pausedOps.join("|"),
+      doneOps.join("|"),
+    ]);
+    expect(sigs.size).toBe(5);
+    // Inhale draws dot eye + countdown 4s; Hold draws puffed cheek curve + dashed stillness halo; Exhale draws hollow o mouth + 6s
+    expect(inhaleOps).toContain("A(55.0,46.0,2.9)");
+    expect(holdOps).toContain("C(70.0,67.0,61.0,76.0,44.0,76.0)");
+    expect(holdOps).toContain("dash(4,3)");
+    expect(exhaleOps).toContain("A(63.0,63.0,2.7)");
+    expect(exhaleOps).toContain("text(6s@82.0,128.5)");
+
+    // Verify 4-bit quantization snaps every RGB channel to exact multiples of 17
+    const buf = new Uint8ClampedArray([100, 150, 200, 255, 10, 20, 30, 128]);
+    const qCtx = {
+      getImageData: () => ({ data: buf }),
+      putImageData: () => {},
+    } as unknown as CanvasRenderingContext2D;
+    quantizeCanvasTo4Bit(qCtx, 2, 1);
+    for (let i = 0; i < buf.length; i += 4) {
+      expect(buf[i] % 17).toBe(0);
+      expect(buf[i]).toBe(buf[i + 1]);
+      expect(buf[i + 1]).toBe(buf[i + 2]);
+      expect(buf[i + 3]).toBe(255);
     }
   });
 

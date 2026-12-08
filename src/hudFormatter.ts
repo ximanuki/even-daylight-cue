@@ -339,14 +339,14 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             : t.hudBreatheExhaleShort;
     const ringSub =
       snap.status === "completed"
-        ? "60s"
+        ? "DONE"
         : snap.status === "paused"
           ? "PAUSE"
           : `${snap.phaseSecondsLeft}s`;
 
-    const inh = `${t.hudBreatheInhaleShort} 4s`;
-    const hld = `${t.hudBreatheHoldShort} 4s`;
-    const exh = `${t.hudBreatheExhaleShort} 6s`;
+    const inh = "← 4s";
+    const hld = "◎ 4s";
+    const exh = "→ 6s";
     const rhythmLine =
       snap.status === "completed"
         ? t.hudBreatheDone
@@ -357,7 +357,6 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             : `${inh} > ${hld} > [${exh}]`;
 
     const totalMMSS = formatCountdownMMSS(snap.totalRemainingMs);
-    const totalSecLeft = Math.ceil(snap.totalRemainingMs / 1000);
 
     textBoxes.push({
       containerID: 1,
@@ -376,17 +375,18 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       makeTile(
         2,
         "br_ring",
-        6,
+        8,
         44,
         2,
-        `br60:${snap.status}:${snap.phase}:${snap.phaseSecondsLeft}:${totalSecLeft}`,
+        `br60:${snap.status}:${snap.phase}:${snap.phaseSecondsLeft}`,
         {
           kind: "breatheRing",
-          width: 184,
+          width: 160,
           height: 144,
           phase: snap.phase,
           status: snap.status,
           phase01: snap.ringFactor01,
+          phaseSecondsLeft: snap.phaseSecondsLeft,
           label: sanitizeForGlasses(phaseLabel),
           subLabel: ringSub,
         }
@@ -396,9 +396,9 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     textBoxes.push({
       containerID: 3,
       containerName: "br_text",
-      xPosition: 198,
+      xPosition: 180,
       yPosition: 44,
-      width: 374,
+      width: 392,
       height: 196,
       zOrderIndex: 3,
       content: truncateUtf8(
@@ -421,9 +421,9 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     textBoxes.push({
       containerID: 4,
       containerName: "br_sub",
-      xPosition: 6,
+      xPosition: 8,
       yPosition: 194,
-      width: 184,
+      width: 160,
       height: 46,
       zOrderIndex: 4,
       content: truncateUtf8(

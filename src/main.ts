@@ -1296,7 +1296,23 @@ async function boot(): Promise<void> {
       baroDetailOpen = true;
     } else if (qPreview === "breathe60") {
       prefs = { ...prefs, activePage: 1, viewMode: "expanded" };
-      breathe60 = startBreathe60(appNowMs());
+      const qPhase = qp.get("phase");
+      const now = appNowMs();
+      if (qPhase === "hold") {
+        breathe60 = {
+          ...startBreathe60(now + 1_800),
+          elapsedBeforeRunMs: 4_100,
+        };
+      } else if (qPhase === "exhale") {
+        breathe60 = {
+          ...startBreathe60(now + 1_800),
+          elapsedBeforeRunMs: 8_100,
+        };
+      } else if (qPhase === "inhale") {
+        breathe60 = startBreathe60(now + 1_800);
+      } else {
+        breathe60 = startBreathe60(now);
+      }
     } else if (qPreview === "break") {
       const now = appNowMs();
       const brkMs = getBreakMinutesForPreset(focusTimer.presetMinutes) * 60_000;

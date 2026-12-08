@@ -1,10 +1,14 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.3.1
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.3.2
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track optical instrument HUD & Glasses Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** daily rhythm instrument with **no API keys** and **no backend required**.
 
-## What's New in `v0.3.1`
+## What's New in `v0.3.2`
+- **Animated Chibi Breathing Reset Character (`160×144` 4-bit Grayscale Canvas 2D)**:
+  - Replaced the static breathing circle with an expressive 2-head-tall side-profile chibi character across all 3 phases: **Inhale (4s)** dot eye + 3 intake wind arrows pulling leftward, **Hold (4s)** puffed cheek + closed horizontal eye + concentric stillness rings, and **Exhale (6s)** blissful curved eye + hollow `o` mouth + 3 graceful wind curls flowing rightward, plus crisp vector phase icons and a clean language-independent step bar.
+
+## Previous Polish (`v0.3.1`)
 - **Whole-App Copy & UX Clarity Polish (from real Even G2 hardware testing)**:
   - Sleek English **`INHALE` / `HOLD` / `EXHALE`** breathing phases inside the 60s 4-4-6 ring and guide line across all 8 languages.
   - Natural sleep-friendly caffeine guidance with dynamic time on Page 3 (`[ ] 13:27以降カフェインOFF` / `[ ] No caffeine after 13:27`) and clear 3-state coffee labels (`[+1]`, `(今は控えめ)`, `(控えめ時間)`).
