@@ -1,10 +1,16 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.5.0
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.5.1
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track daily rhythm HUD & Glasses Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** (`en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`) daily rhythm companion with **no API keys** and **no backend required**.
 
-## What's New in `v0.5.0`
+## What's New in `v0.5.1`
+- **`minimal-editorial` Craft Polish, `pixelarticons` 24×24 SVG Unification & Bundled `Paper Mono`**:
+  - Unified 100% of companion UI icons onto a crisp 24×24 integer 2px pixel-grid SVG set (`src/pixelIcons.ts`, `fill="currentColor"`, `shape-rendering="crispEdges"`, zero strokes), combining official `halfmage/pixelarticons` (MIT) paths with matched companion icons across theme toggle, 4-page tabs, action bar, test controls, barometric trend, glasses features, hydration/caffeine headers, checkmarks, GPS, and external source links.
+  - Bundled the SIL Open Font License 1.1 variable monospace typeface `Paper Mono` (`public/fonts/PaperMono[wght].woff2` + `public/fonts/OFL.txt`) with preserved CSS license notices, plus `src: local(...)`-only bindings for `Suisse Int'l Local` and `AXIS Std Local` (`font-feature-settings: "palt" 1, "kern" 1`), bringing sharp tabular monospace clarity to clocks, countdowns, and numeric metrics with zero external CDN requests.
+  - Removed thick left-border cliches in favor of `1px` hairline frames (`--line` / `--ok` border + `--ok-tint`) and tightened the header telemetry row across all 8 languages so city and sync freshness remain clean and readable without mid-word truncation on `375px`–`430px` mobile screens.
+
+## Previous Highlights (`v0.5.0`)
 - **Adaptive Light × Dark Companion UI (TE Warm Gallery Light × Linear Obsidian Dark)**:
   - Zero-FOUC theme resolution (`?theme=light|dark|auto`, persisted `daylight_cue_theme_pref`, OS `prefers-color-scheme` sync) and an empty-tap-free smart-cycling theme button.
   - Strict isolation of Even G2 phosphor green inside the matte-black optical lens window (`#030905`), eliminating neon green leakage into mobile clocks and chrome.

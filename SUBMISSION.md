@@ -1,6 +1,6 @@
-# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.5.0`)
+# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.5.1`)
 
-Ready-to-paste metadata, bilingual store listings (English & Japanese), 8-language release notes, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.5.0`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Ready-to-paste metadata, bilingual store listings (English & Japanese), 8-language release notes, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.5.1`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -10,15 +10,15 @@ Ready-to-paste metadata, bilingual store listings (English & Japanese), 8-langua
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Daylight, pressure, focus & daily log on Even G2` (`48` chars)
-- **Version:** `0.5.0`
+- **Version:** `0.5.1`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for official Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
 - **Supported Languages:** `en`, `de`, `fr`, `es`, `it`, `zh`, `ja`, `ko`
 - **Icon Asset:** `icon_24.png` (24×24 RGBA PNG, opaque `#F4F4F4` raster-consumed 2×2 blocks on transparent background)
 
-### Changelog (`v0.5.0`, <= 500 chars)
-Redesigned the mobile companion and Even G2 visuals: added automatic Light & Dark theme support with instant one-tap switching, unified tabbed page switching so the active controls stay right under the glasses preview, enlarged touch targets with a quick city preset bar, and refined Even G2 screens with cleaner hairline framing and improved widget footer readability across all 8 languages.
+### Changelog (`v0.5.1`, <= 500 chars)
+Polished the mobile companion with crisp 24x24 pixel-grid icons across tabs, controls, and daily log sections, bundled the Paper Mono typeface for sharper clocks and numeric readouts offline, simplified the header status line so city and sync time stay readable on compact phones, and refined check-in rows with clean 1px borders across Light and Dark themes in all 8 languages.
 
 ### Short Description
 Zero-setup 8-language daily rhythm companion for Even G2: daylight & pressure cues, focus/break timer, 60s guided breathing, and daily habit log.
@@ -67,18 +67,18 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 ※本アプリは日常の生活リズムを助ける参考情報であり、医療的な診断や助言を目的としたものではありません。データ提供：Open-Meteo / CAMS（CC BY 4.0）。
 
-### リリースノート（日本語 `v0.5.0`・500文字以内）
-スマホ画面とEven G2の表示デザインを全面刷新しました。スマホ側はライト・ダーク両外観に自動対応し、ワンタップ切り替え、タブ連動のスッキリした1画面表示、押しやすいボタンサイズ、ワンタップ都市バーを採用。Even G2側も不要な囲い枠を削ぎ落とした洗練されたヘアライン表現へ磨き上げ、公式ウィジェット下段の視認性も高めています。
+### リリースノート（日本語 `v0.5.1`・500文字以内）
+スマホ画面の細部を磨き上げました。タブ・操作ボタン・記録見出し・外部リンクまでの全アイコンを視認性の高いドット絵調アイコンへ統一し、タイマーや数値表示には等幅フォント「Paper Mono」を同梱してオフライン環境でもくっきり見やすくしています。また、ヘッダーの都市・同期表示をすっきり整理し、達成チェック項目も洗練された1px枠へ整えました。
 
-### 8-Language Release Notes (`v0.5.0`)
-- **en**: Added Light & Dark mobile themes with instant switching, tabbed active-page layout, quick city presets, comfortable touch targets, and cleaner hairline graphics on Even G2.
-- **ja**: ライト・ダーク両外観への対応とワンタップ切り替え、タブ連動の1画面構成、都市クイックバー、押しやすい操作サイズ、Even G2の洗練されたヘアライン表示へ刷新しました。
-- **zh**: 新增浅色/深色自动外观与一键切换、标签页联动单页布局、快捷城市栏、更舒适的触控尺寸，并优化了Even G2极简细线界面与组件页脚清晰度。
-- **ko**: 라이트/다크 자동 테마 및 원탭 전환, 탭 연동 단일 화면 구성, 빠른 도시 선택 바, 넉넉한 터치 영역을 적용하고 Even G2 화면을 깔끔한 헤어라인 디자인으로 다듬었습니다.
-- **de**: Hell- und Dunkelmodus mit Sofortwechsel, kompakte Tab-Ansicht, Schnellauswahl für Städte, größere Tippflächen sowie klarere Haarlinien-Grafiken auf der Even G2.
-- **fr**: Ajout des thèmes Clair et Sombre avec bascule instantanée, affichage par onglets épuré, barre de villes rapides, zones tactiles agrandies et graphismes affinés sur Even G2.
-- **es**: Nuevos temas Claro y Oscuro con cambio inmediato, vista por pestañas más limpia, barra rápida de ciudades, botones táctiles más cómodos y gráficos de líneas finas en Even G2.
-- **it**: Nuovi temi Chiaro e Scuro con cambio immediato, vista a schede pulita, barra rapida delle città, pulsanti più comodi e grafica a linee sottili perfezionata su Even G2.
+### 8-Language Release Notes (`v0.5.1`)
+- **en**: Unified all companion icons to crisp pixel-grid graphics, bundled Paper Mono for sharper timers and metrics offline, streamlined the header status line for compact screens, and refined check-in rows with clean 1px borders.
+- **ja**: スマホ画面の全アイコンを視認性の高いドット絵調へ統一し、等幅フォントPaper Monoを同梱してタイマーや数値を見やすく改善。ヘッダーの都市・同期表示もすっきり整理し、チェック項目を洗練された1px枠へ整えました。
+- **zh**: 统一手机端像素风图标，内置 Paper Mono 等宽字体让计时与数值更清晰，精简顶部城市与同步状态显示，并以简洁 1px 细线优化打卡列表。
+- **ko**: 모바일 화면 아이콘을 선명한 픽셀 스타일로 통일하고 Paper Mono 폰트를 내장해 타이머와 수치 가독성을 높였으며, 상단 도시·동기화 표시와 체크리스트 테두리를 깔끔하게 다듬었습니다.
+- **de**: Einheitliche Pixel-Symbole in der Begleit-App, integrierte Paper-Mono-Schrift für klare Timer und Messwerte, kompaktere Statuszeile sowie saubere 1px-Rahmen für die Tagesliste.
+- **fr**: Icônes pixel unifiées dans l'application compagnon, police Paper Mono intégrée pour des minuteries et valeurs plus nettes, ligne d'état affinée et bordures 1px épurées pour le journal.
+- **es**: Iconos pixel unificados en la app móvil, tipografía Paper Mono integrada para relojes y datos más nítidos, barra de estado más clara y bordes finos de 1px en el registro diario.
+- **it**: Icone pixel uniformate nell'app mobile, font Paper Mono integrato per timer e valori più nitidi, riga di stato più compatta e bordi puliti da 1px nel diario giornaliero.
 
 ---
 
@@ -114,7 +114,7 @@ npm run pack
 npm run dev
 npx --yes @evenrealities/evenhub-cli@0.3.1 qr --port 5173
 
-# 3. Upload v0.5.0 build to existing Even Hub Draft/App (manual CLI)
+# 3. Upload v0.5.1 build to existing Even Hub Draft/App (manual CLI)
 npx --yes @evenrealities/evenhub-cli@0.3.1 upload even-daylight-cue.ehpk \
-  -m "v0.5.0: Adaptive Light & Dark companion UI, tabbed single-panel mobile IA, quick city presets, and Refined Optical Hairline on Even G2"
+  -m "v0.5.1: minimal-editorial polish with unified 24x24 pixelarticons SVGs, bundled Paper Mono (OFL 1.1), cleaner telemetry row, and 1px hairline check-ins"
 ```

@@ -1,11 +1,78 @@
+/*!
+ * Paper Mono — Copyright 2025 The Paper-Mono.Git Project Authors (https://github.com/paper-design/paper-mono.git)
+ * Licensed under the SIL Open Font License, Version 1.1 (see fonts/OFL.txt)
+ *
+ * pixelarticons — MIT License (https://github.com/halfmage/pixelarticons)
+ */
+
+/* Local font bindings (renders licensed faces directly on owner/licensed hosts; clean free fallback elsewhere) */
+@font-face {
+  font-family: "AXIS Std Local";
+  font-weight: 300;
+  font-style: normal;
+  src: local("AxisStd-Light"), local("AXIS Std L"), local("AXIS Std");
+}
+@font-face {
+  font-family: "AXIS Std Local";
+  font-weight: 400;
+  font-style: normal;
+  src: local("AxisStd-Regular"), local("AXIS Std R"), local("AXIS Std");
+}
+@font-face {
+  font-family: "AXIS Std Local";
+  font-weight: 500;
+  font-style: normal;
+  src: local("AxisStd-Medium"), local("AXIS Std M"), local("AXIS Std");
+}
+@font-face {
+  font-family: "AXIS Std Local";
+  font-weight: 600;
+  font-style: normal;
+  src: local("AxisStd-Bold"), local("AXIS Std B"), local("AXIS Std");
+}
+@font-face {
+  font-family: "Suisse Int'l Local";
+  font-weight: 300;
+  font-style: normal;
+  src: local("SuisseIntl-Light"), local("Suisse Int'l Light"), local("Suisse Int'l");
+}
+@font-face {
+  font-family: "Suisse Int'l Local";
+  font-weight: 400;
+  font-style: normal;
+  src: local("SuisseIntl"), local("Suisse Int'l Regular"), local("Suisse Int'l");
+}
+@font-face {
+  font-family: "Suisse Int'l Local";
+  font-weight: 500;
+  font-style: normal;
+  src: local("SuisseIntl-Medium"), local("Suisse Int'l Medium"), local("Suisse Int'l");
+}
+@font-face {
+  font-family: "Suisse Int'l Local";
+  font-weight: 600;
+  font-style: normal;
+  src: local("SuisseIntl-Bold"), local("Suisse Int'l Bold"), local("Suisse Int'l");
+}
+
+/* Bundled SIL OFL 1.1 variable monospace font */
+@font-face {
+  font-family: "Paper Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/PaperMono[wght].woff2") format("woff2");
+}
+
 :root,
 html[data-theme="light"] {
   color-scheme: light;
-  --font-sans: "Suisse Int'l", "AXIS Std", "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+  --font-sans: "Suisse Int'l Local", "Suisse Int'l", "AXIS Std Local", "AXIS Std",
+    "AxisStd-Regular", "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
     "PingFang SC", "Apple SD Gothic Neo", "Yu Gothic", -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, sans-serif;
   --font-mono: "Paper Mono", "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo,
-    Consolas, monospace;
+    Consolas, "AXIS Std Local", "Hiragino Sans", sans-serif;
 
   /* TE Warm Gallery Light tokens (WCAG 2.1 AA/AAA verified) */
   --bg: #F2F1EC;
@@ -40,7 +107,7 @@ html[data-theme="light"] {
   --lens-bezel: rgba(18, 18, 16, 0.18);
   --lens-shadow: 0 8px 24px rgba(18, 18, 16, 0.10);
 
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='none' stroke='%23595852' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='%23595852' shape-rendering='crispEdges'%3E%3Cpath d='M5 8h2v2H5zm2 2h2v2H7zm2 2h2v2H9zm2 2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2z'/%3E%3C/svg%3E");
 
   /* Motion tokens */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
@@ -83,7 +150,7 @@ html[data-theme="dark"] {
   --lens-bezel: rgba(255, 255, 255, 0.14);
   --lens-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
 
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='none' stroke='%23969DA9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='%23969DA9' shape-rendering='crispEdges'%3E%3Cpath d='M5 8h2v2H5zm2 2h2v2H7zm2 2h2v2H9zm2 2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2z'/%3E%3C/svg%3E");
 }
 
 *,
@@ -107,7 +174,39 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
+  font-feature-settings: "palt" 1, "kern" 1;
   -webkit-font-smoothing: antialiased;
+}
+
+.px-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  shape-rendering: crispEdges;
+}
+
+.px-ext-ic {
+  margin-left: 3px;
+  vertical-align: -1px;
+  opacity: 0.72;
+}
+
+.label-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.px-ic-water {
+  color: var(--water);
+}
+
+.px-ic-muted {
+  color: var(--muted);
+}
+
+.px-ic-warn {
+  color: var(--warn);
 }
 
 .sr-only {
@@ -249,7 +348,7 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 48px;
+  min-width: 0;
   flex: 0 1 auto;
 }
 
@@ -289,19 +388,24 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 3px;
   border: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.tab .px-icon {
+  opacity: 0.76;
 }
 
 .tab:hover {
@@ -312,6 +416,18 @@ body {
   color: var(--ink);
   font-weight: 700;
   border-bottom-color: var(--ink);
+}
+
+.tab.active .px-icon {
+  opacity: 1;
+}
+
+@media (max-width: 400px) {
+  .tab {
+    gap: 3px;
+    padding: 0 2px;
+    font-size: 11px;
+  }
 }
 
 /* G2 Optical Lens Section */
@@ -478,7 +594,7 @@ body {
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  max-width: calc(100% - 166px);
+  max-width: calc(100% - 182px);
   padding: 0 4px 0 0;
   font-size: 12.5px;
   font-weight: 600;
@@ -617,6 +733,7 @@ details[open] > summary .chevron-icon {
 
 /* Page 1 Typography & Hairline Grids */
 .hero-line {
+  font-family: var(--font-mono);
   font-size: clamp(24px, 6.8vw, 28px);
   font-weight: 700;
   line-height: 1.15;
@@ -688,6 +805,7 @@ details[open] > summary .chevron-icon {
 }
 
 .metric-grid dd {
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
   color: var(--ink);
@@ -725,8 +843,8 @@ details[open] > summary .chevron-icon {
 .disclaimer-inline {
   font-size: 11.5px;
   color: var(--muted);
-  border-left: 2px solid var(--line-strong);
-  padding-left: 8px;
+  border-left: 1px solid var(--line-strong);
+  padding-left: 10px;
   flex: 1 1 180px;
   min-width: 0;
   line-height: 1.4;
@@ -894,11 +1012,11 @@ details[open] > summary .chevron-icon {
   margin-top: 10px;
 }
 
-/* Page 4 Check-In List (Flat Hairline Rows + SVG Checkbox) */
+/* Page 4 Check-In List (1px Hairline Rows + Pixel Checkbox, Zero Left-Bar Cliche) */
 .checkin-list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--line);
+  gap: 6px;
 }
 
 .checkin-item {
@@ -908,11 +1026,10 @@ details[open] > summary .chevron-icon {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 8px;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  border-left: 3px solid transparent;
-  background: transparent;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--ink);
   font-size: 13.5px;
   font-weight: 500;
@@ -926,7 +1043,7 @@ details[open] > summary .chevron-icon {
 }
 
 .checkin-item.checked {
-  border-left-color: var(--ok);
+  border-color: var(--ok);
   background: var(--ok-tint);
   color: var(--ink);
   font-weight: 600;
