@@ -400,7 +400,7 @@ const EN: I18nStrings = {
   hudFooterBreatheIdle: "[Tap] Start [Hold] Reset [Scroll] Pg [2x] Exit",
   hudFooterBreatheRunning: "[Tap] Pause [Hold] Reset [Scroll] Pg [2x] Exit",
   hudFooterBreathePaused: "[Tap] Resume [Hold] Reset [Scroll] Pg [2x] Exit",
-  hudFooterP3: "[Scroll] Select [Tap] Log/+1 [Hold] Pg1 [2x] Exit",
+  hudFooterP3: "[Scroll] Move [Tap] Log [Hold] Undo [2x] Exit",
   hudFooterCard: "[Tap/2x] Back [Hold] Focus [Scroll] Page",
   hudFooterEyeRest: "[Tap/2x] Dismiss  Look 6m away",
   hudPhase: {
@@ -651,7 +651,7 @@ const JA: I18nStrings = {
   hudFooterBreatheIdle: "[押] 開始 [長押] リセット [上下] ページ [2x] 終了",
   hudFooterBreatheRunning: "[押] 停止 [長押] リセット [上下] ページ [2x] 終了",
   hudFooterBreathePaused: "[押] 再開 [長押] リセット [上下] ページ [2x] 終了",
-  hudFooterP3: "[上下] 選択 [押] 記録/+1 [長押] ページ [2x] 終了",
+  hudFooterP3: "[上下] 移動 [押] 記録/+1 [長押] 取消 [2x] 終了",
   hudFooterCard: "[押/2x] 戻る [長押] 集中 [上下] ページ",
   hudFooterEyeRest: "[押/2x] 閉じる · 6m先を見る",
   hudPhase: {
@@ -867,7 +867,7 @@ const ZH: I18nStrings = {
   hudFooterBreatheIdle: "[点] 开始 [长按] 重置 [滚] 切页 [2x] 退出",
   hudFooterBreatheRunning: "[点] 暂停 [长按] 重置 [滚] 切页 [2x] 退出",
   hudFooterBreathePaused: "[点] 继续 [长按] 重置 [滚] 切页 [2x] 退出",
-  hudFooterP3: "[滚] 选择 [点] 记录/+1 [长按] 切页 [2x] 退出",
+  hudFooterP3: "[滚] 移动 [点] 记录/+1 [长按] 撤销 [2x] 退出",
   hudFooterCard: "[点/2x] 返回 [长按] 专注 [滚] 切页",
   hudFooterEyeRest: "[点/2x] 关闭 · 远眺6米",
   hudPhase: {
@@ -1064,7 +1064,7 @@ const KO: I18nStrings = {
   hudFooterBreatheIdle: "[탭] 시작 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
   hudFooterBreatheRunning: "[탭] 정지 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
   hudFooterBreathePaused: "[탭] 재개 [홀드] 리셋 [스크롤] 페이지 [2x] 종료",
-  hudFooterP3: "[스크롤] 선택 [탭] 기록/+1 [홀드] 페이지 [2x] 종료",
+  hudFooterP3: "[스크롤] 이동 [탭] 기록/+1 [홀드] 취소 [2x] 종료",
   hudFooterCard: "[탭/2x] 복귀 [홀드] 집중 [스크롤] 페이지",
   hudFooterEyeRest: "[탭/2x] 닫기 · 6m 먼 곳 보기",
   hudPhase: {
@@ -1246,7 +1246,7 @@ const DE: I18nStrings = {
   hudFooterBreatheIdle: "[Tap] Start [Hold] Reset [Scroll] S. [2x] Exit",
   hudFooterBreatheRunning: "[Tap] Pause [Hold] Reset [Scroll] S. [2x] Exit",
   hudFooterBreathePaused: "[Tap] Weiter [Hold] Reset [Scroll] S. [2x] Exit",
-  hudFooterP3: "[Scroll] Wahl [Tap] +1/OK [Hold] S1 [2x] Exit",
+  hudFooterP3: "[Scroll] Wahl [Tap] Log [Hold] Undo [2x] Exit",
   hudFooterCard: "[Tap/2x] Zurueck [Hold] Fokus [Scroll] S.",
   hudFooterEyeRest: "[Tap/2x] Weiter · 6m fernsehen",
   hudPhase: {
@@ -1423,7 +1423,7 @@ const FR: I18nStrings = {
   hudFooterBreatheIdle: "[Tap] Start [Hold] Reset [Scroll] P. [2x] Exit",
   hudFooterBreatheRunning: "[Tap] Pause [Hold] Reset [Scroll] P. [2x] Exit",
   hudFooterBreathePaused: "[Tap] Suite [Hold] Reset [Scroll] P. [2x] Exit",
-  hudFooterP3: "[Scroll] Choix [Tap] +1/OK [Hold] P1 [2x] Exit",
+  hudFooterP3: "[Scroll] Choix [Tap] Log [Hold] Annul [2x] Exit",
   hudFooterCard: "[Tap/2x] Retour [Hold] Focus [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Fermer · Regard 6m",
   hudPhase: {
@@ -1591,7 +1591,7 @@ const ES: I18nStrings = {
   hudFooterBreatheIdle: "[Tap] Inicio [Hold] Reset [Scroll] P. [2x] Salir",
   hudFooterBreatheRunning: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Salir",
   hudFooterBreathePaused: "[Tap] Seguir [Hold] Reset [Scroll] P. [2x] Salir",
-  hudFooterP3: "[Scroll] Elegir [Tap] +1/OK [Hold] P1 [2x] Salir",
+  hudFooterP3: "[Scroll] Mover [Tap] Log [Hold] Desh [2x] Salir",
   hudFooterCard: "[Tap/2x] Volver [Hold] Foco [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Cerrar · Mira a 6m",
   hudPhase: {
@@ -1759,7 +1759,7 @@ const IT: I18nStrings = {
   hudFooterBreatheIdle: "[Tap] Avvia [Hold] Reset [Scroll] P. [2x] Esci",
   hudFooterBreatheRunning: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Esci",
   hudFooterBreathePaused: "[Tap] Ripr. [Hold] Reset [Scroll] P. [2x] Esci",
-  hudFooterP3: "[Scroll] Scelta [Tap] +1/OK [Hold] P1 [2x] Esci",
+  hudFooterP3: "[Scroll] Muovi [Tap] Log [Hold] Annull [2x] Esci",
   hudFooterCard: "[Tap/2x] Indietro [Hold] Focus [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Chiudi · Guarda 6m",
   hudPhase: {

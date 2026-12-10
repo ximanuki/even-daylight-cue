@@ -1,10 +1,17 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.4.0
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.4.1
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track optical instrument HUD & Glasses Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** daily rhythm instrument with **no API keys** and **no backend required**.
 
-## What's New in `v0.4.0`
+## What's New in `v0.4.1`
+- **Page `4/4` Zero-Rebuild Virtual List (`TextContainer`), Highlighted-Row Long-Press Undo & Boundary Page Navigation**:
+  - Replaced `p3_list` (`ListContainer`) with a JS-managed bordered `TextContainer` (`p4_actions`, `isEventCapture: 1`) updated in-place via `textContainerUpgrade` (**zero `rebuildPageContainer`** and **zero image re-uploads** on cursor moves).
+  - Cursor (`> `) stays anchored across `[押]` and `[長押]` (never jumping back to Row 0).
+  - **`[長押]` (`LONG_PRESS_EVENT`) explicitly cancels/undoes the highlighted row**: unchecks `[x] → [ ]` (safe no-op if already `[ ]`) on Rows `0..2`, and decrements `-1` (clamped `>= 0`) on Water (Row 3) and Coffee (Row 4).
+  - **`[上下]` boundary navigation**: scrolling UP past Row 0 smoothly returns to Page `3/4` (60s Breathing), and scrolling DOWN past Row 4 smoothly advances to Page `1/4` (Condition), eliminating the old Row 5 escape item.
+
+## Previous Polish (`v0.4.0`)
 - **4 Flat Circular Root Pages (`1/4` ↔ `2/4` ↔ `3/4` ↔ `4/4`)**:
   - **`1/4` Condition**: Tap opens 12h Baro/AQI Detail; long-press refreshes forecast/AQI; double-tap invokes `shutDownPageContainer(1)`.
   - **`2/4` Focus & Auto-Break**: Tap starts/pauses; long-press **cycles presets (`25/5` → `50/10` → `90/20`)** when idle or **resets timer** cleanly when running/paused/in-break, with context-sensitive single-line footers.

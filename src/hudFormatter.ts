@@ -141,6 +141,8 @@ export interface HudRenderInput {
   fetchedAtMs: number | null;
   isOffline: boolean;
   statusBanner: string;
+  /** Highlighted action row (0..4) on Page 4/4 virtual TextContainer list. */
+  selectedActionRow?: number;
 }
 
 /** Strip glyphs unsupported by Even G2 LVGL firmware font (zero emojis, zero backticks). */
@@ -955,7 +957,8 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
   } else {
-    // Page 4/4: Daily Actions (Native SDK ListContainer + Vertical Rhythm Progress + Hydration)
+    // Page 4/4: Daily Actions (JS-managed TextContainer virtual list + Vertical Rhythm Progress + Hydration)
+    // v0.4.1: Zero rebuildPageContainer on cursor moves/taps/undos; cursor preserved + [Hold] row cancel + [Up/Down] boundary page nav
     headerText = `${t.hudHeaderP3(checkInStore.streak)} | ${clock}`;
 
     textBoxes.push({
@@ -980,8 +983,8 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       makeTile(
         2,
         "p3_const_water",
-        0,
-        40,
+        8,
+        44,
         2,
         `cw:${todayEntry.morningDaylight ? 1 : 0}${todayEntry.caffeineCutoff ? 1 : 0}${todayEntry.focusBlock ? 1 : 0}:${todayEntry.waterCups}/${waterGoalCups}:${language}`,
         {
@@ -1004,10 +1007,10 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     textBoxes.push({
       containerID: 3,
       containerName: "p3_sub",
-      xPosition: 0,
-      yPosition: 188,
-      width: 156,
-      height: 60,
+      xPosition: 8,
+      yPosition: 190,
+      width: 160,
+      height: 58,
       zOrderIndex: 3,
       content: truncateUtf8(p3SubLines.join("\n"), 100, true),
       textColor: 2,
@@ -1024,31 +1027,30 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         : isPastWindow && todayEntry.caffeineCups > 0 && !todayEntry.caffeineCutoff
           ? todayEntry.caffeineCups
           : 0;
-    const listItemNames = [
+    const activeRow = Math.max(0, Math.min(4, Math.floor(input.selectedActionRow ?? 0)));
+    const actionRows = [
       t.listRowDaylight(todayEntry.morningDaylight),
       t.listRowCaffeine(todayEntry.caffeineCutoff, cutoffClock),
       t.listRowFocus(todayEntry.focusBlock),
       t.listRowWater(todayEntry.waterCups, waterGoalCups),
       t.listRowCoffee(todayEntry.caffeineCups, isPastWindow, afterWindowCups),
-      t.listRowBackPage1,
-    ].map((row) => truncateUtf8(row, 60));
+    ].map((row, idx) => `${idx === activeRow ? "> " : "  "}${truncateUtf8(row, 58)}`);
 
-    listBoxes.push({
+    textBoxes.push({
       containerID: 4,
-      containerName: "p3_list",
-      xPosition: 168,
-      yPosition: 38,
-      width: 404,
+      containerName: "p4_actions",
+      xPosition: 180,
+      yPosition: 44,
+      width: 392,
       height: 204,
       zOrderIndex: 4,
+      content: actionRows.join("\n"),
+      textColor: 4,
       isEventCapture: 1,
       borderWidth: 1,
-      borderColor: 4,
-      borderRadius: 6,
-      paddingLength: 4,
-      itemWidth: 388,
-      isItemSelectBorderEn: 1,
-      itemNames: listItemNames,
+      borderColor: 5,
+      borderRadius: 8,
+      paddingLength: 8,
     });
 
     footerText = statusBanner || t.hudFooterP3;

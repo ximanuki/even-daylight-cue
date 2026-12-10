@@ -134,10 +134,13 @@ describe("v0.4.0 Q1 Option A: Flat 4-Page Circular Architecture & Context-Sensit
     });
     expect(p3Paused.footer).toBe(getStrings("ja").hudFooterBreathePaused);
 
-    // 4/4 Daily Actions
+    // 4/4 Daily Actions (v0.4.1 TextContainer virtual list with 5 rows)
     const p4Ja = buildHudRenderFrame({ ...createBaseFrameInput(t0, "ja"), page: 3, overlay: "none" });
     expect(p4Ja.header).toContain("4/4");
-    expect(p4Ja.listBoxes[0].itemNames[5]).toContain("(1/4)");
+    expect(p4Ja.listBoxes).toHaveLength(0);
+    const p4ActionsBox = p4Ja.textBoxes.find((b) => b.containerName === "p4_actions");
+    expect(p4ActionsBox?.isEventCapture).toBe(1);
+    expect(p4ActionsBox?.content.split("\n")).toHaveLength(5);
     expect(p4Ja.menuItems.some((m) => m.itemID === MENU_IDS.OPEN_PAGE_1)).toBe(true);
     expect(p4Ja.menuItems.some((m) => m.itemID === MENU_IDS.OPEN_PAGE_3)).toBe(true);
     expect(p1Ja.menuItems.some((m) => m.itemID === MENU_IDS.OPEN_PAGE_4)).toBe(true);

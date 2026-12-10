@@ -103,7 +103,7 @@ let isFetching = false;
 let statusBanner = "";
 let bannerTimeout: ReturnType<typeof setTimeout> | null = null;
 let lastMirrorSignature = "";
-let mirrorSelectedListIndex = 0;
+let selectedActionRow = 0;
 let qaNowOffsetMs = 0;
 
 function appNowMs(): number {
@@ -235,9 +235,13 @@ function pauseBreatheIfLeaving(nextPage: HudPage): void {
 }
 
 function setPage(nextPage: HudPage): void {
+  const enteringPage4 = prefs.activePage !== 3 && nextPage === 3;
   pauseBreatheIfLeaving(nextPage);
   baroDetailOpen = false;
   if (postureCue.phase === "resting") postureCue = dismissEyeRest(postureCue, appNowMs());
+  if (enteringPage4) {
+    selectedActionRow = 0;
+  }
   prefs = { ...prefs, viewMode: "expanded", activePage: nextPage };
   savePreferences(prefs);
   syncImuLifecycle();
@@ -350,8 +354,8 @@ function handleLongPressAction(_source?: EventSourceType): void {
     handleResetBreathe60();
     return;
   }
-  // Page 4/4 (Daily Actions): Long-press jumps cleanly back to Page 1/4 Condition
-  setPage(0);
+  // Page 4/4 (Daily Actions): Long-press explicitly cancels/undoes the highlighted row
+  handlePage4LongPressUndo(selectedActionRow);
 }
 
 function handleLongPressReleaseAction(_source?: EventSourceType): void {
@@ -371,6 +375,25 @@ function toggleCheckIn(item: CheckInItemKey): void {
         : t.hudConstNode3;
   const done = getTodayEntry(checkInStore, todayKey)[item];
   flashBanner(`${label}: ${done ? "OK" : "--"}`);
+}
+
+function cancelCheckIn(item: CheckInItemKey): void {
+  const todayKey = toLocalDateKey(appNowMs());
+  const prev = getTodayEntry(checkInStore, todayKey)[item];
+  if (!prev) {
+    // Explicit uncheck-only: safe no-op when already unchecked (never checks on long-press)
+    return;
+  }
+  checkInStore = setCheckInItem(checkInStore, todayKey, item, false);
+  saveCheckInStore(checkInStore);
+  const t = getStrings(prefs.language);
+  const label =
+    item === "morningDaylight"
+      ? t.hudConstNode1
+      : item === "caffeineCutoff"
+        ? t.hudConstNode2
+        : t.hudConstNode3;
+  flashBanner(`${label}: --`);
 }
 
 function handleAdjustWater(delta: number): void {
@@ -407,9 +430,10 @@ function handleDecrementCoffee(): void {
   flashBanner(`${t.hudCoffeeShort}: ${entry.caffeineCups}`);
 }
 
-function handlePage3ListAction(index: number): void {
-  mirrorSelectedListIndex = index;
-  switch (index) {
+function handlePage4TapAction(index: number): void {
+  const row = Math.max(0, Math.min(4, Math.floor(index)));
+  selectedActionRow = row;
+  switch (row) {
     case 0:
       toggleCheckIn("morningDaylight");
       break;
@@ -425,12 +449,81 @@ function handlePage3ListAction(index: number): void {
     case 4:
       handleLogCoffee();
       break;
-    case 5:
-      setPage(0);
+    default:
+      break;
+  }
+}
+
+function handlePage4LongPressUndo(index: number): void {
+  const row = Math.max(0, Math.min(4, Math.floor(index)));
+  selectedActionRow = row;
+  switch (row) {
+    case 0:
+      cancelCheckIn("morningDaylight");
+      break;
+    case 1:
+      cancelCheckIn("caffeineCutoff");
+      break;
+    case 2:
+      cancelCheckIn("focusBlock");
+      break;
+    case 3:
+      handleAdjustWater(-1);
+      break;
+    case 4:
+      handleDecrementCoffee();
       break;
     default:
       break;
   }
+}
+
+function handleScrollNext(): void {
+  if (postureCue.phase === "resting") return;
+  if (baroDetailOpen) {
+    closeBaroDetail();
+    return;
+  }
+  if (prefs.viewMode === "card") {
+    prefs = { ...prefs, viewMode: "expanded" };
+    savePreferences(prefs);
+    renderAll();
+    return;
+  }
+  if (prefs.activePage === 3) {
+    if (selectedActionRow < 4) {
+      selectedActionRow += 1;
+      renderAll();
+    } else {
+      setPage(0);
+    }
+    return;
+  }
+  setPage(((prefs.activePage + 1) % 4) as HudPage);
+}
+
+function handleScrollPrev(): void {
+  if (postureCue.phase === "resting") return;
+  if (baroDetailOpen) {
+    closeBaroDetail();
+    return;
+  }
+  if (prefs.viewMode === "card") {
+    prefs = { ...prefs, viewMode: "expanded" };
+    savePreferences(prefs);
+    renderAll();
+    return;
+  }
+  if (prefs.activePage === 3) {
+    if (selectedActionRow > 0) {
+      selectedActionRow -= 1;
+      renderAll();
+    } else {
+      setPage(2);
+    }
+    return;
+  }
+  setPage(((prefs.activePage + 3) % 4) as HudPage);
 }
 
 function handleToggleFocusTimer(): void {
@@ -559,41 +652,15 @@ function handleTapAction(): void {
   } else if (prefs.activePage === 2) {
     handleToggleBreathe60();
   } else {
-    handlePage3ListAction(mirrorSelectedListIndex);
+    handlePage4TapAction(selectedActionRow);
   }
 }
 
 const hudController = new EvenHudController({
-  onNextPage: () => {
-    if (postureCue.phase === "resting") return;
-    if (baroDetailOpen) {
-      closeBaroDetail();
-      return;
-    }
-    if (prefs.viewMode === "card") {
-      prefs = { ...prefs, viewMode: "expanded" };
-      savePreferences(prefs);
-      renderAll();
-      return;
-    }
-    setPage(((prefs.activePage + 1) % 4) as HudPage);
-  },
-  onPrevPage: () => {
-    if (postureCue.phase === "resting") return;
-    if (baroDetailOpen) {
-      closeBaroDetail();
-      return;
-    }
-    if (prefs.viewMode === "card") {
-      prefs = { ...prefs, viewMode: "expanded" };
-      savePreferences(prefs);
-      renderAll();
-      return;
-    }
-    setPage(((prefs.activePage + 3) % 4) as HudPage);
-  },
+  onNextPage: () => handleScrollNext(),
+  onPrevPage: () => handleScrollPrev(),
   onTap: () => handleTapAction(),
-  onListItemClick: (index) => handlePage3ListAction(index),
+  onListItemClick: (index) => handlePage4TapAction(index),
   onDoubleTap: () => handleDoubleTapAction(),
   onLongPress: (source) => handleLongPressAction(source),
   onLongPressRelease: (source) => handleLongPressReleaseAction(source),
@@ -745,9 +812,9 @@ function renderCompanionOpticalMirror(frame: HudRenderFrame): void {
     lb.itemNames.forEach((label, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `hud-list-row${idx === mirrorSelectedListIndex ? " selected" : ""}`;
+      btn.className = `hud-list-row${idx === selectedActionRow ? " selected" : ""}`;
       btn.textContent = label;
-      btn.onclick = () => handlePage3ListAction(idx);
+      btn.onclick = () => handlePage4TapAction(idx);
       listWrap.appendChild(btn);
     });
     elHudStage.appendChild(listWrap);
@@ -856,6 +923,7 @@ function renderAll(): void {
     fetchedAtMs: cache?.fetchedAtMs ?? null,
     isOffline,
     statusBanner,
+    selectedActionRow,
   });
 
   if (frame.frameSignature !== lastMirrorSignature) {
@@ -1196,28 +1264,8 @@ function populateControls(): void {
 
 function bindDomEvents(): void {
   elBtnViewMode.onclick = () => toggleViewMode();
-  elBtnPrevPage.onclick = () => {
-    if (baroDetailOpen) {
-      closeBaroDetail();
-    } else if (prefs.activePage === 3) {
-      mirrorSelectedListIndex = (mirrorSelectedListIndex + 5) % 6;
-      lastMirrorSignature = "";
-      renderAll();
-    } else {
-      setPage(((prefs.activePage + 3) % 4) as HudPage);
-    }
-  };
-  elBtnNextPage.onclick = () => {
-    if (baroDetailOpen) {
-      closeBaroDetail();
-    } else if (prefs.activePage === 3) {
-      mirrorSelectedListIndex = (mirrorSelectedListIndex + 1) % 6;
-      lastMirrorSignature = "";
-      renderAll();
-    } else {
-      setPage(((prefs.activePage + 1) % 4) as HudPage);
-    }
-  };
+  elBtnPrevPage.onclick = () => handleScrollPrev();
+  elBtnNextPage.onclick = () => handleScrollNext();
   elBtnTapAction.onclick = () => handleTapAction();
   elBtnHoldAction.onclick = () => handleLongPressAction(EventSourceType.TOUCH_EVENT_FROM_GLASSES_R);
   elBtnDoubleTap.onclick = () => handleDoubleTapAction();
@@ -1355,6 +1403,10 @@ async function boot(): Promise<void> {
     const qPage = qp.get("page");
     if (qPage === "0" || qPage === "1" || qPage === "2" || qPage === "3") {
       prefs = { ...prefs, activePage: Number(qPage) as HudPage, viewMode: "expanded" };
+    }
+    const qRow = qp.get("row");
+    if (qRow !== null && /^[0-4]$/.test(qRow)) {
+      selectedActionRow = Number(qRow);
     }
     const qPreview = qp.get("preview");
     if (qPreview === "eyeRest") {

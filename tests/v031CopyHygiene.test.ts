@@ -440,9 +440,11 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    expect(p3Day.listBoxes[0].itemNames[1]).toBe("[ ] 13:27以降カフェインOFF");
-    expect(p3Day.listBoxes[0].itemNames[2]).toBe("[ ] 集中タイマー1回");
-    expect(p3Day.listBoxes[0].itemNames[4]).toBe("コーヒー 0杯 [+1]");
+    const p3DayLines = (p3Day.textBoxes.find((b) => b.containerName === "p4_actions")?.content ?? "").split("\n");
+    expect(p3DayLines).toHaveLength(5);
+    expect(p3DayLines[1]).toBe("  [ ] 13:27以降カフェインOFF");
+    expect(p3DayLines[2]).toBe("  [ ] 集中タイマー1回");
+    expect(p3DayLines[4]).toBe("  コーヒー 0杯 [+1]");
 
     // State B: evening after cutoff (0 cups -> 今は控えめ)
     const p3Eve0 = buildHudRenderFrame({
@@ -465,7 +467,8 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    expect(p3Eve0.listBoxes[0].itemNames[4]).toBe("コーヒー 0杯 (今は控えめ)");
+    const p3Eve0Lines = (p3Eve0.textBoxes.find((b) => b.containerName === "p4_actions")?.content ?? "").split("\n");
+    expect(p3Eve0Lines[4]).toBe("  コーヒー 0杯 (今は控えめ)");
 
     // State C: evening after logging coffee (1 cup -> 控えめ時間)
     const storeWithLateCoffee = logCaffeineCup(store, "2026-12-08", true);
@@ -489,7 +492,8 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    expect(p3Eve1.listBoxes[0].itemNames[4]).toBe("コーヒー 1杯 (控えめ時間)");
+    const p3Eve1Lines = (p3Eve1.textBoxes.find((b) => b.containerName === "p4_actions")?.content ?? "").split("\n");
+    expect(p3Eve1Lines[4]).toBe("  コーヒー 1杯 (控えめ時間)");
     const p3Sub = p3Eve1.textBoxes.find((b) => b.containerName === "p3_sub")?.content ?? "";
     expect(p3Sub).toContain("達成 1/3");
     expect(p3Sub).toContain("連続 1日");
