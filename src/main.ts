@@ -112,8 +112,8 @@ const ICONS = {
   glassesCard: pxIcon("glassesCard", { size: 15 }),
   refresh: pxIcon("refresh", { size: 18 }),
   gps: pxIcon("gpsPin", { size: 15 }),
-  chevron: pxIcon("chevronRight", { size: 14 }),
-  check: pxIcon("check", { size: 14 }),
+  chevron: pxIcon("chevronRight", { size: 16 }),
+  check: pxIcon("check", { size: 16 }),
   up: pxIcon("arrowUp", { size: 15 }),
   down: pxIcon("arrowDown", { size: 15 }),
   tap: pxIcon("tapDot", { size: 15 }),
@@ -1100,7 +1100,19 @@ function applyStaticLocalization(): void {
   elBtnPreviewEyeRest.textContent = t.btnPreviewEyeRest;
   elAttributionFooter.innerHTML = t.attributionHtml;
   elAttributionFooter.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]').forEach((a) => {
-    a.insertAdjacentHTML("beforeend", ICONS.external);
+    const raw = (a.textContent ?? "").trim();
+    const match = /^(.*\s)?(\S+)$/.exec(raw);
+    const prefix = match?.[1] ?? "";
+    const tail = match?.[2] ?? raw;
+    a.textContent = prefix;
+    const wrap = document.createElement("span");
+    wrap.className = "ext-tail";
+    const textSpan = document.createElement("span");
+    textSpan.className = "ext-tail-text";
+    textSpan.textContent = tail;
+    wrap.appendChild(textSpan);
+    wrap.insertAdjacentHTML("beforeend", ICONS.external);
+    a.appendChild(wrap);
   });
   elDisclaimerFooter.innerHTML = t.disclaimerFooterHtml;
   setIconLabel(elLogSummary, ICONS.chevron, t.logSummary);
@@ -1217,10 +1229,10 @@ function renderAll(): void {
   // Card 1: Unified Condition (Circadian + Baro + AQI)
   if (circadian) {
     elCircadianPhaseBadge.textContent = circadian.isPreSunrise
-      ? t.hudPhasePreDawn
+      ? t.companionPhasePreDawn
       : circadian.isPostSunsetWindDown
-        ? t.hudPhasePostSunset
-        : t.hudPhase[circadian.phase];
+        ? t.companionPhasePostSunset
+        : t.companionPhase[circadian.phase];
     elCircadianCountdown.textContent = formatDurationHm(circadian.phaseCountdownMs, prefs.language);
     elCircadianGuidance.textContent = circadian.isPostSunsetWindDown
       ? `${t.hudEveningCueLine1} · ${t.hudEveningCueLine2(formatLocalClock(circadian.nextSunriseMs, circadian.utcOffsetSeconds))}`
@@ -1248,7 +1260,7 @@ function renderAll(): void {
   }
 
   if (barometric) {
-    elPressureStatusBadge.textContent = t.hudPressureStatus[barometric.status];
+    elPressureStatusBadge.textContent = t.companionPressureStatus[barometric.status];
     elPressureStatusBadge.className =
       "badge " +
       (barometric.status === "DROP_ALERT"
@@ -1292,7 +1304,7 @@ function renderAll(): void {
   if (airQuality) {
     elAirAqi.textContent =
       airQuality.usAqi !== null
-        ? `AQI ${airQuality.usAqi} (${t.hudAqiTier[airQuality.tier]})`
+        ? `AQI ${airQuality.usAqi} (${t.companionAqiTier[airQuality.tier]})`
         : "AQI --";
     elAirPm25.textContent =
       airQuality.pm25 !== null ? `PM2.5 ${airQuality.pm25.toFixed(1)} µg/m³` : "PM2.5 --";
@@ -1318,9 +1330,9 @@ function renderAll(): void {
     "badge " + (focusTimer.sessionMode === "break" ? "warn" : "accent");
   elFocusStatusBadge.textContent =
     !isWearing && focusTimer.pausedByRemove
-      ? t.hudWearingOff
+      ? t.companionWearingOff
       : focusTimer.sessionMode === "break" && focusTimer.status === "running"
-        ? t.hudBreakModeShort
+        ? t.companionBreakStatus
         : t.focusStatusLabel[focusTimer.status];
   elFocusStatusBadge.className =
     "badge " +

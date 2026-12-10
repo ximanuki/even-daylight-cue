@@ -24,6 +24,7 @@ export type PixelIconName =
   | "refresh"
   | "gpsPin"
   | "chevronRight"
+  | "chevronDown"
   | "arrowUp"
   | "arrowDown"
   | "tapDot"
@@ -52,7 +53,7 @@ export const PIXEL_ICONS: Readonly<Record<PixelIconName, PixelIconDef>> = {
     ],
   },
   check: {
-    defaultSize: 14,
+    defaultSize: 16,
     paths: [
       "M10 18H8v-2h2v2Zm-2-2H6v-2h2v2Zm4-2v2h-2v-2h2Zm-6 0H4v-2h2v2Zm8 0h-2v-2h2v2Zm2-2h-2v-2h2v2Zm2-2h-2V8h2v2Zm2-2h-2V6h2v2Z",
     ],
@@ -160,10 +161,17 @@ export const PIXEL_ICONS: Readonly<Record<PixelIconName, PixelIconDef>> = {
     ],
   },
   chevronRight: {
-    defaultSize: 14,
+    defaultSize: 16,
     extraClass: "chevron-icon",
     paths: [
-      "M8 5h2v2H8zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2H8z",
+      "M8 4h2v4H8zm0 12h2v4H8zm2-10h2v4h-2zm0 8h2v4h-2zm2-6h2v8h-2zm2 2h2v4h-2z",
+    ],
+  },
+  chevronDown: {
+    defaultSize: 16,
+    extraClass: "select-caret",
+    paths: [
+      "M4 8h4v2H4zm12 0h4v2h-4zM6 10h4v2H6zm8 0h4v2h-4zM8 12h8v2H8zm2 2h4v2h-4z",
     ],
   },
   arrowUp: {

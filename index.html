@@ -35,7 +35,12 @@
           <h1 id="appTitle">Daylight &amp; Focus Cue</h1>
           <div class="topbar-controls">
             <label class="sr-only" for="langSelect" id="labelLanguage">Language</label>
-            <select id="langSelect" class="lang-select" aria-label="App language"></select>
+            <span class="select-wrap select-wrap-lang">
+              <select id="langSelect" class="lang-select" aria-label="App language"></select>
+              <svg class="px-icon select-caret" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+                <path d="M4 8h4v2H4zm12 0h4v2h-4zM6 10h4v2H6zm8 0h4v2h-4zM8 12h8v2H8zm2 2h4v2h-4z"/>
+              </svg>
+            </span>
             <button
               type="button"
               class="btn-icon"
@@ -205,22 +210,27 @@
             <p class="cue-text muted" id="airCue"></p>
             <div class="inline-actions">
               <button type="button" class="btn-sm primary" id="btnOpenBaroDetail">12h Pressure &amp; Air</button>
-              <p class="disclaimer-inline" id="disclaimerInline">
-                Informational wellness cue only - not medical advice or diagnosis.
-              </p>
             </div>
+            <p class="disclaimer-inline" id="disclaimerInline">
+              Informational wellness cue only - not medical advice or diagnosis.
+            </p>
           </div>
 
           <div class="caffeine-settings">
             <label for="caffeineAnchorSelect" id="caffeineAnchorLabel">Caffeine Cutoff Rule</label>
-            <select id="caffeineAnchorSelect" class="full-select">
-              <option value="sunset:180" id="optSunset3">3h before sunset (default)</option>
-              <option value="sunset:120" id="optSunset2">2h before sunset</option>
-              <option value="sunset:240" id="optSunset4">4h before sunset</option>
-              <option value="bedtime:22" id="optBed22">Bedtime 22:00 (after 13:00)</option>
-              <option value="bedtime:23" id="optBed23">Bedtime 23:00 (after 14:00)</option>
-              <option value="bedtime:24" id="optBed24">Bedtime 00:00 (after 15:00)</option>
-            </select>
+            <div class="select-wrap full-select">
+              <select id="caffeineAnchorSelect" class="full-select">
+                <option value="sunset:180" id="optSunset3">3h before sunset (default)</option>
+                <option value="sunset:120" id="optSunset2">2h before sunset</option>
+                <option value="sunset:240" id="optSunset4">4h before sunset</option>
+                <option value="bedtime:22" id="optBed22">Bedtime 22:00 (after 13:00)</option>
+                <option value="bedtime:23" id="optBed23">Bedtime 23:00 (after 14:00)</option>
+                <option value="bedtime:24" id="optBed24">Bedtime 00:00 (after 15:00)</option>
+              </select>
+              <svg class="px-icon select-caret" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+                <path d="M4 8h4v2H4zm12 0h4v2h-4zM6 10h4v2H6zm8 0h4v2h-4zM8 12h8v2H8zm2 2h4v2h-4z"/>
+              </svg>
+            </div>
           </div>
           <p class="setting-note" id="caffeineAnchorNote">
             For better sleep, avoid caffeine after this time.
@@ -362,7 +372,12 @@
                 <button type="button" class="btn-step primary" id="btnWaterPlus">+1</button>
                 <label class="goal-wrap" for="waterGoalSelect">
                   <span id="hydrationGoalLabel">Daily goal (cups)</span>
-                  <select id="waterGoalSelect" aria-label="Daily water goal"></select>
+                  <span class="select-wrap select-wrap-goal">
+                    <select id="waterGoalSelect" aria-label="Daily water goal"></select>
+                    <svg class="px-icon select-caret" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+                      <path d="M4 8h4v2H4zm12 0h4v2h-4zM6 10h4v2H6zm8 0h4v2h-4zM8 12h8v2H8zm2 2h4v2h-4z"/>
+                    </svg>
+                  </span>
                 </label>
               </div>
               <p class="counter-hint" id="hydrationHint" hidden></p>
@@ -390,12 +405,17 @@
           <button type="button" class="btn-sm btn-gps" id="btnUseGps">Use Current Location</button>
         </div>
         <div class="city-rail" id="cityQuickRail" role="group" aria-label="Quick city presets"></div>
-        <select id="citySelect" class="full-select" aria-label="Manual city preset"></select>
+        <div class="select-wrap full-select">
+          <select id="citySelect" class="full-select" aria-label="Manual city preset"></select>
+          <svg class="px-icon select-caret" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+            <path d="M4 8h4v2H4zm12 0h4v2h-4zM6 10h4v2H6zm8 0h4v2h-4zM8 12h8v2H8zm2 2h4v2h-4z"/>
+          </svg>
+        </div>
       </section>
 
       <footer class="compliance-footer">
-        <p id="attributionFooter"></p>
-        <p id="disclaimerFooter"></p>
+        <p id="attributionFooter" class="footer-note"></p>
+        <p id="disclaimerFooter" class="footer-note"></p>
         <details class="log-details">
           <summary id="logSummary">Activity &amp; Sync Log</summary>
           <pre class="log-box" id="eventLog"></pre>

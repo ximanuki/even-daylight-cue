@@ -197,6 +197,15 @@ export interface I18nStrings {
   disclaimerFooterHtml: string;
   logSummary: string;
 
+  // Companion UI Sentence/Title-case status badges (zero ALL-CAPS in Western locales)
+  companionPhase: Record<CircadianPhaseId, string>;
+  companionPhasePreDawn: string;
+  companionPhasePostSunset: string;
+  companionPressureStatus: Record<PressureStatus, string>;
+  companionAqiTier: Record<AqiTier, string>;
+  companionWearingOff: string;
+  companionBreakStatus: string;
+
   // G2 HUD strings (STRICTLY ZERO EMOJIS, crisp for 576x288)
   hudHeaderP1: string;
   hudHeaderBaroDetail: string;
@@ -446,10 +455,37 @@ const EN: I18nStrings = {
   toggleImuHint: "OFF by default. Prompts a 20s eye rest if looking down during Focus.",
   btnPreviewEyeRest: "Test Display",
   attributionHtml:
-    '<strong>Data Attribution (CC BY 4.0):</strong> Weather, solar, and barometric data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; air quality data by Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">Copernicus Atmosphere Monitoring Service (CAMS)</a> under CC BY 4.0. No API keys required.',
+    '<strong>Data Attribution (CC BY 4.0):</strong> Weather, solar, and barometric data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; air quality data by Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">Copernicus Atmosphere Monitoring Service (CAMS)</a> under CC BY 4.0. <span class="nowrap-phrase">No API keys required.</span>',
   disclaimerFooterHtml:
     "<strong>Informational Disclaimer:</strong> Daylight windows, barometric pressure cues, hydration/caffeine logs, eye-rest reminders, and air-quality indicators are provided strictly for daily routine awareness and do not constitute medical advice, diagnosis, or treatment.",
   logSummary: "Activity & Sync Log",
+
+  companionPhase: {
+    MORNING_LIGHT: "Morning light",
+    DEEP_WORK_PEAK: "Focus peak",
+    CAFFEINE_CUTOFF: "Last caffeine",
+    SUNSET: "Until sunset",
+  },
+  companionPhasePreDawn: "Before sunrise",
+  companionPhasePostSunset: "Evening rest",
+  companionPressureStatus: {
+    DROP_ALERT: "Drop alert",
+    WATCH: "Watch",
+    STABLE: "Stable",
+    RISING: "Rising",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "Good",
+    MODERATE: "Moderate",
+    USG: "Sensitive",
+    UNHEALTHY: "Poor",
+    VERY_UNHEALTHY: "Very poor",
+    HAZARDOUS: "Hazardous",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "Off-head",
+  companionBreakStatus: "Break",
 
   hudHeaderP1: "1/4 LIGHT & BARO",
   hudHeaderBaroDetail: "1/4 12H BARO & AQI",
@@ -735,10 +771,37 @@ const JA: I18nStrings = {
   toggleImuHint: "集中中に下向きが続くと20秒の休息を案内します（初期値OFF）。",
   btnPreviewEyeRest: "表示をテスト",
   attributionHtml:
-    '<strong>データ出典 (CC BY 4.0):</strong> 気象・日出没・気圧は <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>、大気質は Open-Meteo および <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">Copernicus Atmosphere Monitoring Service (CAMS)</a>（CC BY 4.0）を利用。APIキー不要。',
+    '<strong>データ出典 (CC BY 4.0):</strong> 気象・日出没・気圧は <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>、大気質は Open-Meteo および <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">Copernicus Atmosphere Monitoring Service (CAMS)</a>（CC BY 4.0）を利用。<span class="nowrap-phrase">APIキー不要。</span>',
   disclaimerFooterHtml:
     "<strong>免責事項（情報提供のみ）:</strong> 光の目安・気圧変化・水分/カフェイン記録・大気質・目の休息案内は日常リズムの参考情報であり、医療行為・診断・治療を目的としたものではありません。",
   logSummary: "動作・同期ログ",
+
+  companionPhase: {
+    MORNING_LIGHT: "朝の光",
+    DEEP_WORK_PEAK: "集中ピーク",
+    CAFFEINE_CUTOFF: "カフェイン目安まで",
+    SUNSET: "日没まで",
+  },
+  companionPhasePreDawn: "日の出前",
+  companionPhasePostSunset: "夜の休息",
+  companionPressureStatus: {
+    DROP_ALERT: "低下警戒",
+    WATCH: "低下注意",
+    STABLE: "安定",
+    RISING: "上昇",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "良好",
+    MODERATE: "普通",
+    USG: "注意",
+    UNHEALTHY: "不良",
+    VERY_UNHEALTHY: "悪化",
+    HAZARDOUS: "警戒",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "外れ停止",
+  companionBreakStatus: "休憩",
 
   hudHeaderP1: "1/4 光・気圧",
   hudHeaderBaroDetail: "1/4 気圧推移・空気質",
@@ -1025,10 +1088,37 @@ const ZH: I18nStrings = {
   toggleImuHint: "默认关闭。专注时持续低头将提示远眺休息20秒。",
   btnPreviewEyeRest: "测试显示",
   attributionHtml:
-    '<strong>数据署名 (CC BY 4.0):</strong> 气象与气压数据来自 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>；空气质量来自 Open-Meteo 及 <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a>（CC BY 4.0）。无需 API 密钥。',
+    '<strong>数据署名 (CC BY 4.0):</strong> 气象与气压数据来自 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>；空气质量来自 Open-Meteo 及 <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a>（CC BY 4.0）。<span class="nowrap-phrase">无需 API 密钥。</span>',
   disclaimerFooterHtml:
     "<strong>免责声明:</strong> 采光、气压、饮水/咖啡因记录、空气质量及护眼提示仅供日常节律参考，不构成医疗建议或诊断。",
   logSummary: "运行与同步日志",
+
+  companionPhase: {
+    MORNING_LIGHT: "晨间采光",
+    DEEP_WORK_PEAK: "专注峰值",
+    CAFFEINE_CUTOFF: "咖啡因参考前",
+    SUNSET: "距日落",
+  },
+  companionPhasePreDawn: "日出前",
+  companionPhasePostSunset: "夜间放松",
+  companionPressureStatus: {
+    DROP_ALERT: "骤降警戒",
+    WATCH: "走低注意",
+    STABLE: "稳定",
+    RISING: "回升",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "优",
+    MODERATE: "良",
+    USG: "轻度",
+    UNHEALTHY: "中度",
+    VERY_UNHEALTHY: "重度",
+    HAZARDOUS: "严重",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "摘镜暂停",
+  companionBreakStatus: "休息",
 
   hudHeaderP1: "1/4 光照·气压",
   hudHeaderBaroDetail: "1/4 气压趋势·空气",
@@ -1313,10 +1403,37 @@ const KO: I18nStrings = {
   toggleImuHint: "기본 꺼짐. 집중 중 고개를 숙이고 있으면 20초 눈 휴식을 안내합니다.",
   btnPreviewEyeRest: "표시 테스트",
   attributionHtml:
-    '<strong>데이터 출처 (CC BY 4.0):</strong> 날씨·기압은 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>, 대기질은 Open-Meteo 및 <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). API 키 불필요.',
+    '<strong>데이터 출처 (CC BY 4.0):</strong> 날씨·기압은 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>, 대기질은 Open-Meteo 및 <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). <span class="nowrap-phrase">API 키 불필요.</span>',
   disclaimerFooterHtml:
     "<strong>정보 안내:</strong> 생체리듬, 기압, 수분/카페인 기록, 대기질 및 눈 휴식 안내는 일상 참고용이며 의학적 조언이나 진단이 아닙니다.",
   logSummary: "동작·동기화 로그",
+
+  companionPhase: {
+    MORNING_LIGHT: "아침 햇빛",
+    DEEP_WORK_PEAK: "집중 피크",
+    CAFFEINE_CUTOFF: "카페인 자제 전",
+    SUNSET: "일몰까지",
+  },
+  companionPhasePreDawn: "일출 전",
+  companionPhasePostSunset: "저녁 휴식",
+  companionPressureStatus: {
+    DROP_ALERT: "급강하",
+    WATCH: "하락주의",
+    STABLE: "안정",
+    RISING: "상승",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "좋음",
+    MODERATE: "보통",
+    USG: "민감",
+    UNHEALTHY: "나쁨",
+    VERY_UNHEALTHY: "매우나쁨",
+    HAZARDOUS: "위험",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "미착용",
+  companionBreakStatus: "휴식",
 
   hudHeaderP1: "1/4 햇빛·기압",
   hudHeaderBaroDetail: "1/4 기압 추이·대기질",
@@ -1601,10 +1718,37 @@ const DE: I18nStrings = {
   toggleImuHint: "Standardmäßig AUS. Erinnert bei längerem Blick nach unten an 20s Pause.",
   btnPreviewEyeRest: "Anzeige testen",
   attributionHtml:
-    '<strong>Datenquelle (CC BY 4.0):</strong> Wetter & Luftdruck von <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; Luftqualität von Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). Kein API-Key nötig.',
+    '<strong>Datenquelle (CC BY 4.0):</strong> Wetter & Luftdruck von <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; Luftqualität von Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). <span class="nowrap-phrase">Kein API-Key nötig.</span>',
   disclaimerFooterHtml:
     "<strong>Hinweis:</strong> Licht-, Luftdruck-, Wasser/Koffein-, Luftqualitäts- und Augenpausen-Hinweise dienen ausschließlich der allgemeinen Orientierung und stellen keine medizinische Beratung dar.",
   logSummary: "Aktivitäts- & Sync-Log",
+
+  companionPhase: {
+    MORNING_LIGHT: "Morgenlicht",
+    DEEP_WORK_PEAK: "Fokus-Hoch",
+    CAFFEINE_CUTOFF: "Letztes Koffein",
+    SUNSET: "Bis Sonnenuntergang",
+  },
+  companionPhasePreDawn: "Vor Sonnenaufgang",
+  companionPhasePostSunset: "Abendruhe",
+  companionPressureStatus: {
+    DROP_ALERT: "Druckabfall",
+    WATCH: "Sinkend",
+    STABLE: "Stabil",
+    RISING: "Steigend",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "Gut",
+    MODERATE: "Mäßig",
+    USG: "Sensibel",
+    UNHEALTHY: "Schlecht",
+    VERY_UNHEALTHY: "Sehr schlecht",
+    HAZARDOUS: "Gefahr",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "Abgesetzt",
+  companionBreakStatus: "Pause",
 
   hudHeaderP1: "1/4 LICHT & DRUCK",
   hudHeaderBaroDetail: "1/4 DRUCK 12H & AQI",
@@ -1889,10 +2033,37 @@ const FR: I18nStrings = {
   toggleImuHint: "Désactivé par défaut. Propose 20s de pause visuelle pendant le focus.",
   btnPreviewEyeRest: "Tester l'affichage",
   attributionHtml:
-    '<strong>Attribution (CC BY 4.0) :</strong> Météo et pression par <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> ; qualité de l\'air par Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). Sans clé API.',
+    '<strong>Attribution (CC BY 4.0) :</strong> Météo et pression par <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> ; qualité de l\'air par Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). <span class="nowrap-phrase">Sans clé API.</span>',
   disclaimerFooterHtml:
     "<strong>Avertissement :</strong> Les repères de lumière, pression, eau/caféine, qualité de l'air et pause visuelle sont fournis à titre informatif uniquement et ne constituent pas un avis médical.",
   logSummary: "Journal d'activité & sync",
+
+  companionPhase: {
+    MORNING_LIGHT: "Lumière matin",
+    DEEP_WORK_PEAK: "Pic focus",
+    CAFFEINE_CUTOFF: "Dernière caféine",
+    SUNSET: "Avant coucher",
+  },
+  companionPhasePreDawn: "Avant lever",
+  companionPhasePostSunset: "Soirée calme",
+  companionPressureStatus: {
+    DROP_ALERT: "Chute",
+    WATCH: "Baisse",
+    STABLE: "Stable",
+    RISING: "Hausse",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "Bon",
+    MODERATE: "Modéré",
+    USG: "Sensible",
+    UNHEALTHY: "Mauvais",
+    VERY_UNHEALTHY: "Très mauvais",
+    HAZARDOUS: "Danger",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "Retirées",
+  companionBreakStatus: "Pause",
 
   hudHeaderP1: "1/4 LUMIERE & BARO",
   hudHeaderBaroDetail: "1/4 PRESSION 12H & AQI",
@@ -2177,10 +2348,37 @@ const ES: I18nStrings = {
   toggleImuHint: "Desactivado por defecto. Sugiere 20s de descanso al mirar abajo.",
   btnPreviewEyeRest: "Probar vista",
   attributionHtml:
-    '<strong>Atribución (CC BY 4.0):</strong> Clima y presión de <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; calidad del aire de Open-Meteo y <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). Sin clave API.',
+    '<strong>Atribución (CC BY 4.0):</strong> Clima y presión de <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; calidad del aire de Open-Meteo y <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). <span class="nowrap-phrase">Sin clave API.</span>',
   disclaimerFooterHtml:
     "<strong>Aviso informativo:</strong> Las señales circadianas, de presión, agua/cafeína, aire y descanso visual son solo orientativas y no constituyen consejo médico.",
   logSummary: "Registro de actividad y sync",
+
+  companionPhase: {
+    MORNING_LIGHT: "Luz matinal",
+    DEEP_WORK_PEAK: "Pico de foco",
+    CAFFEINE_CUTOFF: "Última cafeína",
+    SUNSET: "Hasta ocaso",
+  },
+  companionPhasePreDawn: "Antes del alba",
+  companionPhasePostSunset: "Calma nocturna",
+  companionPressureStatus: {
+    DROP_ALERT: "Caída",
+    WATCH: "Bajando",
+    STABLE: "Estable",
+    RISING: "Subiendo",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "Bueno",
+    MODERATE: "Moderado",
+    USG: "Sensible",
+    UNHEALTHY: "Malo",
+    VERY_UNHEALTHY: "Muy malo",
+    HAZARDOUS: "Peligro",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "Quitadas",
+  companionBreakStatus: "Pausa",
 
   hudHeaderP1: "1/4 LUZ Y PRESION",
   hudHeaderBaroDetail: "1/4 PRESION 12H & AQI",
@@ -2465,10 +2663,37 @@ const IT: I18nStrings = {
   toggleImuHint: "Spento di default. Suggerisce 20s di pausa guardando in basso.",
   btnPreviewEyeRest: "Prova avviso",
   attributionHtml:
-    '<strong>Attribuzione (CC BY 4.0):</strong> Meteo e pressione da <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; qualità aria da Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). Nessuna API key.',
+    '<strong>Attribuzione (CC BY 4.0):</strong> Meteo e pressione da <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>; qualità aria da Open-Meteo &amp; <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS</a> (CC BY 4.0). <span class="nowrap-phrase">Nessuna API key.</span>',
   disclaimerFooterHtml:
     "<strong>Nota informativa:</strong> I segnali circadiani, di pressione, acqua/caffeina, aria e pausa visiva sono puramente informativi e non costituiscono consulenza medica.",
   logSummary: "Registro attività e sync",
+
+  companionPhase: {
+    MORNING_LIGHT: "Luce mattina",
+    DEEP_WORK_PEAK: "Picco focus",
+    CAFFEINE_CUTOFF: "Ultima caffeina",
+    SUNSET: "Al tramonto",
+  },
+  companionPhasePreDawn: "Prima dell'alba",
+  companionPhasePostSunset: "Relax serale",
+  companionPressureStatus: {
+    DROP_ALERT: "Calo",
+    WATCH: "In calo",
+    STABLE: "Stabile",
+    RISING: "In salita",
+    UNAVAILABLE: "--",
+  },
+  companionAqiTier: {
+    GOOD: "Buona",
+    MODERATE: "Moderata",
+    USG: "Sensibile",
+    UNHEALTHY: "Scarsa",
+    VERY_UNHEALTHY: "Pessima",
+    HAZARDOUS: "Pericolo",
+    UNAVAILABLE: "--",
+  },
+  companionWearingOff: "Rimossi",
+  companionBreakStatus: "Pausa",
 
   hudHeaderP1: "1/4 LUCE & PRESS.",
   hudHeaderBaroDetail: "1/4 PRESSIONE 12H & AQI",

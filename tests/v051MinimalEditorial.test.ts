@@ -29,6 +29,7 @@ const REQUIRED_PIXEL_ICONS: readonly PixelIconName[] = [
   "refresh",
   "gpsPin",
   "chevronRight",
+  "chevronDown",
   "arrowUp",
   "arrowDown",
   "tapDot",
@@ -137,25 +138,87 @@ describe("v0.5.1 minimal-editorial, pixelarticons 24x24 SVG & Paper Mono Gates",
     expect(html).not.toContain('stroke="currentColor"');
     expect(html).not.toContain("stroke-width=");
     const htmlSvgs = [...html.matchAll(/<svg\b[^>]*>/g)].map((m) => m[0]);
-    expect(htmlSvgs.length).toBeGreaterThanOrEqual(2);
+    expect(htmlSvgs.length).toBeGreaterThanOrEqual(6);
     for (const tag of htmlSvgs) {
       expect(tag).toContain('viewBox="0 0 24 24"');
       expect(tag).toContain('fill="currentColor"');
       expect(tag).toContain('shape-rendering="crispEdges"');
     }
 
-    // Select arrow data URI also uses crisp pixelarticons fill (zero stroke)
+    // All 4 <select> controls use custom .select-wrap + 24x24 pixelarticons .select-caret (zero native arrow / zero stroke)
+    const selectCount = [...html.matchAll(/<select\b/g)].length;
+    const selectCaretCount = [...html.matchAll(/class="px-icon select-caret"/g)].length;
+    expect(selectCount).toBe(4);
+    expect(selectCaretCount).toBe(4);
+    expect(css).toContain("appearance: none");
     expect(css).not.toContain("stroke='%23");
-    expect(css).toContain("shape-rendering='crispEdges'");
+    expect(PIXEL_ICONS.check.defaultSize).toBe(16);
+    expect(PIXEL_ICONS.chevronRight.defaultSize).toBe(16);
+    expect(PIXEL_ICONS.chevronDown.defaultSize).toBe(16);
   });
 
-  it("eliminates minimal-editorial cliches in src/styles.css (thick left borders, uppercase headings, gradient text)", () => {
+  it("eliminates minimal-editorial cliches in src/styles.css (thick/inline left borders, uppercase headings, gradient text, horizontal city clipping)", () => {
     const css = fs.readFileSync(path.join(ROOT, "src/styles.css"), "utf8");
-    expect(css).not.toMatch(/border-left:\s*[2-8]px\b/i);
-    expect(css).not.toMatch(/border-left-width:\s*[2-8]px\b/i);
+    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    expect(css).not.toMatch(/border-left:\s*[1-8]px\b/i);
+    expect(css).not.toMatch(/border-left-width:\s*[1-8]px\b/i);
     expect(css).not.toMatch(/text-transform:\s*uppercase/i);
     expect(css).not.toMatch(/background-clip:\s*text/i);
     expect(css).not.toMatch(/-webkit-background-clip:\s*text/i);
+
+    // Fix 1: footer wrapping hygiene (ext-tail + nowrap-phrase + footer-note)
+    expect(css).toContain(".ext-tail");
+    expect(css).toContain(".nowrap-phrase");
+    expect(css).toContain(".footer-note");
+    expect(css).toContain("line-break: strict");
+    expect(css).toContain("text-wrap: pretty");
+    expect(html).toContain('id="attributionFooter" class="footer-note"');
+    expect(html).toContain('id="disclaimerFooter" class="footer-note"');
+
+    // Fix 2: #disclaimerInline sits flat below .inline-actions without border-left
+    expect(css).toContain("border-left: none");
+    const inlineActionsBlock = /<div class="inline-actions">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+    expect(inlineActionsBlock).toContain('id="btnOpenBaroDetail"');
+    expect(inlineActionsBlock).not.toContain('id="disclaimerInline"');
+
+    // Fix 3: .city-rail wraps all 8 city chips cleanly with zero right-edge clipping
+    const cityRailBlock = /\.city-rail\s*\{[\s\S]*?\}/.exec(css)?.[0] ?? "";
+    expect(cityRailBlock).toContain("flex-wrap: wrap");
+    expect(cityRailBlock).toContain("overflow-x: visible");
+    expect(cityRailBlock).not.toContain("overflow-x: auto");
+  });
+
+  it("keeps all Western companion status badges in natural Sentence/Title case (zero ALL-CAPS) across en/de/fr/es/it", () => {
+    const westernLangs = ["en", "de", "fr", "es", "it"] as const;
+    const isAllCapsWord = (s: string) => {
+      const letters = s.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, "");
+      return letters.length >= 3 && letters === letters.toUpperCase();
+    };
+
+    for (const lang of westernLangs) {
+      const t = getStrings(lang);
+      const badges = [
+        ...Object.values(t.companionPhase),
+        t.companionPhasePreDawn,
+        t.companionPhasePostSunset,
+        ...Object.values(t.companionPressureStatus),
+        ...Object.values(t.companionAqiTier),
+        t.companionWearingOff,
+        t.companionBreakStatus,
+        t.focusModeFocusBadge,
+        ...Object.values(t.focusStatusLabel),
+        ...Object.values(t.breatheStatusLabel),
+      ];
+      for (const b of badges) {
+        expect(isAllCapsWord(b), `ALL-CAPS companion badge in ${lang}: "${b}"`).toBe(false);
+        expect(b, `Emoji in ${lang}: "${b}"`).not.toMatch(EMOJI_RE);
+        expect(b, `Forbidden U+9801 in ${lang}: "${b}"`).not.toContain(FORBIDDEN_KANJI_PAGE);
+      }
+      expect(t.attributionHtml, `Missing nowrap-phrase in ${lang}`).toContain('class="nowrap-phrase"');
+    }
+    for (const lang of ["ja", "zh", "ko"] as const) {
+      expect(getStrings(lang).attributionHtml).toContain('class="nowrap-phrase"');
+    }
   });
 
   it("maintains v0.5.1 manifest consistency and clean 8-language concise telemetry strings with zero U+9801, forbidden terms, or emojis", () => {
