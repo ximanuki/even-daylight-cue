@@ -1,29 +1,20 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.4.2
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.5.0
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track daily rhythm HUD & Glasses Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** (`en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`) daily rhythm companion with **no API keys** and **no backend required**.
 
-## What's New in `v0.4.2`
-- **All-Screen Copy & Logic Fixes Across 8 Languages**:
-  - Fixed the inverted break-completion banner (`hudBreakDoneBanner`) to announce `"休憩完了 · 次の集中へ"` / `"Break done - Focus ready"` across all 8 languages.
-  - Replaced `"くもり"` with `"雲量"` on Page 1 & Official Widget so clear-sky `0%` reads naturally (`雲量 0%`).
-  - Added explicit streak & log labels on Page 2 (`連続 0日`, `記録 0/3`, `集中タイム`, `今日の集中: 0回 (0分)`), eliminating duplicate `25` labels.
-  - Restored breathing action words (`吸う・止める・吐く` / `Inhale・Hold・Exhale`) on Page 3/4 text containers while strictly preserving the `v0.4.0` 3-PNG/14s BLE deduplication.
-  - Updated Page 4/4 (`今日の記録`) copy and preserved the `[+1]` tap affordance on Coffee even after caffeine cutoff across all 8 languages.
-  - Added multi-day solar-day rollover normalization in `selectSolarDay()` so stale offline caches or clock offsets never produce `>24h` sunrise countdowns.
-- **Zero English Leaks & Complete 8-Language Localization**:
-  - Localized all Canvas labels (`solarArc` syncing/cutoff label, `miniDial` `低下!/集中/状態`), G2 `[保存済]` cached tag, preset city names (`東京`, `ソウル`, `ロンドン`, etc.), and Companion status badges/toasts.
-  - Eliminated all `...EN` fallback gaps across `zh`, `ko`, `de`, `fr`, `es`, and `it` with native accented Companion copy and G2-safe bounded HUD labels (`<= 32B` OS menu, `<= 60B` list rows, single-line footers).
-  - Unified G2 Japanese footer wording (`[上下]`, `[タップ]`, `[長押し]`, `[2回]`, `一時停止`, `戻す`) and Korean `[길게]`.
-- **Companion UI — Clear Slate Dark & Clean Layout**:
-  - Upgraded to the high-contrast **Clear Slate Dark** palette (`#0B0F14` / `#131A22` / `#2C3B4E`), WCAG AA+ G2 preview (`--g2-l1: #34A862`), distinct solid emerald Primary CTA (`#22C55E`) vs subtle active-selection tint, and sky-blue hydration bar (`#38BDF8`).
-  - Prevented badge/delta mid-word wrapping (`white-space: nowrap; flex-shrink: 0`), removed developer jargon (`isWearing`, `1Hz IMU`, `launch:`, raw coordinates), and folded simulator controls into a collapsible panel.
-- **Official Glasses Widget & Store Copy**:
-  - Cleaned up `public/widget/manifest.json` / `layout.json` to remove hardcoded English text and duplicate `CC BY 4.0` attribution.
-  - Refreshed `app.json` and `SUBMISSION.md` with user-friendly English & Japanese store listings and release notes.
+## What's New in `v0.5.0`
+- **Adaptive Light × Dark Companion UI (TE Warm Gallery Light × Linear Obsidian Dark)**:
+  - Zero-FOUC theme resolution (`?theme=light|dark|auto`, persisted `daylight_cue_theme_pref`, OS `prefers-color-scheme` sync) and an empty-tap-free smart-cycling theme button.
+  - Strict isolation of Even G2 phosphor green inside the matte-black optical lens window (`#030905`), eliminating neon green leakage into mobile clocks and chrome.
+  - De-boxed hairline information architecture with underline 4-page tabs directly above the G2 preview and single-active `role="tabpanel"` switching, cutting mobile height by ~60% so primary controls sit in the first viewport.
+  - All interactive controls meet `>= 44px` touch target height, all `<select>` elements use `16px` font size to prevent iOS auto-zoom, plus `tabular-nums`, `viewport-fit=cover`, `env(safe-area-inset-*)`, `:focus-visible`, `prefers-reduced-motion`, monochrome inline SVG icons, custom `44×26px` pill switches, and a horizontal snap `#cityQuickRail`.
+- **Even G2 `576×288` Refined Optical Hairline & Widget Polish**:
+  - Removed redundant 4-sided rounded tile boxes across circular/character graphics (`focusRing`, `breatheRing`, `miniDial`, `aqiGauge`, `eyeRest`), replaced horizontal meter frames (`solarArc`, `baroSparkline`, `verticalConstellationWater`) with crisp `1px` top hairlines, and upgraded `heroCountdown` / alert `compactBaroAqiPill` to asymmetric L-frame accent bars while preserving high-contrast inverted alert badges and the `p4_actions` border contract.
+  - Dimmed right-side text frame borders (`5 → 3`) for improved waveguide text contrast and lifted Official Glasses Widget footer luminance (`1 → 2`) to complete a `4/3/2` optical hierarchy.
 
-## Previous Highlights (`v0.4.0` – `v0.4.1`)
+## Previous Highlights (`v0.4.0` – `v0.4.2`)
 - **4 Flat Circular Root Pages (`1/4` ↔ `2/4` ↔ `3/4` ↔ `4/4`)**:
   - **`1/4` Daylight, Pressure & Air**: Solar Horizon Arc, Hero Countdown, Compact Baro/AQI Pill, tap for 12h trend & AQI gauge, long-press to refresh.
   - **`2/4` Focus & Auto-Break**: Drift-free `25/5`, `50/10`, `90/20` cycles with automatic break transition, wear-detection auto-pause/resume, and optional 20-20-20 eye-rest reminder.

@@ -10,6 +10,7 @@ import {
 import {
   CITY_PRESETS,
   findCityPreset,
+  getLocalizedCityName,
   getLocalizedCityOptionLabel,
   getLocalizedLocationLabel,
   makeLocationKey,
@@ -94,6 +95,29 @@ import type {
 
 const REFRESH_INTERVAL_MS = 12 * 60_000;
 const STALE_CACHE_MS = 10 * 60_000;
+const THEME_STORAGE_KEY = "daylight_cue_theme_pref";
+const MAX_LOG_LINES = 20;
+
+type ThemePref = "auto" | "light" | "dark";
+
+const SVG_BASE =
+  'viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+
+const ICONS = {
+  themeLight: `<svg ${SVG_BASE} width="18" height="18"><circle cx="10" cy="10" r="3.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/></svg>`,
+  themeDark: `<svg ${SVG_BASE} width="18" height="18"><path d="M15.8 12.2A6.5 6.5 0 0 1 7.8 4.2a6.5 6.5 0 1 0 8 8z"/></svg>`,
+  themeAuto: `<svg ${SVG_BASE} width="18" height="18"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" stroke="none"/></svg>`,
+  refresh: `<svg ${SVG_BASE} width="18" height="18"><path d="M16.5 10a6.5 6.5 0 1 1-1.6-4.25"/><path d="M16.5 3.5v3.25h-3.25"/></svg>`,
+  gps: `<svg ${SVG_BASE} width="16" height="16"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3"/></svg>`,
+  chevron: `<svg ${SVG_BASE} class="chevron-icon" width="14" height="14"><path d="M7.5 5l5 5-5 5"/></svg>`,
+  check: `<svg ${SVG_BASE} width="14" height="14"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>`,
+  up: `<svg ${SVG_BASE} width="16" height="16"><path d="M10 15V5M5.5 9.5L10 5l4.5 4.5"/></svg>`,
+  down: `<svg ${SVG_BASE} width="16" height="16"><path d="M10 5v10M5.5 10.5L10 15l4.5-4.5"/></svg>`,
+  tap: `<svg ${SVG_BASE} width="16" height="16"><circle cx="10" cy="10" r="3" fill="currentColor" stroke="none"/></svg>`,
+  hold: `<svg ${SVG_BASE} width="16" height="16"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2.2" fill="currentColor" stroke="none"/></svg>`,
+  doubleTap: `<svg ${SVG_BASE} width="16" height="16"><circle cx="6.5" cy="10" r="2.5" fill="currentColor" stroke="none"/><circle cx="13.5" cy="10" r="2.5" fill="currentColor" stroke="none"/></svg>`,
+  trend: `<svg ${SVG_BASE} width="16" height="16"><path d="M3 15.5h14"/><path d="M4 12l3.5-4 3.5 2.5 5-6"/></svg>`,
+} as const;
 
 let prefs: AppPreferences = loadPreferences();
 let activeLocation: ActiveLocation = loadLocation();
@@ -112,6 +136,9 @@ let lastMirrorSignature = "";
 let selectedActionRow = 0;
 let qaNowOffsetMs = 0;
 let qaCloudCoverOverride: number | null = null;
+let themePref: ThemePref = "auto";
+let themeQueryOverride: ThemePref | null = null;
+const logLines: string[] = [];
 
 function appNowMs(): number {
   return Date.now() + qaNowOffsetMs;
@@ -121,6 +148,8 @@ function appNowMs(): number {
 const elAppTitle = document.getElementById("appTitle")!;
 const elAppSubtitle = document.getElementById("appSubtitle")!;
 const elBridgeStatus = document.getElementById("bridgeStatus")!;
+const elBtnThemeToggle = document.getElementById("btnThemeToggle") as HTMLButtonElement;
+const elMetaThemeColor = document.getElementById("metaThemeColor");
 const elBtnViewMode = document.getElementById("btnViewMode")!;
 const elHudMirrorLabel = document.getElementById("hudMirrorLabel")!;
 const elHudModeBadge = document.getElementById("hudModeBadge")!;
@@ -134,6 +163,7 @@ const elBtnDoubleTap = document.getElementById("btnDoubleTap")!;
 const elBtnNextPage = document.getElementById("btnNextPage")!;
 const elLabelLocation = document.getElementById("labelLocation")!;
 const elLabelLanguage = document.getElementById("labelLanguage")!;
+const elCityQuickRail = document.getElementById("cityQuickRail")!;
 const elCitySelect = document.getElementById("citySelect") as HTMLSelectElement;
 const elLangSelect = document.getElementById("langSelect") as HTMLSelectElement;
 const elBtnUseGps = document.getElementById("btnUseGps")!;
@@ -188,11 +218,114 @@ const elChkImuOptIn = document.getElementById("chkImuOptIn") as HTMLInputElement
 const elBtnPreviewEyeRest = document.getElementById("btnPreviewEyeRest")!;
 const elAttributionFooter = document.getElementById("attributionFooter")!;
 const elDisclaimerFooter = document.getElementById("disclaimerFooter")!;
+const elLogSummary = document.getElementById("logSummary")!;
 const elEventLog = document.getElementById("eventLog")!;
+
+function setIconLabel(el: Element, svgHtml: string, text: string): void {
+  el.innerHTML = svgHtml;
+  const span = document.createElement("span");
+  span.textContent = text;
+  el.appendChild(span);
+}
+
+function getSystemPrefersDark(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-color-scheme: dark)").matches
+    : false;
+}
+
+function isThemePref(val: string | null): val is ThemePref {
+  return val === "auto" || val === "light" || val === "dark";
+}
+
+function resolveEffectiveTheme(pref: ThemePref): "light" | "dark" {
+  return pref === "dark" || (pref === "auto" && getSystemPrefersDark()) ? "dark" : "light";
+}
+
+function nextThemePref(current: ThemePref, systemDark: boolean): ThemePref {
+  if (current === "auto") return systemDark ? "light" : "dark";
+  const opposite: ThemePref = systemDark ? "light" : "dark";
+  if (current === opposite) return systemDark ? "dark" : "light";
+  return "auto";
+}
+
+function updateThemeToggleButton(): void {
+  const t = getStrings(prefs.language);
+  const activePref = themeQueryOverride ?? themePref;
+  const label =
+    activePref === "light"
+      ? t.uiThemeLight
+      : activePref === "dark"
+        ? t.uiThemeDark
+        : t.uiThemeAuto;
+  elBtnThemeToggle.innerHTML =
+    activePref === "light"
+      ? ICONS.themeLight
+      : activePref === "dark"
+        ? ICONS.themeDark
+        : ICONS.themeAuto;
+  elBtnThemeToggle.setAttribute("aria-label", label);
+  elBtnThemeToggle.title = label;
+}
+
+function applyTheme(pref: ThemePref, persist: boolean): void {
+  const effective = resolveEffectiveTheme(pref);
+  document.documentElement.dataset.theme = effective;
+  document.documentElement.dataset.themePref = pref;
+  if (elMetaThemeColor) {
+    elMetaThemeColor.setAttribute("content", effective === "dark" ? "#090A0C" : "#F2F1EC");
+  }
+  if (persist) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, pref);
+    } catch {
+      // ignore restricted storage
+    }
+  }
+  updateThemeToggleButton();
+}
+
+function initTheme(): void {
+  try {
+    const q = new URLSearchParams(window.location.search).get("theme");
+    if (isThemePref(q)) {
+      themeQueryOverride = q;
+    }
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (isThemePref(saved)) {
+      themePref = saved;
+    }
+  } catch {
+    themePref = "auto";
+  }
+  applyTheme(themeQueryOverride ?? themePref, false);
+
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      if (!themeQueryOverride && themePref === "auto") {
+        applyTheme("auto", false);
+      }
+    };
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+    }
+  }
+}
+
+function handleCycleTheme(): void {
+  const current = themeQueryOverride ?? themePref;
+  themeQueryOverride = null;
+  themePref = nextThemePref(current, getSystemPrefersDark());
+  applyTheme(themePref, true);
+  log(`Theme preference -> ${themePref}`);
+}
 
 function log(msg: string): void {
   const ts = new Date().toTimeString().slice(0, 8);
-  elEventLog.textContent = `[${ts}] ${msg}\n` + elEventLog.textContent.slice(0, 3000);
+  logLines.unshift(`[${ts}] ${msg}`);
+  if (logLines.length > MAX_LOG_LINES) logLines.length = MAX_LOG_LINES;
+  elEventLog.textContent = logLines.join("\n");
 }
 
 function isBreathe60Running(): boolean {
@@ -801,7 +934,14 @@ function renderCompanionOpticalMirror(frame: HudRenderFrame): void {
 
   for (const box of frame.textBoxes) {
     const div = document.createElement("div");
-    div.className = `hud-box-text lum-${box.textColor}${box.borderWidth ? " bordered" : ""}`;
+    const borderClass = box.borderWidth
+      ? box.borderColor && box.borderColor >= 5
+        ? " bordered border-hi"
+        : box.borderColor && box.borderColor <= 3
+          ? " bordered border-low"
+          : " bordered"
+      : "";
+    div.className = `hud-box-text lum-${box.textColor}${borderClass}`;
     div.style.left = `${(box.xPosition / W) * 100}%`;
     div.style.top = `${(box.yPosition / H) * 100}%`;
     div.style.width = `${(box.width / W) * 100}%`;
@@ -832,35 +972,70 @@ function renderCompanionOpticalMirror(frame: HudRenderFrame): void {
   }
 }
 
+function selectPresetCity(cityId: string): void {
+  const preset = findCityPreset(cityId);
+  activeLocation = presetToLocation(preset);
+  elCitySelect.value = preset.id;
+  syncCityQuickRailActive();
+  saveLocation(activeLocation, undefined, prefs.language);
+  log(`Switched to preset city: ${preset.name}`);
+  void refreshEnvironment(true);
+}
+
+function syncCityQuickRailActive(): void {
+  const activePresetId = activeLocation.source === "preset" ? activeLocation.presetId : "";
+  elCityQuickRail.querySelectorAll<HTMLButtonElement>(".city-chip").forEach((btn) => {
+    const isActive = btn.dataset.cityId === activePresetId;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
 function populateCityOptions(): void {
   elCitySelect.innerHTML = "";
+  elCityQuickRail.innerHTML = "";
   for (const city of CITY_PRESETS) {
     const opt = document.createElement("option");
     opt.value = city.id;
     opt.textContent = getLocalizedCityOptionLabel(city, prefs.language);
     elCitySelect.appendChild(opt);
+
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "city-chip";
+    chip.dataset.cityId = city.id;
+    chip.textContent = getLocalizedCityName(city.id, prefs.language);
+    chip.onclick = () => selectPresetCity(city.id);
+    elCityQuickRail.appendChild(chip);
   }
   elCitySelect.value = activeLocation.presetId;
+  syncCityQuickRailActive();
 }
 
 function applyStaticLocalization(): void {
   const t = getStrings(prefs.language);
   document.documentElement.lang = prefs.language;
   populateCityOptions();
+  updateThemeToggleButton();
   elAppTitle.textContent = t.appTitle;
   elAppSubtitle.textContent = t.appSubtitle;
   elBridgeStatus.textContent = hudController.isConnected ? t.bridgeConnected : t.bridgePreview;
   elHudMirrorLabel.textContent = t.hudMirrorLabel;
-  elControlsDetailsSummary.textContent = t.controlsDetailsSummary;
+  setIconLabel(elControlsDetailsSummary, ICONS.chevron, t.controlsDetailsSummary);
   elControlsLabel.textContent = t.controlsLabel;
-  elBtnPrevPage.textContent = `▲ ${t.btnPrev}`;
-  elBtnTapAction.textContent = `● ${t.btnTap}`;
-  elBtnHoldAction.textContent = `◆ ${t.btnHoldR}`;
-  elBtnNextPage.textContent = `▼ ${t.btnNext}`;
+  setIconLabel(elBtnPrevPage, ICONS.up, t.btnPrev);
+  setIconLabel(elBtnTapAction, ICONS.tap, t.btnTap);
+  setIconLabel(elBtnHoldAction, ICONS.hold, t.btnHoldR);
+  setIconLabel(elBtnNextPage, ICONS.down, t.btnNext);
   elLabelLocation.textContent = t.labelLocation;
   elLabelLanguage.textContent = t.labelLanguage;
-  elBtnUseGps.textContent = t.btnUseGps;
-  elBtnRefresh.textContent = `↻ ${t.btnRefresh}`;
+  elCityQuickRail.setAttribute("aria-label", t.uiQuickCitiesAria);
+  setIconLabel(elBtnUseGps, ICONS.gps, t.btnUseGps);
+  elBtnRefresh.innerHTML = `${ICONS.refresh}<span class="sr-only"></span>`;
+  const refreshSr = elBtnRefresh.querySelector(".sr-only");
+  if (refreshSr) refreshSr.textContent = t.btnRefresh;
+  elBtnRefresh.setAttribute("aria-label", t.btnRefresh);
+  elBtnRefresh.title = t.btnRefresh;
   document.getElementById("tabPage0")!.textContent = t.tabCondition;
   document.getElementById("tabPage1")!.textContent = t.tabFocusBreak;
   document.getElementById("tabPage2")!.textContent = t.tabBreathe;
@@ -870,7 +1045,7 @@ function applyStaticLocalization(): void {
   document.getElementById("cardFocusTitle")!.textContent = t.cardFocusTitle;
   document.getElementById("cardBreatheTitle")!.textContent = t.cardBreatheTitle;
   document.getElementById("cardActionsTitle")!.textContent = t.cardActionsTitle;
-  elBtnOpenBaroDetail.textContent = t.btnOpenBaroDetail;
+  setIconLabel(elBtnOpenBaroDetail, ICONS.trend, t.btnOpenBaroDetail);
   elBtnSkipBreak.textContent = t.btnSkipBreak;
   elBtnBreatheReset.textContent = t.btnReset;
   elBreatheCueText.textContent = t.hudBreatheCalmCue;
@@ -911,7 +1086,7 @@ function applyStaticLocalization(): void {
   elBtnPreviewEyeRest.textContent = t.btnPreviewEyeRest;
   elAttributionFooter.innerHTML = t.attributionHtml;
   elDisclaimerFooter.innerHTML = t.disclaimerFooterHtml;
-  document.getElementById("logSummary")!.textContent = t.logSummary;
+  setIconLabel(elLogSummary, ICONS.chevron, t.logSummary);
 }
 
 function renderAll(): void {
@@ -958,8 +1133,14 @@ function renderAll(): void {
   }
 
   elBtnViewMode.textContent = overlay !== "none" ? t.btnExpandedView : t.btnCardView;
-  elBtnDoubleTap.textContent =
-    overlay !== "none" ? `●● ${t.btnDoubleBack}` : `●● ${t.btnDoubleExit}`;
+  setIconLabel(
+    elBtnDoubleTap,
+    ICONS.doubleTap,
+    overlay !== "none" ? t.btnDoubleBack : t.btnDoubleExit
+  );
+  elBtnRefresh.classList.toggle("is-fetching", isFetching);
+  elBridgeStatus.classList.toggle("ok", hudController.isConnected);
+  elBridgeStatus.classList.toggle("offline", !hudController.isConnected && isOffline);
   elHudModeBadge.textContent =
     overlay === "eyeRest"
       ? t.hudModeEyeRest
@@ -970,9 +1151,19 @@ function renderAll(): void {
           : t.hudModeExpanded(prefs.activePage + 1);
 
   for (let p = 0; p < 4; p++) {
-    document.getElementById(`tabPage${p}`)?.classList.toggle("active", prefs.activePage === p);
-    document.getElementById(`cardPage${p}`)?.classList.toggle("active-card", prefs.activePage === p);
+    const isActive = prefs.activePage === p;
+    const tab = document.getElementById(`tabPage${p}`);
+    if (tab) {
+      tab.classList.toggle("active", isActive);
+      tab.setAttribute("aria-selected", String(isActive));
+    }
+    const card = document.getElementById(`cardPage${p}`);
+    if (card) {
+      card.classList.toggle("active-card", isActive);
+      card.hidden = !isActive;
+    }
   }
+  syncCityQuickRailActive();
 
   const sourceLabel =
     activeLocation.source === "bridge"
@@ -1056,13 +1247,21 @@ function renderAll(): void {
     const s6 = document.createElement("span");
     s6.className = "nowrap";
     s6.textContent = d6Part;
-    elPressureDeltas.append(s3, document.createTextNode(" / "), s6);
+    elPressureDeltas.append(s3, s6);
     elPressureCue.textContent = t.hudPressureCue[barometric.status];
   } else {
     elPressureStatusBadge.textContent = "--";
     elPressureStatusBadge.className = "badge";
     elPressureCurrent.textContent = "-- hPa";
-    elPressureDeltas.textContent = t.companionPressureDeltas("--", "--");
+    const [d3Part, d6Part] = t.companionPressureDeltaParts("--", "--");
+    elPressureDeltas.innerHTML = "";
+    const s3 = document.createElement("span");
+    s3.className = "nowrap";
+    s3.textContent = d3Part;
+    const s6 = document.createElement("span");
+    s6.className = "nowrap";
+    s6.textContent = d6Part;
+    elPressureDeltas.append(s3, s6);
     elPressureCue.textContent = t.syncWaiting;
   }
 
@@ -1084,6 +1283,7 @@ function renderAll(): void {
   const remaining = getRemainingMs(focusTimer, nowMs);
   const brkMin = getBreakMinutesForPreset(focusTimer.presetMinutes);
   elFocusClock.textContent = formatCountdownMMSS(remaining);
+  elFocusClock.classList.toggle("is-running", focusTimer.status === "running");
   elFocusTodaySummary.textContent = t.focusTodaySummary(
     focusTimer.completedCountToday,
     focusTimer.completedFocusMinutesToday
@@ -1122,15 +1322,25 @@ function renderAll(): void {
 
   // Card 3: Standalone 60s Breathing Reset (4-4-6)
   const bSnap = getBreathe60Snapshot(breathe60, nowMs);
-  const bIcon = bSnap.phase === "inhale" ? "←" : bSnap.phase === "hold" ? "◎" : "→";
   const bTotalMMSS = formatCountdownMMSS(bSnap.totalRemainingMs);
   elBreatheClock.textContent = bTotalMMSS;
-  elBreathePhaseBadge.textContent = t.hudBreathePhaseSub(
-    bIcon,
-    bSnap.phase,
-    formatSeconds(bSnap.phaseSecondsLeft, prefs.language),
-    bSnap.status
-  );
+  elBreatheClock.classList.toggle("is-running", bSnap.status === "running");
+  if (bSnap.status === "inactive") {
+    elBreathePhaseBadge.textContent = t.uiBreatheRhythmTag;
+    elBreathePhaseBadge.className = "badge";
+  } else if (bSnap.status === "completed") {
+    elBreathePhaseBadge.textContent = t.breatheStatusLabel.completed;
+    elBreathePhaseBadge.className = "badge accent";
+  } else {
+    const phaseWord =
+      bSnap.phase === "inhale"
+        ? t.hudBreatheInhaleShort
+        : bSnap.phase === "hold"
+          ? t.hudBreatheHoldShort
+          : t.hudBreatheExhaleShort;
+    elBreathePhaseBadge.textContent = `${phaseWord} ${formatSeconds(bSnap.phaseSecondsLeft, prefs.language)}`;
+    elBreathePhaseBadge.className = "badge " + (bSnap.status === "running" ? "ok" : "warn");
+  }
   elBreatheCycleSummary.textContent = t.hudBreatheOverall(
     bTotalMMSS,
     bSnap.cycleNumber,
@@ -1171,8 +1381,9 @@ function renderAll(): void {
     const el = document.getElementById(id);
     if (!el) continue;
     el.classList.toggle("checked", checked);
+    el.setAttribute("aria-pressed", String(checked));
     const box = el.querySelector(".chk-box");
-    if (box) box.textContent = checked ? "[x]" : "[ ]";
+    if (box) box.innerHTML = checked ? ICONS.check : "";
   }
 
   // Hydration card
@@ -1288,7 +1499,7 @@ function populateControls(): void {
   for (const code of SUPPORTED_LANGUAGES) {
     const opt = document.createElement("option");
     opt.value = code;
-    opt.textContent = `${LANGUAGE_NAMES[code]} (${code.toUpperCase()})`;
+    opt.textContent = LANGUAGE_NAMES[code];
     elLangSelect.appendChild(opt);
   }
   elLangSelect.value = prefs.language;
@@ -1315,6 +1526,7 @@ function populateControls(): void {
 }
 
 function bindDomEvents(): void {
+  elBtnThemeToggle.onclick = () => handleCycleTheme();
   elBtnViewMode.onclick = () => toggleViewMode();
   elBtnPrevPage.onclick = () => handleScrollPrev();
   elBtnNextPage.onclick = () => handleScrollNext();
@@ -1329,11 +1541,7 @@ function bindDomEvents(): void {
   }
 
   elCitySelect.onchange = () => {
-    const preset = findCityPreset(elCitySelect.value);
-    activeLocation = presetToLocation(preset);
-    saveLocation(activeLocation, undefined, prefs.language);
-    log(`Switched to preset city: ${preset.name}`);
-    void refreshEnvironment(true);
+    selectPresetCity(elCitySelect.value);
   };
 
   elLangSelect.onchange = () => {
@@ -1539,6 +1747,7 @@ async function boot(): Promise<void> {
   }
   syncWidgetLanguageKeys(prefs.language);
 
+  initTheme();
   populateControls();
   applyStaticLocalization();
   bindDomEvents();

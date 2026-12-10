@@ -43,7 +43,7 @@
         "width": 352,
         "height": 36,
         "content": "Open-Meteo | GMT+9",
-        "textColor": 1,
+        "textColor": 2,
         "isEventCapture": 0
       }
     ]
@@ -92,7 +92,7 @@
         "width": 576,
         "height": 34,
         "content": "Open-Meteo (CC BY 4.0) | GMT+9",
-        "textColor": 1,
+        "textColor": 2,
         "isEventCapture": 0
       }
     ]

@@ -391,7 +391,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       textColor: 4,
       isEventCapture: 1,
       borderWidth: 1,
-      borderColor: 5,
+      borderColor: 3,
       borderRadius: 8,
       paddingLength: 6,
     });
@@ -468,7 +468,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       textColor: 3,
       isEventCapture: 1,
       borderWidth: 1,
-      borderColor: barometric?.status === "DROP_ALERT" ? 6 : 4,
+      borderColor: barometric?.status === "DROP_ALERT" ? 5 : 3,
       borderRadius: 6,
       paddingLength: 2,
     });
@@ -561,7 +561,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       textColor: 4,
       isEventCapture: 1,
       borderWidth: 1,
-      borderColor: 5,
+      borderColor: 3,
       borderRadius: 6,
       paddingLength: 6,
     });
@@ -798,7 +798,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       textColor: 4,
       isEventCapture: 1,
       borderWidth: 1,
-      borderColor: isBreak ? 6 : 5,
+      borderColor: isBreak ? 4 : 3,
       borderRadius: 6,
       paddingLength: 6,
     });
@@ -932,7 +932,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       textColor: 4,
       isEventCapture: 1,
       borderWidth: 1,
-      borderColor: 5,
+      borderColor: 3,
       borderRadius: 6,
       paddingLength: 6,
     });

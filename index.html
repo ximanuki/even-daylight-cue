@@ -1,85 +1,164 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" data-theme-pref="auto">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F2F1EC" id="metaThemeColor" />
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search).get("theme");
+          var pref =
+            q === "light" || q === "dark" || q === "auto"
+              ? q
+              : localStorage.getItem("daylight_cue_theme_pref") || "auto";
+          var dark =
+            pref === "dark" ||
+            (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+          document.documentElement.dataset.themePref = pref;
+          var m = document.getElementById("metaThemeColor");
+          if (m) m.setAttribute("content", dark ? "#090A0C" : "#F2F1EC");
+        } catch (e) {
+          document.documentElement.dataset.theme = "light";
+          document.documentElement.dataset.themePref = "auto";
+        }
+      })();
+    </script>
     <title>Daylight &amp; Focus Cue — Even G2</title>
   </head>
   <body>
     <main class="shell">
       <header class="topbar">
-        <div class="topbar-title">
+        <div class="topbar-row">
           <h1 id="appTitle">Daylight &amp; Focus Cue</h1>
-          <p class="subtitle" id="appSubtitle">
-            Daylight, pressure, focus timer &amp; daily log synced to Even G2
-          </p>
+          <div class="topbar-controls">
+            <label class="sr-only" for="langSelect" id="labelLanguage">Language</label>
+            <select id="langSelect" class="lang-select" aria-label="App language"></select>
+            <button
+              type="button"
+              class="btn-icon"
+              id="btnThemeToggle"
+              aria-label="Theme: Auto"
+              title="Theme: Auto"
+            >
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" />
+                <path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <div class="topbar-right">
-          <span class="pill" id="bridgeStatus">Connecting...</span>
-          <button type="button" class="btn-sm" id="btnViewMode">Summary</button>
+        <p class="subtitle" id="appSubtitle">
+          Daylight, pressure, focus timer &amp; daily log synced to Even G2
+        </p>
+        <div class="telemetry-row">
+          <div class="telemetry-meta">
+            <span class="telemetry-bridge" id="bridgeStatus">Connecting...</span>
+            <span class="telemetry-sep" aria-hidden="true">·</span>
+            <span class="telemetry-loc" id="locationSummary">Tokyo (Preset)</span>
+            <span class="telemetry-sep" aria-hidden="true">·</span>
+            <span class="telemetry-fresh" id="freshnessSummary">Waiting for data...</span>
+          </div>
+          <span class="version-tag">v0.5.0</span>
         </div>
       </header>
 
-      <section class="panel hud-panel" aria-label="G2 Screen Preview">
-        <div class="panel-head">
+      <div class="page-tabs" role="tablist" aria-label="HUD Pages">
+        <button
+          type="button"
+          class="tab active"
+          id="tabPage0"
+          data-page="0"
+          role="tab"
+          aria-selected="true"
+          aria-controls="cardPage0"
+        >
+          1. Light
+        </button>
+        <button
+          type="button"
+          class="tab"
+          id="tabPage1"
+          data-page="1"
+          role="tab"
+          aria-selected="false"
+          aria-controls="cardPage1"
+        >
+          2. Focus
+        </button>
+        <button
+          type="button"
+          class="tab"
+          id="tabPage2"
+          data-page="2"
+          role="tab"
+          aria-selected="false"
+          aria-controls="cardPage2"
+        >
+          3. Breathe
+        </button>
+        <button
+          type="button"
+          class="tab"
+          id="tabPage3"
+          data-page="3"
+          role="tab"
+          aria-selected="false"
+          aria-controls="cardPage3"
+        >
+          4. Log
+        </button>
+      </div>
+
+      <section class="hud-section" aria-label="G2 Screen Preview">
+        <div class="hud-meta-row">
           <span class="label" id="hudMirrorLabel">G2 Screen Preview</span>
           <span class="meta-badge" id="hudModeBadge">Page 1/4</span>
         </div>
         <div class="hud-stage-wrap">
           <div class="hud-stage" id="hudStage" role="status" aria-live="polite"></div>
         </div>
-        <details class="controls-details" id="controlsDetails">
-          <summary id="controlsDetailsSummary">Test Controls (when G2 is disconnected)</summary>
-          <div class="ring-sim">
-            <span class="ring-label" id="controlsLabel">Test:</span>
-            <button type="button" class="btn-chip" id="btnPrevPage">▲ Prev</button>
-            <button type="button" class="btn-chip primary" id="btnTapAction">● Tap</button>
-            <button type="button" class="btn-chip" id="btnHoldAction">◆ Hold</button>
-            <button type="button" class="btn-chip" id="btnDoubleTap">●● 2x: Exit</button>
-            <button type="button" class="btn-chip" id="btnNextPage">▼ Next</button>
-          </div>
-        </details>
-      </section>
-
-      <section class="panel location-panel" aria-label="Location, Language and Sync">
-        <div class="location-row">
-          <label class="select-wrap" for="citySelect">
-            <span class="label" id="labelLocation">Location</span>
-            <select id="citySelect" aria-label="Manual city preset"></select>
-          </label>
-          <label class="select-wrap lang-wrap" for="langSelect">
-            <span class="label" id="labelLanguage">Language</span>
-            <select id="langSelect" aria-label="App language"></select>
-          </label>
-          <div class="location-actions">
-            <button type="button" class="btn-sm" id="btnUseGps">Use Current Location</button>
-            <button type="button" class="btn-sm primary" id="btnRefresh">↻ Refresh</button>
+        <div class="hud-action-bar">
+          <details class="controls-details" id="controlsDetails">
+            <summary id="controlsDetailsSummary">Test Controls</summary>
+            <div class="ring-sim">
+              <span class="ring-label" id="controlsLabel">Test:</span>
+              <button type="button" class="btn-chip" id="btnPrevPage">Prev</button>
+              <button type="button" class="btn-chip" id="btnNextPage">Next</button>
+              <button type="button" class="btn-chip primary" id="btnTapAction">Tap</button>
+              <button type="button" class="btn-chip" id="btnHoldAction">Hold</button>
+              <button type="button" class="btn-chip full-span" id="btnDoubleTap">2x: Exit</button>
+            </div>
+          </details>
+          <div class="hud-quick-actions">
+            <button type="button" class="btn-sm" id="btnViewMode">Summary</button>
+            <button
+              type="button"
+              class="btn-icon primary"
+              id="btnRefresh"
+              aria-label="Refresh"
+              title="Refresh"
+            >
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16.5 10a6.5 6.5 0 1 1-1.6-4.25" />
+                <path d="M16.5 3.5v3.25h-3.25" />
+              </svg>
+            </button>
           </div>
         </div>
-        <div class="sync-row">
-          <span id="locationSummary">Tokyo (Preset)</span>
-          <span id="freshnessSummary">Waiting for data...</span>
-        </div>
       </section>
-
-      <div class="page-tabs" role="tablist" aria-label="HUD Pages">
-        <button type="button" class="tab active" id="tabPage0" data-page="0" role="tab">
-          1. Light
-        </button>
-        <button type="button" class="tab" id="tabPage1" data-page="1" role="tab">
-          2. Focus
-        </button>
-        <button type="button" class="tab" id="tabPage2" data-page="2" role="tab">
-          3. Breathe
-        </button>
-        <button type="button" class="tab" id="tabPage3" data-page="3" role="tab">
-          4. Log
-        </button>
-      </div>
 
       <section class="cards-grid">
         <!-- Page 1: Daylight, Pressure & Air -->
-        <article class="card" id="cardPage0" data-page="0">
+        <article
+          class="card active-card"
+          id="cardPage0"
+          data-page="0"
+          role="tabpanel"
+          aria-labelledby="tabPage0"
+        >
           <div class="card-head">
             <h2 id="cardConditionTitle">1. Daylight, Pressure &amp; Air</h2>
             <span class="badge accent" id="circadianPhaseBadge">--</span>
@@ -87,19 +166,19 @@
           <p class="hero-line" id="circadianCountdown">--</p>
           <p class="cue-text" id="circadianGuidance">--</p>
           <dl class="metric-grid">
-            <div>
+            <div class="metric-cell">
               <dt id="dtMorningLight">Morning Light (est.)</dt>
               <dd id="metricMorningLight">--</dd>
             </div>
-            <div>
+            <div class="metric-cell">
               <dt id="dtDeepWork">Focus Peak</dt>
               <dd id="metricDeepWork">--</dd>
             </div>
-            <div>
+            <div class="metric-cell">
               <dt id="dtCaffeine">Limit Caffeine</dt>
               <dd id="metricCaffeine">--</dd>
             </div>
-            <div>
+            <div class="metric-cell">
               <dt id="metricSolarLabel">Sunset</dt>
               <dd id="metricSolar">--</dd>
             </div>
@@ -111,12 +190,12 @@
               <span class="badge" id="pressureStatusBadge">--</span>
             </div>
             <div class="dual-hero">
-              <div>
+              <div class="dual-col">
                 <span class="mini-label" id="labelSurfacePressure">Surface Pressure</span>
                 <p class="hero-line compact" id="pressureCurrent">-- hPa</p>
-                <p class="sub-line" id="pressureDeltas">--</p>
+                <p class="sub-line delta-pair" id="pressureDeltas">--</p>
               </div>
-              <div>
+              <div class="dual-col">
                 <span class="mini-label" id="labelUsAqi">US AQI / PM2.5</span>
                 <p class="hero-line compact" id="airAqi">AQI --</p>
                 <p class="sub-line" id="airPm25">PM2.5 --</p>
@@ -134,7 +213,7 @@
 
           <div class="caffeine-settings">
             <label for="caffeineAnchorSelect" id="caffeineAnchorLabel">Caffeine Cutoff Rule</label>
-            <select id="caffeineAnchorSelect">
+            <select id="caffeineAnchorSelect" class="full-select">
               <option value="sunset:180" id="optSunset3">3h before sunset (default)</option>
               <option value="sunset:120" id="optSunset2">2h before sunset</option>
               <option value="sunset:240" id="optSunset4">4h before sunset</option>
@@ -149,7 +228,14 @@
         </article>
 
         <!-- Page 2: Focus Timer & Glasses Features -->
-        <article class="card" id="cardPage1" data-page="1">
+        <article
+          class="card"
+          id="cardPage1"
+          data-page="1"
+          role="tabpanel"
+          aria-labelledby="tabPage1"
+          hidden
+        >
           <div class="card-head">
             <h2 id="cardFocusTitle">2. Focus Timer</h2>
             <span class="badge" id="focusModeBadge">Focus</span>
@@ -177,18 +263,18 @@
               <span class="mini-label" id="hardwareSectionTitle">Glasses Features</span>
             </div>
             <label class="toggle-row">
-              <span>
+              <span class="toggle-copy">
                 <strong id="toggleAutoPauseLabel">Auto-pause when glasses removed</strong>
                 <small id="toggleAutoPauseHint">Pauses focus when removed and resumes when worn again.</small>
               </span>
-              <input type="checkbox" id="chkAutoPause" checked />
+              <input type="checkbox" class="pill-switch" id="chkAutoPause" checked />
             </label>
             <label class="toggle-row">
-              <span>
+              <span class="toggle-copy">
                 <strong id="toggleImuLabel">Eye-rest reminder (20-20-20)</strong>
                 <small id="toggleImuHint">OFF by default. Prompts a 20s eye rest if looking down during Focus.</small>
               </span>
-              <input type="checkbox" id="chkImuOptIn" />
+              <input type="checkbox" class="pill-switch" id="chkImuOptIn" />
             </label>
             <div class="hardware-actions">
               <button type="button" class="btn-sm" id="btnPreviewEyeRest">Test Display</button>
@@ -197,10 +283,17 @@
         </article>
 
         <!-- Page 3: Standalone 60s 4-4-6 Breathing -->
-        <article class="card" id="cardPage2" data-page="2">
+        <article
+          class="card"
+          id="cardPage2"
+          data-page="2"
+          role="tabpanel"
+          aria-labelledby="tabPage2"
+          hidden
+        >
           <div class="card-head">
             <h2 id="cardBreatheTitle">3. 60s Breathing (4-4-6)</h2>
-            <span class="badge accent" id="breathePhaseBadge">← Inhale 4s</span>
+            <span class="badge" id="breathePhaseBadge">4-4-6</span>
           </div>
           <div class="timer-display">
             <div>
@@ -217,7 +310,14 @@
         </article>
 
         <!-- Page 4: Daily Log (Check-Ins + Water + Caffeine) -->
-        <article class="card" id="cardPage3" data-page="3">
+        <article
+          class="card"
+          id="cardPage3"
+          data-page="3"
+          role="tabpanel"
+          aria-labelledby="tabPage3"
+          hidden
+        >
           <div class="card-head">
             <h2 id="cardActionsTitle">4. Daily Log</h2>
             <span class="badge ok" id="streakBadge">Streak 0d</span>
@@ -229,16 +329,16 @@
               <span class="meta-badge" id="checkinCount">0/3 today</span>
             </div>
             <div class="checkin-list">
-              <button type="button" class="checkin-item" id="chkDaylight" data-item="morningDaylight">
-                <span class="chk-box">[ ]</span>
+              <button type="button" class="checkin-item" id="chkDaylight" data-item="morningDaylight" aria-pressed="false">
+                <span class="chk-box" aria-hidden="true"></span>
                 <span id="chkDaylightText">Morning light (10m+)</span>
               </button>
-              <button type="button" class="checkin-item" id="chkCaffeine" data-item="caffeineCutoff">
-                <span class="chk-box">[ ]</span>
+              <button type="button" class="checkin-item" id="chkCaffeine" data-item="caffeineCutoff" aria-pressed="false">
+                <span class="chk-box" aria-hidden="true"></span>
                 <span id="chkCaffeineText">Avoided late caffeine</span>
               </button>
-              <button type="button" class="checkin-item" id="chkFocus" data-item="focusBlock">
-                <span class="chk-box">[ ]</span>
+              <button type="button" class="checkin-item" id="chkFocus" data-item="focusBlock" aria-pressed="false">
+                <span class="chk-box" aria-hidden="true"></span>
                 <span id="chkFocusText">1 Focus session completed</span>
               </button>
             </div>
@@ -248,8 +348,8 @@
           </div>
 
           <div class="counter-grid">
-            <!-- Hydration Card -->
-            <div class="counter-card">
+            <!-- Hydration Section -->
+            <div class="counter-section">
               <div class="checkin-head">
                 <span class="mini-label" id="hydrationTitle">Water (cups)</span>
                 <span class="badge water" id="waterCountBadge">0 / 8</span>
@@ -258,8 +358,8 @@
                 <div class="progress-fill" id="waterProgressFill" style="width: 0%"></div>
               </div>
               <div class="counter-actions">
-                <button type="button" class="btn-sm" id="btnWaterMinus">-1</button>
-                <button type="button" class="btn-sm primary" id="btnWaterPlus">+1</button>
+                <button type="button" class="btn-step" id="btnWaterMinus">-1</button>
+                <button type="button" class="btn-step primary" id="btnWaterPlus">+1</button>
                 <label class="goal-wrap" for="waterGoalSelect">
                   <span id="hydrationGoalLabel">Daily goal (cups)</span>
                   <select id="waterGoalSelect" aria-label="Daily water goal"></select>
@@ -268,20 +368,29 @@
               <p class="counter-hint" id="hydrationHint" hidden></p>
             </div>
 
-            <!-- Caffeine Card -->
-            <div class="counter-card">
+            <!-- Caffeine Section -->
+            <div class="counter-section">
               <div class="checkin-head">
                 <span class="mini-label" id="caffeineTitle">Caffeine (cups)</span>
                 <span class="badge" id="coffeeCountBadge">0</span>
               </div>
               <div class="counter-actions">
-                <button type="button" class="btn-sm" id="btnCoffeeMinus">-1</button>
-                <button type="button" class="btn-sm primary" id="btnCoffeePlus">+1</button>
+                <button type="button" class="btn-step" id="btnCoffeeMinus">-1</button>
+                <button type="button" class="btn-step primary" id="btnCoffeePlus">+1</button>
               </div>
               <p class="counter-hint" id="caffeineHint"></p>
             </div>
           </div>
         </article>
+      </section>
+
+      <section class="location-section" aria-label="Location and Sync">
+        <div class="location-head">
+          <label class="mini-label" for="citySelect" id="labelLocation">Location</label>
+          <button type="button" class="btn-sm btn-gps" id="btnUseGps">Use Current Location</button>
+        </div>
+        <div class="city-rail" id="cityQuickRail" role="group" aria-label="Quick city presets"></div>
+        <select id="citySelect" class="full-select" aria-label="Manual city preset"></select>
       </section>
 
       <footer class="compliance-footer">

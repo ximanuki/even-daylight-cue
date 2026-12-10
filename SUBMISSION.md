@@ -1,6 +1,6 @@
-# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.4.2`)
+# Even Hub Dev Portal Submission Guide — Daylight & Focus Cue (`v0.5.0`)
 
-Ready-to-paste metadata, bilingual store listings (English & Japanese), compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.4.2`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Ready-to-paste metadata, bilingual store listings (English & Japanese), 8-language release notes, compliance text, reviewer verification steps, and local CLI commands for **Daylight & Focus Cue** (`v0.5.0`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -10,15 +10,15 @@ Ready-to-paste metadata, bilingual store listings (English & Japanese), complian
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Daylight, pressure, focus & daily log on Even G2` (`48` chars)
-- **Version:** `0.4.2`
+- **Version:** `0.5.0`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for official Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
 - **Supported Languages:** `en`, `de`, `fr`, `es`, `it`, `zh`, `ja`, `ko`
 - **Icon Asset:** `icon_24.png` (24×24 RGBA PNG, opaque `#F4F4F4` raster-consumed 2×2 blocks on transparent background)
 
-### Changelog (`v0.4.2`, <= 500 chars)
-Refined all 4 glasses screens, companion app styling, and 8-language localization: fixed the break-complete notification, cloud cover and streak labels, restored breathing phase words (Inhale / Hold / Exhale), preserved the [+1] log hint on coffee after cutoff, localized city names and status badges across all 8 languages, and upgraded the companion app to a high-contrast Clear Slate Dark theme.
+### Changelog (`v0.5.0`, <= 500 chars)
+Redesigned the mobile companion and Even G2 visuals: added automatic Light & Dark theme support with instant one-tap switching, unified tabbed page switching so the active controls stay right under the glasses preview, enlarged touch targets with a quick city preset bar, and refined Even G2 screens with cleaner hairline framing and improved widget footer readability across all 8 languages.
 
 ### Short Description
 Zero-setup 8-language daily rhythm companion for Even G2: daylight & pressure cues, focus/break timer, 60s guided breathing, and daily habit log.
@@ -32,7 +32,7 @@ Four glanceable circular pages on your glasses:
 3. 60s Breathing Reset (3/4) — Guided 4-4-6 breathing (4s inhale, 4s hold, 6s exhale) with a gentle character illustration and live phase countdown so you can reset in one quiet minute between tasks.
 4. Daily Log (4/4) — Log morning light, avoiding late caffeine, completing a focus session, water cups, and coffee cups right from your glasses. Your cursor stays in place as you log, long-press directly undoes or subtracts 1 on the selected row, and scrolling past the top or bottom row glides seamlessly to the neighboring page.
 
-Also includes the official Glasses Widget to keep daylight times, cloud cover, and barometric pressure visible from your home view.
+The companion app adapts automatically to Light and Dark appearance with clean typography, one-tap city presets, and comfortable touch controls. Also includes the official Glasses Widget to keep daylight times, cloud cover, and barometric pressure visible from your home view.
 
 Data attribution (CC BY 4.0): Open-Meteo & CAMS. Informational wellness cues only — not medical advice or diagnosis.
 
@@ -62,13 +62,23 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 4. 今日の記録（4/4）
 「朝の光」「カフェイン控えめ」「集中1回」「水（杯）」「コーヒー（杯）」の5項目をメガネ単体で記録。記録してもカーソル位置が戻らず、選んだ行を長押しするとチェック解除や「-1」取り消しがすぐに行えます。
 
-【公式ウィジェット対応】
-よく見る光の時間・雲量・気圧をホーム用ウィジェットとしても表示できます。
+【ライト・ダーク両対応スマホ画面＆公式ウィジェット】
+スマホ側の操作画面はライト・ダークの両外観に自動対応し、タブ切り替えで選んでいる画面の操作へすぐアクセスできます。よく見る光の時間・雲量・気圧はホーム用の公式ウィジェットとしても表示できます。
 
 ※本アプリは日常の生活リズムを助ける参考情報であり、医療的な診断や助言を目的としたものではありません。データ提供：Open-Meteo / CAMS（CC BY 4.0）。
 
-### リリースノート（日本語 `v0.4.2`・500文字以内）
-全4画面の日本語表示と操作ガイド、スマホ画面の配色・視認性を一新しました。休憩終了時の案内や晴天時の「雲量」表示、連続日数のラベル、60秒呼吸の「吸う・止める・吐く」ガイド、締切後のコーヒー記録ヒントを改善し、都市名や状態バッジを含む全8言語の翻訳を完全化しました。スマホ画面も見やすいClear Slate Dark配色へ刷新しています。
+### リリースノート（日本語 `v0.5.0`・500文字以内）
+スマホ画面とEven G2の表示デザインを全面刷新しました。スマホ側はライト・ダーク両外観に自動対応し、ワンタップ切り替え、タブ連動のスッキリした1画面表示、押しやすいボタンサイズ、ワンタップ都市バーを採用。Even G2側も不要な囲い枠を削ぎ落とした洗練されたヘアライン表現へ磨き上げ、公式ウィジェット下段の視認性も高めています。
+
+### 8-Language Release Notes (`v0.5.0`)
+- **en**: Added Light & Dark mobile themes with instant switching, tabbed active-page layout, quick city presets, comfortable touch targets, and cleaner hairline graphics on Even G2.
+- **ja**: ライト・ダーク両外観への対応とワンタップ切り替え、タブ連動の1画面構成、都市クイックバー、押しやすい操作サイズ、Even G2の洗練されたヘアライン表示へ刷新しました。
+- **zh**: 新增浅色/深色自动外观与一键切换、标签页联动单页布局、快捷城市栏、更舒适的触控尺寸，并优化了Even G2极简细线界面与组件页脚清晰度。
+- **ko**: 라이트/다크 자동 테마 및 원탭 전환, 탭 연동 단일 화면 구성, 빠른 도시 선택 바, 넉넉한 터치 영역을 적용하고 Even G2 화면을 깔끔한 헤어라인 디자인으로 다듬었습니다.
+- **de**: Hell- und Dunkelmodus mit Sofortwechsel, kompakte Tab-Ansicht, Schnellauswahl für Städte, größere Tippflächen sowie klarere Haarlinien-Grafiken auf der Even G2.
+- **fr**: Ajout des thèmes Clair et Sombre avec bascule instantanée, affichage par onglets épuré, barre de villes rapides, zones tactiles agrandies et graphismes affinés sur Even G2.
+- **es**: Nuevos temas Claro y Oscuro con cambio inmediato, vista por pestañas más limpia, barra rápida de ciudades, botones táctiles más cómodos y gráficos de líneas finas en Even G2.
+- **it**: Nuovi temi Chiaro e Scuro con cambio immediato, vista a schede pulita, barra rapida delle città, pulsanti più comodi e grafica a linee sottili perfezionata su Even G2.
 
 ---
 
@@ -83,11 +93,11 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 ## 4. Reviewer Verification Steps
 
-1. **Daylight, Pressure & Air (1/4) & 12h Trend:** Open Page 1 (`1/4`) and verify localized city name, cloud cover (`雲量 0%` on clear sky), caffeine cutoff time, and pressure/AQI cue. Single-tap to open the `12h Baro & AQI` sub-view; tap or double-tap to return cleanly without exiting. Long-press refreshes data.
-2. **Focus & Auto-Break (2/4):** Scroll to Page 2 (`2/4`), verify `集中タイム` / `連続 0日` / `記録 0/3`, long-press while idle to cycle presets (`25/5` -> `50/10` -> `90/20`), tap to start/pause, and verify break-completion shows `"休憩完了 · 次の集中へ"` / `"Break done - Focus ready"`.
-3. **60s Breathing Reset (3/4):** Scroll to Page 3 (`3/4`), tap to start/pause, and verify breathing action words (`吸う` / `止める` / `吐く` in JA; `Inhale` / `Hold` / `Exhale` in EN) appear crisply on a single line while the character tile updates strictly on phase transitions (3 PNGs per 14s cycle).
-4. **Daily Log (4/4) & Root Exit:** Scroll to Page 4 (`4/4`), move the `>` cursor across Rows `0..4`, tap to log while keeping cursor position, long-press to undo (`[x]` → `[ ]` or `-1`), confirm `[+1]` remains visible on Coffee even after cutoff, and scroll past Row 0 / Row 4 to move to `3/4` or `1/4`. Double-tap on any root page (`1/4`..`4/4`) to confirm exit.
-5. **Companion UI & Official Glasses Widget (`Even App >= 2.5.0`):** Verify Clear Slate Dark contrast, zero broken/wrapped badges on mobile width, zero English leaks in Japanese mode, and Widget Card (`352×288`) + Expanded (`576×288`) rendering.
+1. **Companion Light & Dark Appearance & Tabbed Layout:** Toggle the top-right appearance button (`Auto` / `Light` / `Dark`) and verify immediate contrast-safe switching without flicker. Switch across the 4 tabs (`1. Light` .. `4. Log`) above the glasses preview and verify the active panel and G2 preview stay synchronized with comfortable `>= 44px` touch targets and zero horizontal overflow on `375px` mobile screens.
+2. **Daylight, Pressure & Air (1/4) & 12h Trend:** Open Page 1 (`1/4`) and verify Refined Optical Hairline framing (clean top hairlines and left accent bar on hero/alert states), localized city name, cloud cover (`雲量 0%` on clear sky), caffeine cutoff time, and pressure/AQI cue. Single-tap to open the `12h Baro & AQI` sub-view; tap or double-tap to return cleanly without exiting. Long-press refreshes data.
+3. **Focus & Auto-Break (2/4):** Scroll to Page 2 (`2/4`), verify the frameless floating focus ring, `集中タイム` / `連続 0日` / `記録 0/3`, long-press while idle to cycle presets (`25/5` -> `50/10` -> `90/20`), tap to start/pause, and verify break-completion shows `"休憩完了 · 次の集中へ"` / `"Break done - Focus ready"`.
+4. **60s Breathing Reset (3/4):** Scroll to Page 3 (`3/4`), tap to start/pause, and verify the frameless floating chibi character illustration updates strictly on phase transitions (3 images per 14s cycle) alongside single-line phase guidance (`吸う` / `止める` / `吐く` in JA; `Inhale` / `Hold` / `Exhale` in EN).
+5. **Daily Log (4/4), Quick City Rail & Official Widget (`Even App >= 2.5.0`):** Scroll to Page 4 (`4/4`), move the `>` cursor across Rows `0..4`, tap to log while keeping cursor position, long-press to undo (`[x]` → `[ ]` or `-1`), confirm `[+1]` remains visible on Coffee even after cutoff, and test quick city chip switching. Verify Widget Card (`352×288`) and Expanded (`576×288`) rendering with improved footer brightness (`4/3/2` hierarchy). Double-tap on any root page (`1/4`..`4/4`) to confirm exit.
 
 ---
 
@@ -104,7 +114,7 @@ npm run pack
 npm run dev
 npx --yes @evenrealities/evenhub-cli@0.3.1 qr --port 5173
 
-# 3. Upload v0.4.2 build to existing Even Hub Draft/App (manual CLI)
+# 3. Upload v0.5.0 build to existing Even Hub Draft/App (manual CLI)
 npx --yes @evenrealities/evenhub-cli@0.3.1 upload even-daylight-cue.ehpk \
-  -m "v0.4.2: Full 8-language localization & copy overhaul across G2 HUD, companion Clear Slate Dark UI, official widget, and store listings"
+  -m "v0.5.0: Adaptive Light & Dark companion UI, tabbed single-panel mobile IA, quick city presets, and Refined Optical Hairline on Even G2"
 ```

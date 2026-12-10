@@ -327,11 +327,18 @@ export function drawOpticalGraphic(
   }
 }
 
-function drawFrameBorder(ctx: CanvasRenderingContext2D, w: number, h: number, level = 3): void {
+/** Refined Optical Hairline: crisp 1px structural top rule (zero 4-sided box halation). */
+function drawTopHairline(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  level = 3,
+  lineWidth = 1
+): void {
   ctx.strokeStyle = gray(level);
-  ctx.lineWidth = 1;
+  ctx.lineWidth = lineWidth;
   ctx.beginPath();
-  ctx.roundRect(0.5, 0.5, w - 1, h - 1, 7);
+  ctx.moveTo(0, 0.5);
+  ctx.lineTo(w, 0.5);
   ctx.stroke();
 }
 
@@ -345,7 +352,7 @@ function drawSolarHorizonArc(
   syncingLabel?: string,
   cafLabel?: string
 ): void {
-  drawFrameBorder(ctx, w, h, 3);
+  drawTopHairline(ctx, w, 3, 1);
   const horizonY = h - 28;
   const leftX = 20;
   const rightX = w - 20;
@@ -505,35 +512,36 @@ function drawHeroCountdown(
   subText: string,
   accentLevel: number
 ): void {
-  drawFrameBorder(ctx, w, h, 4);
-  // Subtle left vertical optical accent bar
+  // Asymmetric L-frame: crisp top 1px hairline + left 3px luminous optical bar (zero 4-sided box)
+  drawTopHairline(ctx, w, 4, 1);
   ctx.fillStyle = gray(Math.max(8, Math.min(15, accentLevel)));
-  ctx.fillRect(8, 10, 4, h - 20);
+  ctx.fillRect(0, 2, 3, h - 4);
 
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
 
-  const maxW = w - 30;
+  const textX = 12;
+  const maxW = w - 16;
   if (topLabel) {
     ctx.fillStyle = gray(10);
     fitCanvasFontSize(ctx, topLabel, maxW, 12, 10, "bold");
-    ctx.fillText(topLabel, 20, 17, maxW);
+    ctx.fillText(topLabel, textX, 17, maxW);
 
     ctx.fillStyle = gray(15);
     fitCanvasFontSize(ctx, bigText, maxW, 28, 18, "bold");
-    ctx.fillText(bigText, 20, h * 0.52, maxW);
+    ctx.fillText(bigText, textX, h * 0.52, maxW);
 
     ctx.fillStyle = gray(9);
     fitCanvasFontSize(ctx, subText, maxW, 11.5, 9.5, "600");
-    ctx.fillText(subText, 20, h - 13, maxW);
+    ctx.fillText(subText, textX, h - 13, maxW);
   } else {
     ctx.fillStyle = gray(15);
     fitCanvasFontSize(ctx, bigText, maxW, 30, 18, "bold");
-    ctx.fillText(bigText, 20, h * 0.42, maxW);
+    ctx.fillText(bigText, textX, h * 0.42, maxW);
 
     ctx.fillStyle = gray(9);
     fitCanvasFontSize(ctx, subText, maxW, 12.5, 9.5, "600");
-    ctx.fillText(subText, 20, h * 0.78, maxW);
+    ctx.fillText(subText, textX, h * 0.78, maxW);
   }
   ctx.textBaseline = "alphabetic";
 }
@@ -550,9 +558,15 @@ function drawCompactBaroAqiPill(
 ): void {
   const isAlert = baro?.status === "DROP_ALERT";
   const isWatch = baro?.status === "WATCH";
-  drawFrameBorder(ctx, w, h, isAlert ? 8 : isWatch ? 6 : 4);
+  if (isAlert || isWatch) {
+    drawTopHairline(ctx, w, isAlert ? 8 : 5, 1.5);
+    ctx.fillStyle = gray(isAlert ? 14 : 10);
+    ctx.fillRect(0, 2, 3, h - 4);
+  } else {
+    drawTopHairline(ctx, w, 4, 1);
+  }
 
-  // Row 1: Pressure + 3h delta on left, high-contrast status badge on right
+  // Row 1: Pressure + 3h delta on left, high-contrast status badge (alert/watch) or borderless label (normal) on right
   const hpaStr = baro?.currentHpa != null ? `${baro.currentHpa.toFixed(1)} hPa` : "-- hPa";
   const deltaArrow =
     baro?.delta3h == null
@@ -567,7 +581,7 @@ function drawCompactBaroAqiPill(
   ctx.textAlign = "left";
   ctx.fillStyle = gray(15);
   ctx.font = "bold 16px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(hpaStr, 11, 21, 108);
+  ctx.fillText(hpaStr, 10, 21, 108);
 
   if (deltaArrow) {
     ctx.fillStyle = isAlert ? gray(15) : gray(11);
@@ -575,15 +589,14 @@ function drawCompactBaroAqiPill(
     ctx.fillText(deltaArrow.trim(), 114, 21, 66);
   }
 
-  // Inverted badge for DROP_ALERT / WATCH; bordered pill for STABLE / RISING
   const badgeText = baroBadgeText.slice(0, 12);
   ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
-  const measured = Math.min(88, Math.max(54, Math.ceil(ctx.measureText(badgeText).width) + 14));
-  const bx = w - measured - 9;
-  const by = 9;
-  const bh = 23;
 
   if (isAlert || isWatch) {
+    const measured = Math.min(88, Math.max(54, Math.ceil(ctx.measureText(badgeText).width) + 14));
+    const bx = w - measured - 6;
+    const by = 9;
+    const bh = 23;
     ctx.fillStyle = gray(isAlert ? 14 : 11);
     ctx.beginPath();
     ctx.roundRect(bx, by, measured, bh, 5);
@@ -592,14 +605,9 @@ function drawCompactBaroAqiPill(
     ctx.textAlign = "center";
     ctx.fillText(badgeText, bx + measured / 2, by + bh / 2 + 0.5, measured - 8);
   } else {
-    ctx.strokeStyle = gray(7);
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, measured, bh, 5);
-    ctx.stroke();
-    ctx.fillStyle = gray(12);
-    ctx.textAlign = "center";
-    ctx.fillText(badgeText, bx + measured / 2, by + bh / 2 + 0.5, measured - 8);
+    ctx.fillStyle = gray(11);
+    ctx.textAlign = "right";
+    ctx.fillText(badgeText, w - 8, 21, 92);
   }
 
   // Subtle horizontal divider
@@ -607,7 +615,7 @@ function drawCompactBaroAqiPill(
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(10, 41);
-  ctx.lineTo(w - 10, 41);
+  ctx.lineTo(w - 8, 41);
   ctx.stroke();
 
   // Row 2: AQI & PM2.5
@@ -617,18 +625,18 @@ function drawCompactBaroAqiPill(
   ctx.textAlign = "left";
   ctx.fillStyle = gray(13);
   ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(aqiStr, 11, 61, 162);
+  ctx.fillText(aqiStr, 10, 61, 162);
 
   ctx.textAlign = "right";
   ctx.fillStyle = gray(10);
   ctx.font = "12px monospace";
-  ctx.fillText(pmStr, w - 11, 61, 92);
+  ctx.fillText(pmStr, w - 8, 61, 92);
 
   // Row 3: Compact non-medical wellness cue
   ctx.textAlign = "left";
   ctx.fillStyle = gray(8);
-  fitCanvasFontSize(ctx, cueText, w - 22, 11.5, 9.5, "600");
-  ctx.fillText(cueText, 11, h - 15, w - 22);
+  fitCanvasFontSize(ctx, cueText, w - 18, 11.5, 9.5, "600");
+  ctx.fillText(cueText, 10, h - 15, w - 18);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -643,7 +651,12 @@ function drawBaroSparkline(
   nowLabel = "NOW",
   syncingLabel = "12h trend syncing..."
 ): void {
-  drawFrameBorder(ctx, w, h, baro?.status === "DROP_ALERT" ? 8 : 3);
+  const isDropAlert = baro?.status === "DROP_ALERT";
+  drawTopHairline(ctx, w, isDropAlert ? 8 : 3, isDropAlert ? 1.5 : 1);
+  if (isDropAlert) {
+    ctx.fillStyle = gray(14);
+    ctx.fillRect(0, 2, 3, h - 4);
+  }
 
   const curStr = baro?.currentHpa != null ? `${baro.currentHpa.toFixed(1)} hPa` : "-- hPa";
   const d3Str = `${delta3Label} ${formatSignedDelta(baro?.delta3h ?? null)}`;
@@ -736,7 +749,6 @@ function drawAqiRadialMeter(
   air: AirQualitySnapshot | null,
   tierText: string
 ): void {
-  drawFrameBorder(ctx, w, h, 3);
   const cx = w / 2;
   const cy = h - 38;
   const r = 68;
@@ -801,7 +813,6 @@ function drawFocusProgressRing(
   offHead: boolean
 ): void {
   const isBreak = sessionMode === "break";
-  drawFrameBorder(ctx, w, h, isBreak ? 7 : status === "running" ? 6 : 3);
   const cx = w / 2;
   const cy = h / 2;
   const r = Math.min(w, h) * 0.36;
@@ -877,7 +888,7 @@ function drawRhythmConstellation(
   streak: number,
   streakUnit: string
 ): void {
-  drawFrameBorder(ctx, w, h, 3);
+  drawTopHairline(ctx, w, 3, 1);
   const cy = h / 2;
   const xs = [44, 114, 184];
   const flags = [entry.morningDaylight, entry.caffeineCutoff, entry.focusBlock];
@@ -933,7 +944,7 @@ function drawVerticalConstellationWater(
   waterCups: number,
   waterGoal: number
 ): void {
-  drawFrameBorder(ctx, w, h, 3);
+  drawTopHairline(ctx, w, 3, 1);
   const cx = 25;
   const ys = [24, 54, 84];
   const flags = [entry.morningDaylight, entry.caffeineCutoff, entry.focusBlock];
@@ -1028,9 +1039,18 @@ function drawMiniSummaryDial(
   dropAlert: boolean,
   centerText?: string
 ): void {
-  drawFrameBorder(ctx, w, h, dropAlert ? 8 : 4);
   const cx = w / 2;
   const cy = h / 2;
+
+  if (dropAlert) {
+    ctx.strokeStyle = gray(10);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   ctx.strokeStyle = gray(4);
   ctx.lineWidth = 5;
@@ -1080,7 +1100,14 @@ function drawBreatheCharacter(
   phase: Breathe60Phase,
   status: Breathe60Status
 ): void {
-  drawFrameBorder(ctx, w, h, status === "running" ? 7 : 4);
+  if (status === "running") {
+    ctx.strokeStyle = gray(4);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(20, 1);
+    ctx.lineTo(w - 20, 1);
+    ctx.stroke();
+  }
 
   const isPaused = status === "paused";
   const isCompleted = status === "completed";
@@ -1349,7 +1376,6 @@ function drawEyeRestTarget(
   secondsLeft: number,
   secText?: string
 ): void {
-  drawFrameBorder(ctx, w, h, 5);
   const cx = w / 2;
   const cy = h / 2 - 4;
 
