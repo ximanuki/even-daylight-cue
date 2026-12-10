@@ -1,4 +1,9 @@
-import { detectDefaultCityPreset, findCityPreset, presetToLocation } from "./cities";
+import {
+  detectDefaultCityPreset,
+  findCityPreset,
+  getLocalizedLocationLabel,
+  presetToLocation,
+} from "./cities";
 import {
   computeConsecutiveStreak,
   createInitialCheckInStore,
@@ -91,6 +96,23 @@ export function syncWidgetLanguageKeys(lang: LanguageCode, storage?: StorageLike
     s.setItem(STORAGE_KEYS.widgetLblRise, t.widgetLblRise);
     s.setItem(STORAGE_KEYS.widgetLblSet, t.widgetLblSet);
     s.setItem(STORAGE_KEYS.widgetFoot, t.widgetFoot);
+    const savedLoc = readJson<Partial<ActiveLocation>>(STORAGE_KEYS.location, s);
+    if (savedLoc && typeof savedLoc.label === "string") {
+      const loc: ActiveLocation = {
+        source:
+          savedLoc.source === "geolocation" || savedLoc.source === "bridge" || savedLoc.source === "preset"
+            ? savedLoc.source
+            : "preset",
+        presetId: typeof savedLoc.presetId === "string" ? savedLoc.presetId : "tokyo",
+        label: savedLoc.label,
+        latitude: typeof savedLoc.latitude === "number" ? savedLoc.latitude : 35.6762,
+        longitude: typeof savedLoc.longitude === "number" ? savedLoc.longitude : 139.6503,
+      };
+      s.setItem(
+        STORAGE_KEYS.widgetCity,
+        getLocalizedLocationLabel(loc, lang, t.gpsCurrentLabel).slice(0, 24)
+      );
+    }
   } catch {
     // ignore storage errors in restricted webviews
   }
@@ -205,14 +227,21 @@ export function loadLocation(storage?: StorageLike | null): ActiveLocation {
   return presetToLocation(detectDefaultCityPreset());
 }
 
-export function saveLocation(loc: ActiveLocation, storage?: StorageLike | null): boolean {
+export function saveLocation(
+  loc: ActiveLocation,
+  storage?: StorageLike | null,
+  lang?: LanguageCode
+): boolean {
   const ok = writeJson(STORAGE_KEYS.location, loc, storage);
   const s = resolveStorage(storage);
   if (s) {
     try {
       s.setItem(STORAGE_KEYS.widgetLat, loc.latitude.toFixed(4));
       s.setItem(STORAGE_KEYS.widgetLon, loc.longitude.toFixed(4));
-      s.setItem(STORAGE_KEYS.widgetCity, loc.label.slice(0, 24));
+      const cityLabel = lang
+        ? getLocalizedLocationLabel(loc, lang, getStrings(lang).gpsCurrentLabel)
+        : loc.label;
+      s.setItem(STORAGE_KEYS.widgetCity, cityLabel.slice(0, 24));
     } catch {
       // Ignore storage quota errors for optional widget mirror keys
     }

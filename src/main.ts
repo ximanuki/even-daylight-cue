@@ -7,7 +7,14 @@ import {
   stopBreathe60,
   togglePauseBreathe60,
 } from "./breathe60";
-import { CITY_PRESETS, findCityPreset, makeLocationKey, presetToLocation } from "./cities";
+import {
+  CITY_PRESETS,
+  findCityPreset,
+  getLocalizedCityOptionLabel,
+  getLocalizedLocationLabel,
+  makeLocationKey,
+  presetToLocation,
+} from "./cities";
 import { computeCircadianSnapshot, formatLocalClock } from "./circadian";
 import {
   adjustWaterCups,
@@ -97,7 +104,6 @@ let breathe60: Breathe60State = createInactiveBreathe60();
 let baroDetailOpen = false;
 let postureCue: PostureCueState = createInitialPostureCueState();
 let isWearing = true;
-let launchSourceLabel = "";
 let isOffline = false;
 let isFetching = false;
 let statusBanner = "";
@@ -105,6 +111,7 @@ let bannerTimeout: ReturnType<typeof setTimeout> | null = null;
 let lastMirrorSignature = "";
 let selectedActionRow = 0;
 let qaNowOffsetMs = 0;
+let qaCloudCoverOverride: number | null = null;
 
 function appNowMs(): number {
   return Date.now() + qaNowOffsetMs;
@@ -118,6 +125,7 @@ const elBtnViewMode = document.getElementById("btnViewMode")!;
 const elHudMirrorLabel = document.getElementById("hudMirrorLabel")!;
 const elHudModeBadge = document.getElementById("hudModeBadge")!;
 const elHudStage = document.getElementById("hudStage")!;
+const elControlsDetailsSummary = document.getElementById("controlsDetailsSummary")!;
 const elControlsLabel = document.getElementById("controlsLabel")!;
 const elBtnPrevPage = document.getElementById("btnPrevPage")!;
 const elBtnTapAction = document.getElementById("btnTapAction")!;
@@ -178,7 +186,6 @@ const elCaffeineHint = document.getElementById("caffeineHint")!;
 const elChkAutoPause = document.getElementById("chkAutoPause") as HTMLInputElement;
 const elChkImuOptIn = document.getElementById("chkImuOptIn") as HTMLInputElement;
 const elBtnPreviewEyeRest = document.getElementById("btnPreviewEyeRest")!;
-const elLaunchSourceBadge = document.getElementById("launchSourceBadge")!;
 const elAttributionFooter = document.getElementById("attributionFooter")!;
 const elDisclaimerFooter = document.getElementById("disclaimerFooter")!;
 const elEventLog = document.getElementById("eventLog")!;
@@ -224,7 +231,12 @@ function syncImuLifecycle(): void {
 
 function getCurrentCircadian(nowMs = appNowMs()): CircadianSnapshot | null {
   const cache = getMatchingCache();
-  return cache ? computeCircadianSnapshot(cache.forecast, nowMs, prefs) : null;
+  if (!cache) return null;
+  const forecast =
+    qaCloudCoverOverride !== null
+      ? { ...cache.forecast, cloudCoverPct: qaCloudCoverOverride }
+      : cache.forecast;
+  return computeCircadianSnapshot(forecast, nowMs, prefs);
 }
 
 function pauseBreatheIfLeaving(nextPage: HudPage): void {
@@ -316,7 +328,7 @@ function handleDoubleTapAction(): void {
     breathe60 = togglePauseBreathe60(breathe60, appNowMs());
   }
   if (!hudController.isConnected) {
-    flashBanner("2x Exit -> G2 confirm dialog", 2200);
+    flashBanner(getStrings(prefs.language).bannerExitPreview, 2200);
   }
   void hudController.requestSystemExitConfirm();
 }
@@ -735,8 +747,7 @@ const hudController = new EvenHudController({
     renderAll();
   },
   onLaunchSource: (source) => {
-    launchSourceLabel = source;
-    elLaunchSourceBadge.textContent = `launch: ${source}`;
+    log(`Launch source: ${source}`);
   },
   onImuSample: (sample) => {
     if (
@@ -821,13 +832,26 @@ function renderCompanionOpticalMirror(frame: HudRenderFrame): void {
   }
 }
 
+function populateCityOptions(): void {
+  elCitySelect.innerHTML = "";
+  for (const city of CITY_PRESETS) {
+    const opt = document.createElement("option");
+    opt.value = city.id;
+    opt.textContent = getLocalizedCityOptionLabel(city, prefs.language);
+    elCitySelect.appendChild(opt);
+  }
+  elCitySelect.value = activeLocation.presetId;
+}
+
 function applyStaticLocalization(): void {
   const t = getStrings(prefs.language);
   document.documentElement.lang = prefs.language;
+  populateCityOptions();
   elAppTitle.textContent = t.appTitle;
   elAppSubtitle.textContent = t.appSubtitle;
   elBridgeStatus.textContent = hudController.isConnected ? t.bridgeConnected : t.bridgePreview;
   elHudMirrorLabel.textContent = t.hudMirrorLabel;
+  elControlsDetailsSummary.textContent = t.controlsDetailsSummary;
   elControlsLabel.textContent = t.controlsLabel;
   elBtnPrevPage.textContent = `▲ ${t.btnPrev}`;
   elBtnTapAction.textContent = `● ${t.btnTap}`;
@@ -888,9 +912,6 @@ function applyStaticLocalization(): void {
   elAttributionFooter.innerHTML = t.attributionHtml;
   elDisclaimerFooter.innerHTML = t.disclaimerFooterHtml;
   document.getElementById("logSummary")!.textContent = t.logSummary;
-  if (launchSourceLabel) {
-    elLaunchSourceBadge.textContent = `launch: ${launchSourceLabel}`;
-  }
 }
 
 function renderAll(): void {
@@ -899,8 +920,12 @@ function renderAll(): void {
   const t = getStrings(prefs.language);
   const overlay = activeOverlayMode();
   const cache = getMatchingCache();
-  const circadian = cache ? computeCircadianSnapshot(cache.forecast, nowMs, prefs) : null;
-  const barometric = cache ? computeBarometricSnapshot(cache.forecast) : null;
+  const effectiveForecast =
+    cache && qaCloudCoverOverride !== null
+      ? { ...cache.forecast, cloudCoverPct: qaCloudCoverOverride }
+      : cache?.forecast ?? null;
+  const circadian = effectiveForecast ? computeCircadianSnapshot(effectiveForecast, nowMs, prefs) : null;
+  const barometric = effectiveForecast ? computeBarometricSnapshot(effectiveForecast) : null;
   const airQuality = cache ? computeAirQualitySnapshot(cache.airQuality) : null;
 
   // 1. Build & push Even G2 optical HUD frame
@@ -955,7 +980,11 @@ function renderAll(): void {
       : activeLocation.source === "geolocation"
         ? t.sourceGps
         : t.sourcePreset;
-  elLocationSummary.textContent = `${sourceLabel}: ${activeLocation.label} (${activeLocation.latitude.toFixed(2)}, ${activeLocation.longitude.toFixed(2)})`;
+  const localizedLocName = getLocalizedLocationLabel(activeLocation, prefs.language, t.gpsCurrentLabel);
+  const isCjkLang = prefs.language === "ja" || prefs.language === "zh" || prefs.language === "ko";
+  elLocationSummary.textContent = isCjkLang
+    ? `${localizedLocName}（${sourceLabel}）`
+    : `${localizedLocName} (${sourceLabel})`;
 
   if (isFetching) {
     elFreshnessSummary.textContent = t.syncRefreshing;
@@ -987,7 +1016,7 @@ function renderAll(): void {
     elMetricDeepWork.textContent = `${formatLocalClock(circadian.morningEndMs, circadian.utcOffsetSeconds)}–${formatLocalClock(circadian.deepWorkEndMs, circadian.utcOffsetSeconds)}`;
     const cutoffClock = formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds);
     elMetricCaffeine.textContent = circadian.isPastCaffeineCutoff
-      ? `${cutoffClock}〜 (${t.hudCafPast})`
+      ? t.companionCafAfter(cutoffClock)
       : `${cutoffClock} (${t.hudCafIn(formatDurationHm(circadian.caffeineCountdownMs, prefs.language))})`;
     document.getElementById("chkCaffeineText")!.textContent = t.chkCaffeineWithTime(cutoffClock);
     elMetricSolarLabel.textContent =
@@ -998,7 +1027,7 @@ function renderAll(): void {
         : formatLocalClock(circadian.nextSunriseMs, circadian.utcOffsetSeconds);
     elMetricSolar.textContent = `${solarClock} (${formatDurationHm(circadian.solarCountdownMs, prefs.language)})`;
   } else {
-    elCircadianPhaseBadge.textContent = isOffline ? "OFFLINE" : "SYNCING";
+    elCircadianPhaseBadge.textContent = isOffline ? t.badgeOffline : t.badgeSyncing;
     elCircadianCountdown.textContent = "--";
     elCircadianGuidance.textContent = t.syncWaiting;
   }
@@ -1016,11 +1045,25 @@ function renderAll(): void {
             : "");
     elPressureCurrent.textContent =
       barometric.currentHpa !== null ? `${barometric.currentHpa.toFixed(1)} hPa` : "-- hPa";
-    elPressureDeltas.textContent = t.companionPressureDeltas(
+    const [d3Part, d6Part] = t.companionPressureDeltaParts(
       formatSignedDelta(barometric.delta3h),
       formatSignedDelta(barometric.delta6h)
     );
+    elPressureDeltas.innerHTML = "";
+    const s3 = document.createElement("span");
+    s3.className = "nowrap";
+    s3.textContent = d3Part;
+    const s6 = document.createElement("span");
+    s6.className = "nowrap";
+    s6.textContent = d6Part;
+    elPressureDeltas.append(s3, document.createTextNode(" / "), s6);
     elPressureCue.textContent = t.hudPressureCue[barometric.status];
+  } else {
+    elPressureStatusBadge.textContent = "--";
+    elPressureStatusBadge.className = "badge";
+    elPressureCurrent.textContent = "-- hPa";
+    elPressureDeltas.textContent = t.companionPressureDeltas("--", "--");
+    elPressureCue.textContent = t.syncWaiting;
   }
 
   if (airQuality) {
@@ -1029,8 +1072,12 @@ function renderAll(): void {
         ? `AQI ${airQuality.usAqi} (${t.hudAqiTier[airQuality.tier]})`
         : "AQI --";
     elAirPm25.textContent =
-      airQuality.pm25 !== null ? `PM2.5 ${airQuality.pm25.toFixed(1)} µg/m³` : "PM2.5 -- µg/m³";
+      airQuality.pm25 !== null ? `PM2.5 ${airQuality.pm25.toFixed(1)} µg/m³` : "PM2.5 --";
     elAirCue.textContent = t.hudAqiCue[airQuality.tier];
+  } else {
+    elAirAqi.textContent = "AQI --";
+    elAirPm25.textContent = "PM2.5 --";
+    elAirCue.textContent = t.hudAqiCue.UNAVAILABLE;
   }
 
   // Card 2: Focus & Auto-Break + 60s Breathe
@@ -1048,7 +1095,9 @@ function renderAll(): void {
   elFocusStatusBadge.textContent =
     !isWearing && focusTimer.pausedByRemove
       ? t.hudWearingOff
-      : focusTimer.status.toUpperCase();
+      : focusTimer.sessionMode === "break" && focusTimer.status === "running"
+        ? t.hudBreakModeShort
+        : t.focusStatusLabel[focusTimer.status];
   elFocusStatusBadge.className =
     "badge " +
     (focusTimer.status === "running"
@@ -1078,6 +1127,7 @@ function renderAll(): void {
   elBreatheClock.textContent = bTotalMMSS;
   elBreathePhaseBadge.textContent = t.hudBreathePhaseSub(
     bIcon,
+    bSnap.phase,
     formatSeconds(bSnap.phaseSecondsLeft, prefs.language),
     bSnap.status
   );
@@ -1088,8 +1138,7 @@ function renderAll(): void {
   );
   elBreatheCueText.textContent =
     bSnap.status === "completed" ? t.hudBreatheDone : t.hudBreatheCalmCue;
-  elBreatheStatusBadge.textContent =
-    bSnap.status === "inactive" ? "READY" : bSnap.status.toUpperCase();
+  elBreatheStatusBadge.textContent = t.breatheStatusLabel[bSnap.status];
   elBreatheStatusBadge.className =
     "badge " +
     (bSnap.status === "running"
@@ -1128,13 +1177,22 @@ function renderAll(): void {
 
   // Hydration card
   const waterPct = Math.min(100, Math.round((entry.waterCups / Math.max(1, prefs.waterGoalCups)) * 100));
+  const waterGoalReached = entry.waterCups >= prefs.waterGoalCups;
   elWaterCountBadge.textContent = `${entry.waterCups} / ${prefs.waterGoalCups}`;
   elWaterProgressFill.style.width = `${waterPct}%`;
   const baroDropping = barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH";
-  elHydrationHint.hidden = !baroDropping;
-  if (baroDropping) {
+  if (waterGoalReached) {
+    elHydrationHint.hidden = false;
+    elHydrationHint.textContent = baroDropping
+      ? t.hydrationGoalReachedDropHint
+      : t.hydrationGoalReachedHint;
+    elHydrationHint.className = "counter-hint ok";
+  } else if (baroDropping) {
+    elHydrationHint.hidden = false;
     elHydrationHint.textContent = t.hydrationDropHint;
     elHydrationHint.className = "counter-hint warn";
+  } else {
+    elHydrationHint.hidden = true;
   }
 
   // Caffeine card
@@ -1155,7 +1213,8 @@ function renderAll(): void {
 async function refreshEnvironment(userInitiated: boolean): Promise<void> {
   if (isFetching) return;
   isFetching = true;
-  if (userInitiated) flashBanner("Syncing Open-Meteo...", 1800);
+  const t = getStrings(prefs.language);
+  if (userInitiated) flashBanner(t.syncRefreshing, 1800);
   renderAll();
 
   try {
@@ -1166,11 +1225,11 @@ async function refreshEnvironment(userInitiated: boolean): Promise<void> {
     log(
       `Synced ${fresh.locationLabel}: cloud=${fresh.forecast.cloudCoverPct}% p=${fresh.forecast.surfacePressureHpa ?? "--"}hPa aqi=${fresh.airQuality?.usAqi ?? "--"}`
     );
-    if (userInitiated) flashBanner("Updated", 1600);
+    if (userInitiated) flashBanner(getStrings(prefs.language).toastUpdated, 1600);
   } catch (err) {
     isOffline = true;
     log(`Open-Meteo fetch failed (using cache if available): ${String(err)}`);
-    if (userInitiated) flashBanner("Offline - cached", 2400);
+    if (userInitiated) flashBanner(getStrings(prefs.language).toastOfflineCached, 2400);
   } finally {
     isFetching = false;
     renderAll();
@@ -1184,11 +1243,11 @@ async function detectLiveLocation(explicitRequest: boolean): Promise<void> {
       activeLocation = {
         source: "bridge",
         presetId: activeLocation.presetId,
-        label: "Current GPS",
+        label: getStrings(prefs.language).gpsCurrentLabel,
         latitude: appLoc.latitude,
         longitude: appLoc.longitude,
       };
-      saveLocation(activeLocation);
+      saveLocation(activeLocation, undefined, prefs.language);
       log(`Even App location acquired (${appLoc.latitude.toFixed(3)}, ${appLoc.longitude.toFixed(3)}).`);
       await refreshEnvironment(explicitRequest);
       return;
@@ -1196,7 +1255,7 @@ async function detectLiveLocation(explicitRequest: boolean): Promise<void> {
   }
 
   if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-    if (explicitRequest) flashBanner("Geolocation unavailable");
+    if (explicitRequest) flashBanner(getStrings(prefs.language).toastGpsUnavailable);
     return;
   }
 
@@ -1206,31 +1265,24 @@ async function detectLiveLocation(explicitRequest: boolean): Promise<void> {
       activeLocation = {
         source: "geolocation",
         presetId: activeLocation.presetId,
-        label: "Local GPS",
+        label: getStrings(prefs.language).gpsLocalLabel,
         latitude,
         longitude,
       };
-      saveLocation(activeLocation);
+      saveLocation(activeLocation, undefined, prefs.language);
       log(`Browser GPS acquired (${latitude.toFixed(3)}, ${longitude.toFixed(3)}).`);
       void refreshEnvironment(explicitRequest);
     },
     (err) => {
       log(`Geolocation skipped (${err.message}); staying on ${activeLocation.label}.`);
-      if (explicitRequest) flashBanner("GPS declined - using preset");
+      if (explicitRequest) flashBanner(getStrings(prefs.language).toastGpsDeclined);
     },
     { enableHighAccuracy: false, timeout: 6000, maximumAge: 15 * 60_000 }
   );
 }
 
 function populateControls(): void {
-  elCitySelect.innerHTML = "";
-  for (const city of CITY_PRESETS) {
-    const opt = document.createElement("option");
-    opt.value = city.id;
-    opt.textContent = `${city.name} (${city.region})`;
-    elCitySelect.appendChild(opt);
-  }
-  elCitySelect.value = activeLocation.presetId;
+  populateCityOptions();
 
   elLangSelect.innerHTML = "";
   for (const code of SUPPORTED_LANGUAGES) {
@@ -1279,7 +1331,7 @@ function bindDomEvents(): void {
   elCitySelect.onchange = () => {
     const preset = findCityPreset(elCitySelect.value);
     activeLocation = presetToLocation(preset);
-    saveLocation(activeLocation);
+    saveLocation(activeLocation, undefined, prefs.language);
     log(`Switched to preset city: ${preset.name}`);
     void refreshEnvironment(true);
   };
@@ -1395,6 +1447,10 @@ async function boot(): Promise<void> {
       if (Number.isFinite(parsed)) {
         qaNowOffsetMs = parsed - Date.now();
       }
+    }
+    const qCloud = qp.get("cloud");
+    if (qCloud !== null && /^\d{1,3}$/.test(qCloud)) {
+      qaCloudCoverOverride = Math.max(0, Math.min(100, Number(qCloud)));
     }
     const qLang = qp.get("lang");
     if (isSupportedLanguage(qLang)) {

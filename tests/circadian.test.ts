@@ -159,4 +159,26 @@ describe("computeCircadianSnapshot", () => {
     expect(formatDurationCompact(42 * MIN)).toBe("42m");
     expect(formatDurationCompact(2 * HOUR + 5 * MIN)).toBe("2h 05m");
   });
+
+  it("normalizes multi-day solar offsets (stale offline cache >24h or future forecast date) so countdowns never exceed 24h", () => {
+    // Forecast is for Dec 7-9; nowMs is Dec 11 10:00 JST (+3 days offline stale cache)
+    const forecast = makeForecast();
+    const staleNowMs = jstMidnightMs + 3 * 24 * HOUR + 10 * HOUR;
+    const staleSnap = computeCircadianSnapshot(forecast, staleNowMs);
+    expect(staleSnap.phase).toBe("DEEP_WORK_PEAK");
+    expect(staleSnap.phaseCountdownMs).toBeLessThan(24 * HOUR);
+    expect(staleSnap.solarCountdownMs).toBeLessThan(24 * HOUR);
+
+    // Forecast is for Dec 10-12; nowMs is Dec 8 16:45 JST (reproduces the v0.4.1 37h54m scenario)
+    const futureForecast = makeForecast({
+      dailySunriseSec: forecast.dailySunriseSec.map((s) => s + 3 * 86400),
+      dailySunsetSec: forecast.dailySunsetSec.map((s) => s + 3 * 86400),
+    });
+    const pastNowMs = jstMidnightMs + 16 * HOUR + 45 * MIN;
+    const pastSnap = computeCircadianSnapshot(futureForecast, pastNowMs);
+    expect(pastSnap.isPostSunsetWindDown).toBe(true);
+    expect(pastSnap.phaseCountdownMs).toBeLessThan(24 * HOUR);
+    expect(pastSnap.solarCountdownMs).toBeLessThan(24 * HOUR);
+    expect(formatDurationCompact(pastSnap.phaseCountdownMs)).toBe("13h 53m");
+  });
 });

@@ -80,7 +80,7 @@
         "yPosition": 42,
         "width": 408,
         "height": 202,
-        "content": "Cloud: 42% | UV 1.8\nBaro: 1012.4 hPa\nRise: 2026-12-08T06:38\nSet: 2026-12-08T16:27\nInfo wellness cue only",
+        "content": "Cloud: 42% | UV 1.8\nBaro: 1012.4 hPa\nRise: 2026-12-08T06:38\nSet: 2026-12-08T16:27",
         "textColor": 4,
         "isEventCapture": 1
       },

@@ -59,8 +59,8 @@ describe("v0.4.0 Q1 Option A: Flat 4-Page Circular Architecture & Context-Sensit
     // 1/4 Condition
     const p1Ja = buildHudRenderFrame({ ...createBaseFrameInput(t0, "ja"), page: 0, overlay: "none" });
     expect(p1Ja.header).toContain("1/4");
-    expect(p1Ja.footer).toContain("[長押] 更新");
-    expect(p1Ja.footer).toContain("[2x] 終了");
+    expect(p1Ja.footer).toContain("[長押し]更新");
+    expect(p1Ja.footer).toContain("[2回]終了");
 
     // 2/4 Focus Idle vs Running vs Paused vs Break
     const idleTimer = createInitialFocusTimer(25);
@@ -72,7 +72,7 @@ describe("v0.4.0 Q1 Option A: Flat 4-Page Circular Architecture & Context-Sensit
     });
     expect(p2Idle.header).toContain("2/4");
     expect(p2Idle.footer).toBe(getStrings("ja").hudFooterP2Idle);
-    expect(p2Idle.footer).toContain("時間切替");
+    expect(p2Idle.footer).toContain("長さ変更");
 
     const runningTimer = startOrResumeTimer(idleTimer, t0);
     const p2Running = buildHudRenderFrame({
@@ -82,7 +82,8 @@ describe("v0.4.0 Q1 Option A: Flat 4-Page Circular Architecture & Context-Sensit
       focusTimer: runningTimer,
     });
     expect(p2Running.footer).toBe(getStrings("ja").hudFooterP2Running);
-    expect(p2Running.footer).toContain("リセット");
+    expect(p2Running.footer).toContain("一時停止");
+    expect(p2Running.footer).toContain("戻す");
 
     const pausedTimer = pauseTimer(runningTimer, t0 + 10_000, false);
     const p2Paused = buildHudRenderFrame({
@@ -93,7 +94,7 @@ describe("v0.4.0 Q1 Option A: Flat 4-Page Circular Architecture & Context-Sensit
     });
     expect(p2Paused.footer).toBe(getStrings("ja").hudFooterP2Paused);
     expect(p2Paused.footer).toContain("再開");
-    expect(p2Paused.footer).toContain("リセット");
+    expect(p2Paused.footer).toContain("戻す");
 
     // In-break also uses Reset footer (not Preset Cycle)
     const breakTimer = reconcileTimer(runningTimer, t0 + 26 * 60_000).state;
@@ -115,7 +116,8 @@ describe("v0.4.0 Q1 Option A: Flat 4-Page Circular Architecture & Context-Sensit
     });
     expect(p3Idle.header).toContain("3/4");
     expect(p3Idle.footer).toBe(getStrings("ja").hudFooterBreatheIdle);
-    expect(p3Idle.textBoxes.find((b) => b.containerName === "br_sub")?.content).toBe("← 4秒 · 待機");
+    expect(p3Idle.textBoxes.find((b) => b.containerName === "br_sub")?.content).toContain("吸う");
+    expect(p3Idle.textBoxes.find((b) => b.containerName === "br_sub")?.content).toContain("4秒");
     expect(p3Idle.textBoxes.find((b) => b.containerName === "br_text")?.content).toContain("01:00");
 
     const p3Run = buildHudRenderFrame({
@@ -358,13 +360,16 @@ describe("v0.4.0 Q2 Option A: Zero-Lag Breathing BLE Sync & Single-Source Counte
       expect(brText).toContain("サイクル");
 
       if (sec === 0) {
-        expect(brSub).toBe("← あと 4秒");
+        expect(brSub).toContain("4秒");
+        expect(brSub).toMatch(/吸う|吸って/);
         expect(brText).toContain("残り 01:00 · サイクル 1/4");
       } else if (sec === 4) {
-        expect(brSub).toBe("◎ あと 4秒");
+        expect(brSub).toContain("4秒");
+        expect(brSub).toMatch(/止める|止めて/);
         expect(brText).toContain("残り 00:56 · サイクル 1/4");
       } else if (sec === 8) {
-        expect(brSub).toBe("→ あと 6秒");
+        expect(brSub).toContain("6秒");
+        expect(brSub).toMatch(/吐く|吐いて/);
         expect(brText).toContain("残り 00:52 · サイクル 1/4");
       }
 
@@ -402,8 +407,8 @@ describe("v0.4.0 Q2 Option A: Zero-Lag Breathing BLE Sync & Single-Source Counte
     });
     const brSub = frame.textBoxes.find((b) => b.containerName === "br_sub")?.content ?? "";
     const brText = frame.textBoxes.find((b) => b.containerName === "br_text")?.content ?? "";
-    expect(brSub).toBe("→ 6s");
-    expect(brText).toContain("← 4s > ◎ 4s > [→ 6s]");
+    expect(brSub).toBe("→ Exhale 6s");
+    expect(brText).toContain("← In 4s · ◎ Hold 4s · [→ Out 6s]");
     expect(brText).toContain("Left 00:52 · Cycle 1/4");
   });
 });

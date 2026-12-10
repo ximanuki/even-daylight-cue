@@ -1,4 +1,5 @@
 import { getBreathe60Snapshot } from "./breathe60";
+import { getLocalizedLocationLabel } from "./cities";
 import { formatLocalClock } from "./circadian";
 import {
   countCheckedItems,
@@ -311,7 +312,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
 
   const t = getStrings(language);
   const clock = formatClock(nowMs, circadian?.utcOffsetSeconds);
-  const loc = truncateUtf8(location.label, 14);
+  const loc = truncateUtf8(getLocalizedLocationLabel(location, language, t.gpsCurrentLabel), 18);
   const todayKey = toLocalDateKey(nowMs);
   const todayEntry = getTodayEntry(checkInStore, todayKey);
   const checkedCount = countCheckedItems(todayEntry);
@@ -334,8 +335,9 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         ? `P:${timerMMSS}`
         : "";
   const staleTag =
-    isOffline || (fetchedAtMs !== null && nowMs - fetchedAtMs > 25 * 60_000) ? " [CACHED]" : "";
-  const streakUnit = language === "ja" ? "日" : language === "zh" ? "天" : language === "ko" ? "일" : "d";
+    isOffline || (fetchedAtMs !== null && nowMs - fetchedAtMs > 25 * 60_000)
+      ? ` ${t.hudCachedTag}`
+      : "";
   const breakMins = getBreakMinutesForPreset(focusTimer.presetMinutes);
 
   const textBoxes: HudTextBoxSpec[] = [];
@@ -440,7 +442,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       })
     );
 
-    const tierText = airQuality ? t.hudAqiTier[airQuality.tier] : "N/A";
+    const tierText = airQuality ? t.hudAqiTier[airQuality.tier] : t.hudAqiTier.UNAVAILABLE;
     const aqiKey = `aqi:${airQuality?.usAqi ?? -1}:${airQuality?.pm25 ?? -1}:${tierText}`;
     imageBoxes.push(
       makeTile(3, "bd_aqi", 336, 38, 3, aqiKey, {
@@ -513,7 +515,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         0,
         44,
         2,
-        `dial:${Math.round(solarT * 20)}:${focusStep2Pct}:${focusTimer.status}:${dropAlert ? 1 : 0}`,
+        `dial:${language}:${Math.round(solarT * 20)}:${focusStep2Pct}:${focusTimer.status}:${dropAlert ? 1 : 0}`,
         {
           kind: "miniDial",
           width: 144,
@@ -522,13 +524,16 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
           focusProgress01,
           focusRunning: focusTimer.status === "running",
           dropAlert,
+          centerText: sanitizeForGlasses(
+            dropAlert ? t.hudDialDrop : focusTimer.status === "running" ? t.hudDialRun : t.hudDialCue
+          ),
         }
       )
     );
 
     const lightLine = circadian
       ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
-      : "Syncing...";
+      : t.syncWaiting;
     const guardLine =
       barometric && barometric.currentHpa !== null
         ? `${barometric.currentHpa.toFixed(1)}hPa (${formatSignedDelta(barometric.delta3h)}/${formatHours(3, language)} ${t.hudPressureStatus[barometric.status]})`
@@ -610,11 +615,17 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
           circadian,
           nowMs,
           cloudLabel: sanitizeForGlasses(t.hudCloudLabel),
+          syncingLabel: sanitizeForGlasses(t.hudSolarSyncing),
+          cafLabel: circadian
+            ? sanitizeForGlasses(
+                t.hudArcCafLabel(formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds))
+              )
+            : undefined,
         }
       )
     );
 
-    const heroTop = circadian ? getLocalizedPhaseLabel(circadian, language) : location.label;
+    const heroTop = circadian ? getLocalizedPhaseLabel(circadian, language) : loc;
     const heroBig = circadian ? formatDurationHm(circadian.phaseCountdownMs, language) : "--";
     const heroSub = circadian
       ? circadian.isPastCaffeineCutoff
@@ -772,7 +783,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             ? t.hudWearingOff
             : imuActive
               ? t.hudImuActive
-              : `${t.hudWaterShort} ${todayEntry.waterCups}/${waterGoalCups} | ${checkInStore.streak}${streakUnit}`,
+              : `${t.hudWaterShort} ${todayEntry.waterCups}/${waterGoalCups} | ${t.hudStreakShort(checkInStore.streak)}`,
         ];
 
     textBoxes.push({
@@ -794,7 +805,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
 
     const metaLines: string[] = [
       formatPresetCycle(focusTimer.presetMinutes, breakMins, language),
-      offHead ? t.hudWearingOff : imuActive ? t.hudImuActive : `${t.hudConstellationLabel} ${checkedCount}/3`,
+      offHead ? t.hudWearingOff : imuActive ? t.hudImuActive : `${t.hudP2LogLabel} ${checkedCount}/3`,
     ];
     textBoxes.push({
       containerID: 4,
@@ -842,7 +853,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             : snap.phase;
     const phaseLabel =
       snap.status === "completed"
-        ? "DONE"
+        ? t.breatheStatusLabel.completed
         : snap.phase === "inhale"
           ? t.hudBreatheInhaleShort
           : snap.phase === "hold"
@@ -850,22 +861,25 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             : t.hudBreatheExhaleShort;
     const phaseIcon = snap.phase === "inhale" ? "←" : snap.phase === "hold" ? "◎" : "→";
 
-    const inh = `← ${formatSeconds(4, language)}`;
-    const hld = `◎ ${formatSeconds(4, language)}`;
-    const exh = `→ ${formatSeconds(6, language)}`;
+    const isCjk = language === "ja" || language === "zh" || language === "ko";
+    const sp = isCjk ? "" : " ";
+    const inh = `← ${t.hudBreatheInhaleShort}${sp}${formatSeconds(4, language)}`;
+    const hld = `◎ ${t.hudBreatheHoldShort}${sp}${formatSeconds(4, language)}`;
+    const exh = `→ ${t.hudBreatheExhaleShort}${sp}${formatSeconds(6, language)}`;
     const rhythmLine =
       snap.status === "completed"
         ? t.hudBreatheDone
         : snap.phase === "inhale"
-          ? `[${inh}] > ${hld} > ${exh}`
+          ? `[${inh}] · ${hld} · ${exh}`
           : snap.phase === "hold"
-            ? `${inh} > [${hld}] > ${exh}`
-            : `${inh} > ${hld} > [${exh}]`;
+            ? `${inh} · [${hld}] · ${exh}`
+            : `${inh} · ${hld} · [${exh}]`;
 
     const totalMMSS = formatCountdownMMSS(snap.totalRemainingMs);
     const overallLine = t.hudBreatheOverall(totalMMSS, snap.cycleNumber, snap.totalCycles);
     const phaseSubLine = t.hudBreathePhaseSub(
       phaseIcon,
+      snap.phase,
       formatSeconds(snap.phaseSecondsLeft, language),
       snap.status
     );

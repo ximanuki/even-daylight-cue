@@ -106,6 +106,8 @@ export type OpticalGraphicSpec =
       circadian: CircadianSnapshot | null;
       nowMs: number;
       cloudLabel?: string;
+      syncingLabel?: string;
+      cafLabel?: string;
     }
   | {
       kind: "heroCountdown";
@@ -181,6 +183,7 @@ export type OpticalGraphicSpec =
       focusProgress01: number;
       focusRunning: boolean;
       dropAlert: boolean;
+      centerText?: string;
     }
   | {
       kind: "breatheRing";
@@ -233,7 +236,16 @@ export function drawOpticalGraphic(
 
   switch (spec.kind) {
     case "solarArc":
-      drawSolarHorizonArc(ctx, w, h, spec.circadian, spec.nowMs, spec.cloudLabel);
+      drawSolarHorizonArc(
+        ctx,
+        w,
+        h,
+        spec.circadian,
+        spec.nowMs,
+        spec.cloudLabel,
+        spec.syncingLabel,
+        spec.cafLabel
+      );
       break;
     case "heroCountdown":
       drawHeroCountdown(ctx, w, h, spec.topLabel, spec.bigText, spec.subText, spec.accentLevel);
@@ -302,7 +314,8 @@ export function drawOpticalGraphic(
         spec.solarProgress01,
         spec.focusProgress01,
         spec.focusRunning,
-        spec.dropAlert
+        spec.dropAlert,
+        spec.centerText
       );
       break;
     case "breatheRing":
@@ -328,7 +341,9 @@ function drawSolarHorizonArc(
   h: number,
   circadian: CircadianSnapshot | null,
   nowMs: number,
-  cloudLabel?: string
+  cloudLabel?: string,
+  syncingLabel?: string,
+  cafLabel?: string
 ): void {
   drawFrameBorder(ctx, w, h, 3);
   const horizonY = h - 28;
@@ -391,10 +406,11 @@ function drawSolarHorizonArc(
   ctx.stroke();
 
   if (!circadian) {
+    const syncText = syncingLabel ?? "Solar data syncing...";
     ctx.fillStyle = gray(8);
-    ctx.font = "13px monospace";
+    fitCanvasFontSize(ctx, syncText, w - 24, 12.5, 9.5, "600");
     ctx.textAlign = "center";
-    ctx.fillText("SOLAR ARC SYNCING...", w / 2, horizonY - 34);
+    ctx.fillText(syncText, w / 2, horizonY - 34, w - 24);
     return;
   }
 
@@ -461,19 +477,22 @@ function drawSolarHorizonArc(
     ctx.stroke();
   }
 
-  // Sunrise / CAF / Sunset clock labels along bottom
+  // Sunrise / Caffeine cutoff / Sunset clock labels along bottom
   const riseClk = formatLocalClock(circadian.sunriseMs, circadian.utcOffsetSeconds);
   const setClk = formatLocalClock(circadian.sunsetMs, circadian.utcOffsetSeconds);
   const cafClk = formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds);
+  const cafText = cafLabel ?? cafClk;
   ctx.fillStyle = gray(10);
   ctx.font = "bold 11.5px monospace";
   ctx.textAlign = "left";
   ctx.fillText(riseClk, 10, h - 8);
   ctx.textAlign = "center";
   ctx.fillStyle = gray(8);
-  ctx.fillText(`CAF ~${cafClk}`, w / 2, h - 8);
+  fitCanvasFontSize(ctx, cafText, w - 110, 11, 9, "bold");
+  ctx.fillText(cafText, w / 2, h - 8, w - 110);
   ctx.textAlign = "right";
   ctx.fillStyle = gray(10);
+  ctx.font = "bold 11.5px monospace";
   ctx.fillText(setClk, w - 10, h - 8);
 }
 
@@ -608,7 +627,7 @@ function drawCompactBaroAqiPill(
   // Row 3: Compact non-medical wellness cue
   ctx.textAlign = "left";
   ctx.fillStyle = gray(8);
-  ctx.font = "11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+  fitCanvasFontSize(ctx, cueText, w - 22, 11.5, 9.5, "600");
   ctx.fillText(cueText, 11, h - 15, w - 22);
   ctx.textBaseline = "alphabetic";
 }
@@ -1006,7 +1025,8 @@ function drawMiniSummaryDial(
   solarProgress01: number,
   focusProgress01: number,
   focusRunning: boolean,
-  dropAlert: boolean
+  dropAlert: boolean,
+  centerText?: string
 ): void {
   drawFrameBorder(ctx, w, h, dropAlert ? 8 : 4);
   const cx = w / 2;
@@ -1038,11 +1058,12 @@ function drawMiniSummaryDial(
     ctx.stroke();
   }
 
+  const label = centerText ?? (dropAlert ? "DROP!" : focusRunning ? "RUN" : "CUE");
   ctx.fillStyle = gray(14);
-  ctx.font = "bold 14px monospace";
+  fitCanvasFontSize(ctx, label, 54, 13.5, 9.5, "bold");
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(dropAlert ? "DROP!" : focusRunning ? "RUN" : "CUE", cx, cy);
+  ctx.fillText(label, cx, cy, 54);
   ctx.textBaseline = "alphabetic";
 }
 

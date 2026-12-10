@@ -114,7 +114,19 @@ export function selectSolarDay(
   }
 
   if (activeIdx === -1) {
-    // Current time is before the first sunrise in the array
+    // If nowMs is >= 24h earlier than the first cached solar day (e.g. clock offset or multi-day shift),
+    // roll the solar day back in whole 24h steps so sunrise/sunset align with nowMs's day (< 24h countdown).
+    if (pairs[0].sunriseMs - nowMs >= DAY_MS) {
+      const shiftDays = Math.floor((nowMs - pairs[0].sunriseMs) / DAY_MS);
+      const sunriseMs = pairs[0].sunriseMs + shiftDays * DAY_MS;
+      const sunsetMs = pairs[0].sunsetMs + shiftDays * DAY_MS;
+      return {
+        sunriseMs,
+        sunsetMs,
+        nextSunriseMs: sunriseMs + DAY_MS,
+      };
+    }
+    // Current time is within <24h before the first sunrise in the array (pre-dawn)
     return {
       sunriseMs: pairs[0].sunriseMs,
       sunsetMs: pairs[0].sunsetMs,
@@ -123,6 +135,18 @@ export function selectSolarDay(
   }
 
   const current = pairs[activeIdx];
+  if (activeIdx === pairs.length - 1 && nowMs - current.sunriseMs >= DAY_MS) {
+    // Stale offline cache (>24h past the latest cached solar day): roll forward in whole 24h steps
+    const shiftDays = Math.floor((nowMs - current.sunriseMs) / DAY_MS);
+    const sunriseMs = current.sunriseMs + shiftDays * DAY_MS;
+    const sunsetMs = current.sunsetMs + shiftDays * DAY_MS;
+    return {
+      sunriseMs,
+      sunsetMs,
+      nextSunriseMs: sunriseMs + DAY_MS,
+    };
+  }
+
   const nextSunriseMs =
     activeIdx + 1 < pairs.length
       ? pairs[activeIdx + 1].sunriseMs

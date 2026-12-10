@@ -81,9 +81,9 @@ describe("v0.4.1 Page 4/4 Virtual List (TextContainer), Long-Press Undo & Bounda
     const lines = box!.content.split("\n");
     expect(lines).toHaveLength(5);
     // Row 0 MUST keep its two leading spaces when inactive (not trimmed!)
-    expect(lines[0]).toBe("  [ ] 朝の光 (10分以上)");
-    expect(lines[1]).toBe("> [x] 午後カフェインOFF");
-    expect(lines[2]).toBe("  [ ] 集中タイマー1回");
+    expect(lines[0]).toBe("  [ ] 朝の光を浴びる (10分以上)");
+    expect(lines[1]).toBe("> [x] 午後カフェイン控えめ");
+    expect(lines[2]).toBe("  [ ] 集中タイマー 1回完了");
     expect(lines[3]).toBe("  水 2/8杯 [+1]");
     expect(lines[4]).toBe("  コーヒー 0杯 [+1]");
 
@@ -324,7 +324,7 @@ describe("v0.4.1 Page 4/4 Virtual List (TextContainer), Long-Press Undo & Bounda
     store = adjustWaterCups(store, "2026-12-08", 3);
     store = logCaffeineCup(store, "2026-12-08", true);
 
-    expect(getStrings("ja").hudFooterP3).toBe("[上下] 移動 [押] 記録/+1 [長押] 取消 [2x] 終了");
+    expect(getStrings("ja").hudFooterP3).toBe("[上下]選択 [タップ]記録 [長押し]取消 [2回]終了");
     expect(getStrings("en").hudFooterP3).toBe("[Scroll] Move [Tap] Log [Hold] Undo [2x] Exit");
 
     for (const lang of SUPPORTED_LANGUAGES) {

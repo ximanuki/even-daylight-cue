@@ -197,7 +197,7 @@
       }
     },
     "w_exp_body": {
-      "template": "{lblCloud}: {cloud}% | UV {uv}\n{lblBaro}: {pressure} hPa\n{lblRise}: {sunrise}\n{lblSet}: {sunset}\nCC BY 4.0 Open-Meteo (Info cue)",
+      "template": "{lblCloud}: {cloud}% | UV {uv}\n{lblBaro}: {pressure} hPa\n{lblRise}: {sunrise}\n{lblSet}: {sunset}",
       "values": {
         "lblCloud": {
           "from": "config.lblCloud"

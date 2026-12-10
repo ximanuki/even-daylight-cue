@@ -43,9 +43,6 @@ const BANNED_JA_PATTERNS: readonly RegExp[] = [
   /\bFOC\b/,
   /光学呼吸/,
   /実行\/\+1/,
-  /吸う/,
-  /止める/,
-  /吐く/,
 ];
 
 const EMOJI_RE = /[\uD800-\uDFFF\u2600-\u27BF]/;
@@ -146,12 +143,18 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     const breathe = startBreathe60(t0);
 
     for (const lang of SUPPORTED_LANGUAGES) {
+      const t = getStrings(lang);
       const s4 = formatSeconds(4, lang);
       const s6 = formatSeconds(6, lang);
+      const isCjk = lang === "ja" || lang === "zh" || lang === "ko";
+      const sp = isCjk ? "" : " ";
+      const inh = `← ${t.hudBreatheInhaleShort}${sp}${s4}`;
+      const hld = `◎ ${t.hudBreatheHoldShort}${sp}${s4}`;
+      const exh = `→ ${t.hudBreatheExhaleShort}${sp}${s6}`;
       const phaseCases: Array<[number, string, string]> = [
-        [1_500, "INHALE", `[← ${s4}] > ◎ ${s4} > → ${s6}`],
-        [5_500, "HOLD", `← ${s4} > [◎ ${s4}] > → ${s6}`],
-        [10_000, "EXHALE", `← ${s4} > ◎ ${s4} > [→ ${s6}]`],
+        [1_500, t.hudBreatheInhaleShort, `[${inh}] · ${hld} · ${exh}`],
+        [5_500, t.hudBreatheHoldShort, `${inh} · [${hld}] · ${exh}`],
+        [10_000, t.hudBreatheExhaleShort, `${inh} · ${hld} · [${exh}]`],
       ];
       for (const [offsetMs, expectedLabel, expectedBar] of phaseCases) {
         const frame = buildHudRenderFrame({
@@ -346,10 +349,10 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     expect(dayHero?.kind).toBe("heroCountdown");
     if (dayHero?.kind === "heroCountdown") {
       expect(dayHero.topLabel).toBe("集中ピーク");
-      expect(dayHero.subText).toContain("カフェイン ~13:27");
+      expect(dayHero.subText).toContain("カフェイン 13:27まで");
     }
     const daySub = p1Day.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
-    expect(daySub).toContain("朝の光目安 ~10分");
+    expect(daySub).toContain("朝の光 約10分");
     expect(daySub).toContain("集中ピーク");
     expect(p1Day.footer).toContain("ページ");
     expect(p1Day.footer).not.toContain("頁");
@@ -378,8 +381,8 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     });
     const eveHero = p1Eve.imageBoxes.find((b) => b.containerName === "p1_hero")?.graphic;
     if (eveHero?.kind === "heroCountdown") {
-      expect(eveHero.topLabel).toBe("夜のクールダウン");
-      expect(eveHero.subText).toBe("以降はカフェイン控えめ");
+      expect(eveHero.topLabel).toBe("夜の休息");
+      expect(eveHero.subText).toBe("今はカフェイン控えめ");
     }
     const eveSub = p1Eve.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
     expect(eveSub).toContain("照明を落として睡眠準備");
@@ -413,7 +416,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       expect(ring.subLabel).toBe("休憩 5分");
     }
     const p2Meta = p2Break.textBoxes.find((b) => b.containerName === "p2_meta")?.content ?? "";
-    expect(p2Meta).toContain("達成 0/3");
+    expect(p2Meta).toContain("記録 0/3");
 
     // 4. Page 4 Daily Actions: 3 coffee states + dynamic 13:27 cutoff row + 達成 1/3 + カフェイン node
     let store = createInitialCheckInStore();
@@ -442,8 +445,8 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     });
     const p3DayLines = (p3Day.textBoxes.find((b) => b.containerName === "p4_actions")?.content ?? "").split("\n");
     expect(p3DayLines).toHaveLength(5);
-    expect(p3DayLines[1]).toBe("  [ ] 13:27以降カフェインOFF");
-    expect(p3DayLines[2]).toBe("  [ ] 集中タイマー1回");
+    expect(p3DayLines[1]).toBe("  [ ] 13:27以降カフェイン控えめ");
+    expect(p3DayLines[2]).toBe("  [ ] 集中タイマー 1回完了");
     expect(p3DayLines[4]).toBe("  コーヒー 0杯 [+1]");
 
     // State B: evening after cutoff (0 cups -> 今は控えめ)
@@ -468,7 +471,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       statusBanner: "",
     });
     const p3Eve0Lines = (p3Eve0.textBoxes.find((b) => b.containerName === "p4_actions")?.content ?? "").split("\n");
-    expect(p3Eve0Lines[4]).toBe("  コーヒー 0杯 (今は控えめ)");
+    expect(p3Eve0Lines[4]).toBe("  コーヒー 0杯 [+1·今は控えめ]");
 
     // State C: evening after logging coffee (1 cup -> 控えめ時間)
     const storeWithLateCoffee = logCaffeineCup(store, "2026-12-08", true);
@@ -493,7 +496,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       statusBanner: "",
     });
     const p3Eve1Lines = (p3Eve1.textBoxes.find((b) => b.containerName === "p4_actions")?.content ?? "").split("\n");
-    expect(p3Eve1Lines[4]).toBe("  コーヒー 1杯 (控えめ時間)");
+    expect(p3Eve1Lines[4]).toBe("  コーヒー 1杯 [+1·控えめ時間]");
     const p3Sub = p3Eve1.textBoxes.find((b) => b.containerName === "p3_sub")?.content ?? "";
     expect(p3Sub).toContain("達成 1/3");
     expect(p3Sub).toContain("連続 1日");

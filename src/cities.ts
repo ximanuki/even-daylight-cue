@@ -1,4 +1,101 @@
-import type { ActiveLocation, CityPreset } from "./types";
+import type { ActiveLocation, CityPreset, LanguageCode } from "./types";
+
+const LOCALIZED_CITY_NAMES: Record<string, Partial<Record<LanguageCode, string>>> = {
+  tokyo: {
+    ja: "東京",
+    zh: "东京",
+    ko: "도쿄",
+    de: "Tokio",
+    es: "Tokio",
+  },
+  seoul: {
+    ja: "ソウル",
+    zh: "首尔",
+    ko: "서울",
+    fr: "Séoul",
+    es: "Seúl",
+    it: "Seul",
+  },
+  singapore: {
+    ja: "シンガポール",
+    zh: "新加坡",
+    ko: "싱가포르",
+    de: "Singapur",
+    fr: "Singapour",
+    es: "Singapur",
+  },
+  sydney: {
+    ja: "シドニー",
+    zh: "悉尼",
+    ko: "시드니",
+    es: "Sídney",
+  },
+  london: {
+    ja: "ロンドン",
+    zh: "伦敦",
+    ko: "런던",
+    fr: "Londres",
+    es: "Londres",
+    it: "Londra",
+  },
+  berlin: {
+    ja: "ベルリン",
+    zh: "柏林",
+    ko: "베를린",
+    es: "Berlín",
+    it: "Berlino",
+  },
+  "new-york": {
+    ja: "ニューヨーク",
+    zh: "纽约",
+    ko: "뉴욕",
+    es: "Nueva York",
+  },
+  "san-francisco": {
+    ja: "サンフランシスコ",
+    zh: "旧金山",
+    ko: "샌프란시스코",
+  },
+};
+
+const LOCALIZED_REGIONS: Record<string, Partial<Record<LanguageCode, string>>> = {
+  JP: { ja: "日本", zh: "日本", ko: "일본" },
+  KR: { ja: "韓国", zh: "韩国", ko: "한국" },
+  SG: { ja: "シンガポール", zh: "新加坡", ko: "싱가포르" },
+  AU: { ja: "豪州", zh: "澳大利亚", ko: "호주" },
+  UK: { ja: "英国", zh: "英国", ko: "영국" },
+  DE: { ja: "ドイツ", zh: "德国", ko: "독일" },
+  US: { ja: "米国", zh: "美国", ko: "미국" },
+};
+
+export function getLocalizedCityName(presetId: string, lang: LanguageCode): string {
+  const preset = findCityPreset(presetId);
+  return LOCALIZED_CITY_NAMES[preset.id]?.[lang] ?? preset.name;
+}
+
+export function getLocalizedCityOptionLabel(preset: CityPreset, lang: LanguageCode): string {
+  const name = LOCALIZED_CITY_NAMES[preset.id]?.[lang] ?? preset.name;
+  const region = LOCALIZED_REGIONS[preset.region]?.[lang] ?? preset.region;
+  if (name === region) return name;
+  return `${name} (${region})`;
+}
+
+export function getLocalizedLocationLabel(
+  location: ActiveLocation,
+  lang: LanguageCode,
+  gpsLabel?: string
+): string {
+  if (location.source === "preset") {
+    const preset = CITY_PRESETS.find((c) => c.id === location.presetId);
+    if (preset) {
+      return LOCALIZED_CITY_NAMES[preset.id]?.[lang] ?? preset.name;
+    }
+  }
+  if ((location.source === "bridge" || location.source === "geolocation") && gpsLabel) {
+    return gpsLabel;
+  }
+  return location.label;
+}
 
 export const CITY_PRESETS: readonly CityPreset[] = [
   {
