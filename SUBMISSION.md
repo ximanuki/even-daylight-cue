@@ -17,7 +17,8 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
 - **Supported Languages:** `en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`
 - **Icon Asset:** `icon_24.png` (24×24 RGBA PNG)
-- **Privacy Policy File / Public URL:** `PRIVACY.md` (expected GitHub URL once pushed: `https://github.com/<owner>/<repo>/blob/main/PRIVACY.md`)
+- **Repository URL:** `https://github.com/ximanuki/even-daylight-cue`
+- **Privacy Policy File / Public URL:** `PRIVACY.md` (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
 
 ### Release Notes (English — Public Launch, <= 500 chars)
 Daylight & Focus Cue brings daily light timing, barometric pressure and air quality alerts, auto-break focus timers, 60-second guided breathing, and a quick habit log straight to Even G2. Start right away in 8 languages with no account or API keys, complete with Light & Dark companion themes and the Official Glasses Widget.
@@ -92,7 +93,8 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 ## 4. Privacy Policy Summary & Permissions Rationale (`PRIVACY.md` / `app.json`)
 
-- **Full Bilingual Privacy Policy:** [`PRIVACY.md`](./PRIVACY.md)
+- **Full Bilingual Privacy Policy:** [`PRIVACY.md`](./PRIVACY.md) (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
+- **Public Repository:** `https://github.com/ximanuki/even-daylight-cue`
 - **Summary for Dev Portal Form:** Daylight & Focus Cue requires no user account, no API keys, and no external tracking or advertising SDKs. Optional approximate location is used solely on-device to fetch local sunrise/sunset, weather, barometric pressure, and air quality from Open-Meteo (`api.open-meteo.com`, `air-quality-api.open-meteo.com`), falling back immediately to worldwide city presets if declined. All preferences, daily check-ins, and hydration/caffeine counts remain strictly in local storage on your device. Informational daily wellness cues only — not medical advice or diagnosis.
 
 | Permission | Whitelist | Rationale |
@@ -104,15 +106,17 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 ## 5. Store Assets Manifest (`store-assets/`)
 
+> All 6 store preview screenshots (`01-g2-daylight-baro.png` through `06-companion-dark.png`) are captured in **English (`en`)** directly from `v0.5.1` with clean live data (zero `[Saved]` / offline tags and zero Japanese text).
+
 | File | Resolution | Purpose |
 | --- | --- | --- |
 | `store-assets/store-background.png` | `1200×630` | Pure monochrome (`R === G === B`, 0 non-gray pixels) Linear Obsidian precision-instrument store hero background |
-| `store-assets/01-g2-daylight-baro.png` | `1248×672` | Even G2 Page 1/4 — Daylight horizon, countdown, barometric pressure & AQI on `#030905` matte lens |
-| `store-assets/02-g2-focus-timer.png` | `1248×672` | Even G2 Page 2/4 — Focus & Auto-Break timer (`25/5`, `50/10`, `90/20`) on `#030905` matte lens |
-| `store-assets/03-g2-breathe60.png` | `1248×672` | Even G2 Page 3/4 — 60s 4-4-6 guided breathing with side-profile character on `#030905` matte lens |
-| `store-assets/04-g2-daily-log.png` | `1248×672` | Even G2 Page 4/4 — 5-row Daily Log with cursor and direct long-press undo on `#030905` matte lens |
-| `store-assets/05-companion-light.png` | `860×1976` | Mobile companion app — Warm Gallery Light theme |
-| `store-assets/06-companion-dark.png` | `860×1976` | Mobile companion app — Linear Obsidian Dark theme |
+| `store-assets/01-g2-daylight-baro.png` | `1248×672` | English (`en`) Even G2 Page 1/4 — Daylight horizon, countdown, barometric pressure & AQI on `#030905` matte lens |
+| `store-assets/02-g2-focus-timer.png` | `1248×672` | English (`en`) Even G2 Page 2/4 — Focus & Auto-Break timer (`25/5`, `50/10`, `90/20`) on `#030905` matte lens |
+| `store-assets/03-g2-breathe60.png` | `1248×672` | English (`en`) Even G2 Page 3/4 — 60s 4-4-6 guided breathing (`Inhale`) with side-profile character on `#030905` matte lens |
+| `store-assets/04-g2-daily-log.png` | `1248×672` | English (`en`) Even G2 Page 4/4 — 5-row Daily Log with cursor, check-ins, and hydration progress on `#030905` matte lens |
+| `store-assets/05-companion-light.png` | `860×1976` | English (`en`) mobile companion app — Warm Gallery Light theme (`lang=en`, live G2 preview) |
+| `store-assets/06-companion-dark.png` | `860×1976` | English (`en`) mobile companion app — Linear Obsidian Dark theme (`lang=en`, live G2 preview) |
 | `icon_24.png` | `24×24` | Even Hub app icon asset |
 
 ---
@@ -123,7 +127,7 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 - [x] **Root Double-Tap (`2x`) Exit & Clean WebView Shutdown:** Confirmed double-tap on root pages (`1/4`..`4/4`) presents the exit confirmation dialog and cleanly terminates the WebView session; double-tap inside sub-views (`12h Baro & AQI`) returns cleanly to root without exiting.
 - [x] **No Conversate Restart Required:** Confirmed normal coexistence and session lifecycle on physical Even G2 without needing to restart Conversate.
 - [x] **Verified `.ehpk` Package & Beta Build:** `even-daylight-cue.ehpk` (`165,248 B`, `studio.blubone.daylightcue`, `v0.5.1`, Build `194979`) matches runtime code 100%, already distributed to Beta, and passed blind visual audit.
-- [x] **Store Assets & Privacy Policy Ready:** All 7 `store-assets/` PNGs visually inspected (`store-background.png` verified 100% pure monochrome with 0 non-gray pixels) and bilingual `PRIVACY.md` committed.
+- [x] **Store Assets & Privacy Policy Ready:** All 7 `store-assets/` PNGs visually inspected (6 English `en` preview screenshots with clean live data and `store-background.png` verified 100% pure monochrome with 0 non-gray pixels) and bilingual `PRIVACY.md` published at `https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`.
 
 ---
 
