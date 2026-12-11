@@ -1310,7 +1310,17 @@ function renderAll(): void {
           : weather.precipProbMax12hPct ?? weather.precipProbNowPct
         : null;
     const rainPart = weather ? t.hudRainShort(mobPrecipPct, weather.umbrellaNeeded) : "--";
-    elMetricMorningLight.textContent = `${hiLoPart} · ${rainPart}`;
+    elMetricMorningLight.textContent = "";
+    const rainParenMatch = /^(.*?)(\s*\([^)]+\))$/.exec(rainPart);
+    if (rainParenMatch) {
+      elMetricMorningLight.appendChild(document.createTextNode(`${hiLoPart} · ${rainParenMatch[1]} `));
+      const noWrapSpan = document.createElement("span");
+      noWrapSpan.className = "nowrap";
+      noWrapSpan.textContent = rainParenMatch[2].trim();
+      elMetricMorningLight.appendChild(noWrapSpan);
+    } else {
+      elMetricMorningLight.textContent = `${hiLoPart} · ${rainPart}`;
+    }
 
     elMetricDeepWork.textContent =
       weather && weather.humidityPct !== null

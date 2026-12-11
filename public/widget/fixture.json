@@ -18,14 +18,14 @@
     "display": {
       "cardHdr": "TODAY · Tokyo · 09:00",
       "cardHero": "14°C (Feels 12°)\nCloudy · Rain 10%",
-      "cardBaro": "Humidity 45% (Comfy)\nPressure Calm (1016)",
+      "cardBaro": "Humidity 45% (Comfy)\nPressure Stable (1016)",
       "cardColLbl": "Air\nUV\nSunset",
       "cardColVal": "Clean\nLow · Calm\n16:28 (in 7h 28m)",
       "expHdr": "TODAY · WEATHER & COMFORT · Tokyo · 09:00 GMT+9",
       "expDayHero": "14°C Feels 12°\nCloudy · 10%",
       "expDayLbl": "Hi / Lo\nRain\nUV\nSunset",
       "expDayVal": "17° / 8°\n10% (12h max)\nLow (UV 2)\n16:28 (7h 28m)",
-      "expEnvHero": "Press. Calm\n1016 hPa (-0.4)",
+      "expEnvHero": "Press. Stable\n1016 hPa (-0.4)",
       "expEnvLbl": "Humid.\nAir\nWind\nPress. ±",
       "expEnvVal": "45% (Comfy)\nClean\nCalm (8 km/h)\n6h +1.2 hPa",
       "expCue": "Comfortable air & sky · great for a walk · Open-Meteo"

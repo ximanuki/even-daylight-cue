@@ -502,7 +502,7 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       DROP_ALERT: "Drop!",
       WATCH: "Watch",
       RISING: "Rising",
-      STABLE: "Calm",
+      STABLE: "Stable",
       UNAVAILABLE: "--",
     },
     airVerdictCard: {

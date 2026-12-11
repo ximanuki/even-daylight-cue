@@ -1338,4 +1338,176 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       vi.restoreAllMocks();
     }
   });
+
+  // =========================================================================
+  // Pass 4 — Round 3 Hydrogen Blind-Audit Surgical Fixes (F1–F5)
+  // =========================================================================
+
+  it("Pass 4 (F1): EN Widget baroStatus.STABLE uses 'Stable' (never 'Calm') across live payload, manifest defaultData, and fixture", () => {
+    const nowSec = Math.floor(Date.UTC(2026, 11, 11, 15, 0, 0) / 1000);
+    const p = buildWidgetPayload({
+      lang: "en",
+      cityLabel: "Tokyo",
+      lat: 35.7,
+      lon: 139.7,
+      nowMs: nowSec * 1000,
+      forecast: {
+        utc_offset_seconds: 9 * 3600,
+        timezone: "Asia/Tokyo",
+        current: { time: nowSec, temperature_2m: 9, apparent_temperature: 8, relative_humidity_2m: 93, weather_code: 2, cloud_cover: 40, surface_pressure: 1019, wind_speed_10m: 3, uv_index: 0, precipitation_probability: 12 },
+        hourly: { time: [nowSec - 6 * 3600, nowSec - 3 * 3600, nowSec], surface_pressure: [1017, 1018.7, 1019], uv_index: [0, 0, 0], precipitation_probability: [10, 12, 12] },
+        daily: { sunrise: [nowSec - 17 * 3600, nowSec + 7 * 3600], sunset: [nowSec - 7 * 3600, nowSec + 17 * 3600], temperature_2m_max: [14, 15], temperature_2m_min: [7, 8] },
+      },
+      air: { current: { time: nowSec, us_aqi: 20, pm2_5: 5 } },
+      offline: false,
+    });
+    expect(p.display.cardBaro).toContain("Pressure Stable (1019)");
+    expect(p.display.cardBaro).not.toContain("Pressure Calm");
+    expect(p.display.expEnvHero).toContain("Press. Stable");
+    expect(p.display.expEnvHero).not.toContain("Press. Calm");
+    expect(estimateLvglWidthPx(p.display.cardBaro.split("\n")[1])).toBeLessThanOrEqual(224);
+    expect(estimateLvglWidthPx(p.display.expEnvHero.split("\n")[0])).toBeLessThanOrEqual(148);
+
+    // Manifest & Fixture parity
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8"));
+    const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/fixture.json"), "utf8"));
+    expect(manifest.defaultData).toEqual(fixture);
+    expect(fixture.response.display.cardBaro).toContain("Pressure Stable");
+    expect(fixture.response.display.expEnvHero).toContain("Press. Stable");
+  });
+
+  it("Pass 4 (F2): G2 Page 1 p1_body Line 4 and Line 6 NEVER duplicate air warnings on HIGH or ELEVATED across all 8 languages", () => {
+    const loc = presetToLocation(findCityPreset("tokyo"));
+    const dayMs = Date.UTC(2026, 11, 11, 2, 0, 0); // 11:00 JST (daytime)
+    const nightMs = Date.UTC(2026, 11, 11, 15, 0, 0); // 00:00 JST (nighttime)
+
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const t = getStrings(lang);
+      for (const nowMs of [dayMs, nightMs]) {
+        const forecast = makeSampleForecast(nowMs, {
+          humidityPct: 55,
+          uvIndex: 2,
+          precipitationProbPct: 10,
+          hourlyPrecipProbPct: Array.from({ length: 23 }, () => 10),
+        });
+        for (const [aqi, pm25] of [
+          [185, 95], // HIGH
+          [110, 42], // ELEVATED
+        ]) {
+          const frame = buildHudRenderFrame({
+            nowMs,
+            language: lang,
+            location: loc,
+            circadian: computeCircadianSnapshot(forecast, nowMs),
+            barometric: computeBarometricSnapshot(forecast),
+            airQuality: classifyUsAqi(aqi, pm25),
+            weather: computeEverydayWeatherSnapshot(forecast, Math.floor(nowMs / 1000)),
+            focusTimer: createInitialFocusTimer(25),
+            checkInStore: createInitialCheckInStore(),
+            waterGoalCups: 8,
+            breathe60: createInactiveBreathe60(),
+            postureCue: createInitialPostureCueState(),
+            imuActive: false,
+            isWearing: true,
+            fetchedAtMs: nowMs,
+            isOffline: false,
+            statusBanner: "",
+            overlay: "none",
+            page: 0,
+          });
+          const lines = (frame.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "").split("\n");
+          expect(lines.length).toBe(6);
+          const line4Air = lines[3];
+          const line6Action = lines[5];
+          expect(line4Air).toBe(t.hudAirLine(aqi >= 151 ? "HIGH" : "ELEVATED"));
+          expect(line6Action).not.toBe(t.hudActionAirHigh);
+          expect(line6Action).not.toBe(t.hudActionAirElevated);
+          expect(line6Action).not.toBe(t.hudActionComfort);
+          expect(estimateLvglWidthPx(line6Action), `Line 6 > 376px (${lang}): "${line6Action}"`).toBeLessThanOrEqual(376);
+        }
+      }
+    }
+  });
+
+  it("Pass 4 (F3, F4, F5): preserves 'サンフランシスコ' unclipped in G2 header, fits CJK Break 20m Line 1 <= 376px & p2_meta IMU <= 164px, and adds JA humidity space", () => {
+    const nowMs = Date.UTC(2026, 11, 11, 4, 0, 0);
+    const forecast = makeSampleForecast(nowMs);
+    const sfLoc = presetToLocation(findCityPreset("san-francisco"));
+
+    // F3: サンフランシスコ stays unclipped in G2 Page 1 header
+    const sfFrame = buildHudRenderFrame({
+      nowMs,
+      language: "ja",
+      location: sfLoc,
+      circadian: computeCircadianSnapshot(forecast, nowMs),
+      barometric: computeBarometricSnapshot(forecast),
+      airQuality: classifyUsAqi(25, 8),
+      weather: computeEverydayWeatherSnapshot(forecast, Math.floor(nowMs / 1000)),
+      focusTimer: createInitialFocusTimer(25),
+      checkInStore: createInitialCheckInStore(),
+      waterGoalCups: 8,
+      breathe60: createInactiveBreathe60(),
+      postureCue: createInitialPostureCueState(),
+      imuActive: false,
+      isWearing: true,
+      fetchedAtMs: nowMs,
+      isOffline: false,
+      statusBanner: "",
+      overlay: "none",
+      page: 0,
+    });
+    const hdr = sfFrame.textBoxes.find((b) => b.containerName === "hdr")?.content ?? "";
+    expect(hdr).toContain("サンフランシスコ");
+    expect(hdr).not.toContain("サンフラン...");
+
+    // F5: JA humidity line has space before (tier) and stays <= 376px
+    expect(getStrings("ja").hudHumidityLine(94, "多湿")).toBe("湿度 94% (多湿)");
+
+    // F4: CJK (and all 8 langs) Page 2 Break 20m Line 1 <= 376px & p2_meta IMU <= 164px
+    const breakTimer = {
+      ...createInitialFocusTimer(90),
+      sessionMode: "break" as const,
+      status: "running" as const,
+      startedAtMs: nowMs,
+      endAtMs: nowMs + 20 * 60_000,
+      remainingMs: 20 * 60_000,
+    };
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const p2Frame = buildHudRenderFrame({
+        nowMs,
+        language: lang,
+        location: presetToLocation(findCityPreset("tokyo")),
+        circadian: computeCircadianSnapshot(forecast, nowMs),
+        barometric: computeBarometricSnapshot(forecast),
+        airQuality: classifyUsAqi(25, 8),
+        weather: computeEverydayWeatherSnapshot(forecast, Math.floor(nowMs / 1000)),
+        focusTimer: breakTimer,
+        checkInStore: createInitialCheckInStore(),
+        waterGoalCups: 8,
+        breathe60: createInactiveBreathe60(),
+        postureCue: createInitialPostureCueState(),
+        imuActive: true,
+        isWearing: true,
+        fetchedAtMs: nowMs,
+        isOffline: false,
+        statusBanner: "",
+        overlay: "none",
+        page: 1,
+      });
+      const p2Line1 = (p2Frame.textBoxes.find((b) => b.containerName === "p2_body")?.content ?? "").split("\n")[0];
+      expect(
+        estimateLvglWidthPx(p2Line1),
+        `p2_body break 20m Line 1 > 376px (${lang}): "${p2Line1}"`
+      ).toBeLessThanOrEqual(376);
+
+      const p2MetaLines = (p2Frame.textBoxes.find((b) => b.containerName === "p2_meta")?.content ?? "").split("\n");
+      expect(p2MetaLines.length).toBe(2);
+      for (const mLine of p2MetaLines) {
+        expect(
+          estimateLvglWidthPx(mLine),
+          `p2_meta > 164px (${lang}): "${mLine}"`
+        ).toBeLessThanOrEqual(164);
+      }
+    }
+  });
 });

@@ -1037,7 +1037,7 @@ const JA: I18nStrings = {
   hudRingBreakLabel: () => "休憩",
   hudRingPausedLabel: "停止",
   hudRingBreakPausedLabel: "停止",
-  hudAutoBreakLabel: (m) => `自動休憩 (${m}分)`,
+  hudAutoBreakLabel: (m) => `自動休憩 ${m}分`,
   hudBreakDoneBanner: () => "休憩完了 · 次の集中へ",
   hudBreakCueLine1: "6m先を見て目を休める",
   hudBreakCueLine2: "水を1杯飲んで肩の力を抜く",
@@ -1141,7 +1141,7 @@ const JA: I18nStrings = {
       : umb
         ? `降水 ${pct}% (傘)`
         : `降水 ${pct}% (傘不要)`,
-  hudHumidityLine: (pct, tier) => `湿度 ${pct}%(${tier})`,
+  hudHumidityLine: (pct, tier) => `湿度 ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `紫外線${uv} · ${wind}`,
   hudAirLabel: "空気",
   hudAirLine: (v) =>
@@ -1440,7 +1440,7 @@ const ZH: I18nStrings = {
   hudRingBreakLabel: () => "休息",
   hudRingPausedLabel: "暂停",
   hudRingBreakPausedLabel: "暂停",
-  hudAutoBreakLabel: (m) => `自动休息 (${m}分)`,
+  hudAutoBreakLabel: (m) => `自动休息 ${m}分`,
   hudBreakDoneBanner: () => "休息结束 · 准备专注",
   hudBreakCueLine1: "远眺6米放松双眼",
   hudBreakCueLine2: "喝一杯水放松肩颈",
@@ -1841,7 +1841,7 @@ const KO: I18nStrings = {
   hudRingBreakLabel: () => "휴식",
   hudRingPausedLabel: "정지",
   hudRingBreakPausedLabel: "정지",
-  hudAutoBreakLabel: (m) => `자동 휴식 (${m}분)`,
+  hudAutoBreakLabel: (m) => `자동휴식 ${m}분`,
   hudBreakDoneBanner: () => "휴식 완료 · 집중 준비",
   hudBreakCueLine1: "6m 먼 곳을 보며 눈 휴식",
   hudBreakCueLine2: "물 한 잔으로 긴장 풀기",

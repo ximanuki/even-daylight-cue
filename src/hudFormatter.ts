@@ -67,6 +67,20 @@ function estimateHudLinePx(line: string): number {
   return Math.ceil(w);
 }
 
+/** Pixel-width-aware single-line trim with "..." so CJK city names like サンフランシスコ stay unclipped. */
+function fitHudTextPx(text: string, maxPx: number): string {
+  const clean = text.replace(/\r?\n/g, " ").trim();
+  if (estimateHudLinePx(clean) <= maxPx) return clean;
+  const ell = "...";
+  const ellPx = estimateHudLinePx(ell);
+  let out = "";
+  for (const ch of clean) {
+    if (estimateHudLinePx(out + ch) + ellPx > maxPx) break;
+    out += ch;
+  }
+  return `${out.trimEnd()}${ell}`;
+}
+
 const COMPACT_WEATHER_WORDS: Partial<Record<LanguageCode, Partial<Record<EverydayWeatherSnapshot["condition"], string>>>> = {
   en: { PARTLY_CLOUDY: "Pt Cld", DRIZZLE: "Driz." },
   ko: { PARTLY_CLOUDY: "구름" },
@@ -401,7 +415,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
   const t = getStrings(language);
   const utcOff = weather?.utcOffsetSeconds ?? circadian?.utcOffsetSeconds;
   const clock = formatClock(nowMs, utcOff);
-  const loc = truncateUtf8(getLocalizedLocationLabel(location, language, t.gpsCurrentLabel), 18);
+  const loc = fitHudTextPx(getLocalizedLocationLabel(location, language, t.gpsCurrentLabel), 180);
   const todayKey = toLocalDateKey(nowMs);
   const todayEntry = getTodayEntry(checkInStore, todayKey);
   const checkedCount = countCheckedItems(todayEntry);
@@ -793,13 +807,11 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         : null;
     const isNight = Boolean(circadian && (circadian.isPreSunrise || circadian.isPostSunsetWindDown));
 
+    // Line 4 (airLine) already shows full air verdict & mask/outdoor guidance;
+    // keep Line 6 (actionTip) strictly complementary so air warnings never duplicate.
     let actionTip: string;
     if (weather?.umbrellaNeeded) {
       actionTip = t.hudActionUmbrella(firstRainHh);
-    } else if (airVerdict === "HIGH") {
-      actionTip = t.hudActionAirHigh;
-    } else if (airVerdict === "ELEVATED") {
-      actionTip = t.hudActionAirElevated;
     } else if (barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH") {
       actionTip = t.hudActionBaroDrop;
     } else if (weather?.isDryAir) {
@@ -808,6 +820,8 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       actionTip = t.hudActionHighUv;
     } else if (isNight) {
       actionTip = t.hudActionEvening;
+    } else if (airVerdict === "HIGH" || airVerdict === "ELEVATED") {
+      actionTip = t.hudFocusEnvCalmCue;
     } else {
       actionTip = t.hudActionComfort;
     }
@@ -970,7 +984,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
 
     const bodyLines = isBreak
       ? [
-          `${timerMMSS}  [${t.hudAutoBreakLabel(breakMins)}] (${t.hudFocusEndsAt(projectedEndClock)})`,
+          `${timerMMSS} [${t.hudAutoBreakLabel(breakMins)}] (${t.hudFocusEndsAt(projectedEndClock)})`,
           t.hudBreakCueLine1,
           t.hudBreakCueLine2,
           t.hudFocusTodayGoal(focusTimer.completedCountToday, 3, focusTimer.completedFocusMinutesToday, checkInStore.streak),
@@ -1005,9 +1019,10 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       paddingLength: 6,
     });
 
+    const p2MetaImu = estimateHudLinePx(t.hudImuActive) <= 160 ? t.hudImuActive : "20-20-20 ON";
     const metaLines: string[] = [
       formatPresetCycle(focusTimer.presetMinutes, breakMins, language),
-      offHead ? t.hudWearingOff : imuActive ? t.hudImuActive : `${t.hudP2LogLabel} ${checkedCount}/3`,
+      offHead ? t.hudWearingOff : imuActive ? p2MetaImu : `${t.hudP2LogLabel} ${checkedCount}/3`,
     ];
     textBoxes.push({
       containerID: 4,
