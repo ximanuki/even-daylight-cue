@@ -16,7 +16,7 @@ Daylight & Focus Cue is a daily rhythm companion and Glasses Widget for Even Rea
 ### 2. Location Data (Optional)
 - **Purpose:** Optional approximate location (GPS via Even App or browser geolocation) is used solely to retrieve local sunrise and sunset times, cloud cover, UV index, barometric pressure, and air quality (US AQI / PM2.5) for your area.
 - **Optional Use & Fallback:** Granting location permission is completely optional. If you decline or do not enable location access, the app and Glasses Widget work immediately using built-in worldwide city presets.
-- **No User Storage or Profiling:** Coordinates are never linked to your identity, never stored as a location history profile, and never logged to a database. For the Official Glasses Widget, optional coordinates are rounded to two decimal places (~1 km precision) solely for short-lived stateless edge caching.
+- **No User Storage or Profiling:** Coordinates are never linked to your identity, never stored as a location history profile, and never logged to a database. For the Official Glasses Widget, optional coordinates are quantized to one decimal place (~11 km precision) solely for short-lived stateless edge caching.
 
 ### 3. External Network Connections (Whitelisted Only)
 The app communicates only with the three whitelisted public endpoints declared in `app.json`:
@@ -51,7 +51,7 @@ Daylight & Focus Cue は、Even Realities G2 向けの日課リズムサポー�
 ### 2. 位置情報（GPS・任意）の取り扱い
 - **利用目的:** 日の出・日の入り時刻、天気（雲量・UV 指数）、気圧推移、空気質（US AQI・PM2.5）をお住まいの地域に合わせて取得するためだけに利用します。
 - **任意設定と代替動作:** 位置情報の許可は任意です。拒否または未許可のままでも、プリセット都市を使って本体アプリ・公式グラスウィジェットともにすぐ利用できます。
-- **保存・追跡の不存在:** 位置座標をユーザー個人と紐づけて記録したり、位置履歴としてデータベースへ保存することは一切ありません。公式グラスウィジェット経由で任意座標を使う場合も、一時的なエッジキャッシュのために小数第 2 位（約 1 km 単位）へ丸めて処理するのみで保存しません。
+- **保存・追跡の不存在:** 位置座標をユーザー個人と紐づけて記録したり、位置履歴としてデータベースへ保存することは一切ありません。公式グラスウィジェット経由で任意座標を使う場合も、一時的なエッジキャッシュのために小数第 1 位（約 11 km 単位）へ粗く丸めて処理するのみで保存しません。
 
 ### 3. 外部通信先（ホワイトリスト準拠）
 本アプリおよび公式グラスウィジェットは、`app.json` に宣言した次の 3 つの通信先とのみ通信します。

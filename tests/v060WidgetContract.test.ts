@@ -1,16 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { utf8ByteLength } from "@evenrealities/even_hub_sdk";
 import { EvenHudController } from "../src/hudController";
-import workerHandler from "../worker/src/index";
+import workerHandler, {
+  resetOriginRateLimitForTests,
+  sanitizeIanaTimeZone,
+} from "../worker/src/index";
 import {
   buildWidgetPayload,
   estimateLvglWidthPx,
   getWidgetCityLabel,
-  resolveCityPreset,
+  selectSolarDay,
   SUPPORTED_WIDGET_LANGS,
+  WIDGET_CITY_PRESETS,
   type RawOpenMeteoAir,
   type RawOpenMeteoForecast,
   type WidgetResponsePayload,
@@ -37,11 +41,18 @@ interface LayoutView {
   textObject: BoxRect[];
 }
 
-function decodeAndValidateMonochromePng(
+function decodeMonochromePng(
   b64: string,
   expectedW: number,
   expectedH: number
-): { width: number; height: number; bytes: number; litPixels: number; nonGrayPixels: number } {
+): {
+  width: number;
+  height: number;
+  bytes: number;
+  litPixels: number;
+  nonGrayPixels: number;
+  rgba: Uint8Array;
+} {
   expect(b64.startsWith("iVBORw0KGgo"), "PNG base64 must start with raw iVBORw0KGgo header").toBe(true);
   expect(b64.includes("data:"), "PNG base64 must not contain data: URI prefix").toBe(false);
 
@@ -74,6 +85,7 @@ function decodeAndValidateMonochromePng(
   const raw = zlib.inflateSync(Buffer.concat(idats));
   expect(raw.length).toBe(height * (1 + width * 4));
 
+  const rgba = new Uint8Array(width * height * 4);
   let litPixels = 0;
   let nonGrayPixels = 0;
   for (let y = 0; y < height; y++) {
@@ -81,10 +93,15 @@ function decodeAndValidateMonochromePng(
     expect(raw[rowStart]).toBe(0);
     for (let x = 0; x < width; x++) {
       const p = rowStart + 1 + x * 4;
+      const dst = (y * width + x) * 4;
       const r = raw[p];
       const g = raw[p + 1];
       const b = raw[p + 2];
       const a = raw[p + 3];
+      rgba[dst] = r;
+      rgba[dst + 1] = g;
+      rgba[dst + 2] = b;
+      rgba[dst + 3] = a;
       if (a > 0) litPixels++;
       if (!(r === g && g === b)) nonGrayPixels++;
     }
@@ -92,7 +109,7 @@ function decodeAndValidateMonochromePng(
 
   expect(nonGrayPixels).toBe(0);
   expect(litPixels).toBeGreaterThan(0);
-  return { width, height, bytes: buf.length, litPixels, nonGrayPixels };
+  return { width, height, bytes: buf.length, litPixels, nonGrayPixels, rgba };
 }
 
 function rectsOverlap(a: BoxRect, b: BoxRect): boolean {
@@ -104,8 +121,13 @@ function rectsOverlap(a: BoxRect, b: BoxRect): boolean {
   );
 }
 
-describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract", () => {
-  it("enforces strict real-device layout.json rules (0 static image, 0 isEventCapture, 0 localStorage, empty contents, disjoint bounded grid)", () => {
+describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)", () => {
+  afterEach(() => {
+    resetOriginRateLimitForTests();
+    vi.restoreAllMocks();
+  });
+
+  it("enforces strict layout.json rules, pixel column alignment, centered ruleV, and symmetric luminance hierarchy", () => {
     const rawLayout = fs.readFileSync(path.join(ROOT, "public/widget/layout.json"), "utf8");
     expect(rawLayout).not.toContain("isEventCapture");
     expect(rawLayout).not.toContain("localStorage");
@@ -137,9 +159,9 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract", () => 
 
       for (const img of view.imageObject) {
         expect("image" in img).toBe(false);
-        expect(img.width, `${name}.${img.containerName} width in [20..100]`).toBeGreaterThanOrEqual(20);
+        expect(img.width).toBeGreaterThanOrEqual(20);
         expect(img.width).toBeLessThanOrEqual(100);
-        expect(img.height, `${name}.${img.containerName} height in [20..100]`).toBeGreaterThanOrEqual(20);
+        expect(img.height).toBeGreaterThanOrEqual(20);
         expect(img.height).toBeLessThanOrEqual(100);
         expect(img.xPosition + img.width).toBeLessThanOrEqual(maxW);
         expect(img.yPosition + img.height).toBeLessThanOrEqual(maxH);
@@ -155,11 +177,34 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract", () => 
         }
       }
     }
+
+    // Strict Pass 2 vertical column alignment & luminance symmetry
+    const byName = (arr: BoxRect[], n: string) => arr.find((c) => c.containerName === n)!;
+    const cHero = byName(layout.card.textObject, "w_card_hero");
+    const cBaro = byName(layout.card.textObject, "w_card_baro");
+    const cVal = byName(layout.card.textObject, "w_card_col_val");
+    expect(cHero.xPosition).toBe(cBaro.xPosition);
+    expect(cVal.xPosition).toBe(cHero.xPosition);
+    expect(cHero.textColor).toBe(4);
+    expect(cBaro.textColor).toBe(4);
+    expect(cVal.textColor).toBe(3);
+
+    const eDayHero = byName(layout.expanded.textObject, "w_exp_day_hero");
+    const eDayVal = byName(layout.expanded.textObject, "w_exp_day_val");
+    const eEnvHero = byName(layout.expanded.textObject, "w_exp_env_hero");
+    const eEnvVal = byName(layout.expanded.textObject, "w_exp_env_val");
+    const eRuleV = byName(layout.expanded.imageObject, "w_exp_rulev");
+    expect(eDayHero.xPosition).toBe(eDayVal.xPosition);
+    expect(eEnvHero.xPosition).toBe(eEnvVal.xPosition);
+    expect(eRuleV.yPosition).toBe(122);
+    expect(eDayHero.textColor).toBe(4);
+    expect(eEnvHero.textColor).toBe(4);
+    expect(eDayVal.textColor).toBe(3);
+    expect(eEnvVal.textColor).toBe(3);
   });
 
-  it("enforces strict manifest.json contract (0 template/values/{...}, 1:1 direct from bindings, 0 required config, synced intervals & endpoint)", () => {
-    const rawManifest = fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8");
-    const manifest = JSON.parse(rawManifest);
+  it("enforces strict manifest.json contract (0 template/values/{...}, 18 direct from bindings, 0 required config)", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8"));
     const layout = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/layout.json"), "utf8")) as {
       card: LayoutView;
       expanded: LayoutView;
@@ -173,12 +218,10 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract", () => 
     expect(manifest.data.endpoint).toBe(WORKER_URL);
     expect(manifest.data.request.url).toBe(WORKER_URL);
 
-    // Zero required config fields (prevents "needs setup" gate on Even G2)
     for (const [k, cfg] of Object.entries(manifest.config as Record<string, { required?: boolean }>)) {
       expect(cfg.required, `config.${k} must not be required`).not.toBe(true);
     }
 
-    // Zero template / values / {...} in bindings
     const bindingsJson = JSON.stringify(manifest.bindings);
     expect(bindingsJson).not.toContain('"template"');
     expect(bindingsJson).not.toContain('"values"');
@@ -190,18 +233,17 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract", () => 
       ...layout.expanded.imageObject.map((c) => c.containerName),
       ...layout.expanded.textObject.map((c) => c.containerName),
     ]);
-    const bindingNames = new Set<string>(Object.keys(manifest.bindings));
-    expect(bindingNames).toEqual(layoutNames);
+    expect(new Set<string>(Object.keys(manifest.bindings))).toEqual(layoutNames);
+    expect(Object.keys(manifest.bindings).length).toBe(18);
 
     const responseMapKeys = new Set<string>(Object.keys(manifest.data.responseMap));
     for (const [target, expr] of Object.entries(manifest.bindings as Record<string, Record<string, unknown>>)) {
       expect(Object.keys(expr), `binding ${target} must only have 'from'`).toEqual(["from"]);
       const from = String(expr.from);
-      expect(from.startsWith("data."), `binding ${target} must reference data.*`).toBe(true);
-      expect(responseMapKeys.has(from.slice(5)), `responseMap missing ${from}`).toBe(true);
+      expect(from.startsWith("data.")).toBe(true);
+      expect(responseMapKeys.has(from.slice(5))).toBe(true);
     }
 
-    // Icon is valid 24x24 pure monochrome PNG
     const iconBuf = fs.readFileSync(path.join(ROOT, "public/widget/icon.png"));
     expect(iconBuf.readUInt32BE(16)).toBe(24);
     expect(iconBuf.readUInt32BE(20)).toBe(24);
@@ -211,130 +253,407 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract", () => 
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8"));
     const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/fixture.json"), "utf8"));
 
-    for (const [label, payload] of [
-      ["defaultData.response", manifest.defaultData.response as WidgetResponsePayload],
-      ["fixture.response", fixture.response as WidgetResponsePayload],
-    ] as const) {
-      expect(Buffer.byteLength(JSON.stringify(payload), "utf8"), `${label} <= 256KB`).toBeLessThanOrEqual(256 * 1024);
-      decodeAndValidateMonochromePng(payload.images.solarArc, 100, 64);
-      decodeAndValidateMonochromePng(payload.images.baroSpark, 100, 44);
-      decodeAndValidateMonochromePng(payload.images.ruleV, 20, 100);
+    for (const payload of [
+      manifest.defaultData.response as WidgetResponsePayload,
+      fixture.response as WidgetResponsePayload,
+    ]) {
+      expect(Buffer.byteLength(JSON.stringify(payload), "utf8")).toBeLessThanOrEqual(256 * 1024);
+      decodeMonochromePng(payload.images.solarArc, 100, 64);
+      decodeMonochromePng(payload.images.baroSpark, 100, 44);
+      decodeMonochromePng(payload.images.ruleV, 20, 100);
     }
   });
 
-  it("validates all 8 languages, cultural time units, zero NaN/undefined/{...}, and LVGL width/line budgets across extreme states", () => {
+  it("validates 1,536 patterns (8 langs x 8 cities x 6 diurnal phases x 4 env states) for zero overflow, semantic purity, and full diacritics", () => {
     const layout = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/layout.json"), "utf8")) as {
       card: LayoutView;
       expanded: LayoutView;
     };
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8"));
 
-    const widthByDisplayKey = new Map<string, { w: number; h: number }>();
-    const allTexts = [...layout.card.textObject, ...layout.expanded.textObject];
-    for (const t of allTexts) {
+    const boxByDisplayKey = new Map<string, { w: number; h: number }>();
+    for (const t of [...layout.card.textObject, ...layout.expanded.textObject]) {
       const bindFrom = String(manifest.bindings[t.containerName].from).slice(5);
-      const jsonPath = String(manifest.data.responseMap[bindFrom]);
-      const displayKey = jsonPath.replace(/^\$\.display\./, "");
-      widthByDisplayKey.set(displayKey, { w: t.width, h: t.height });
+      const displayKey = String(manifest.data.responseMap[bindFrom]).replace(/^\$\.display\./, "");
+      boxByDisplayKey.set(displayKey, { w: t.width, h: t.height });
     }
-
-    const nowDayMs = Date.UTC(2026, 11, 11, 5, 16, 0); // 14:16 JST daytime
-    const nowNightMs = Date.UTC(2026, 11, 11, 11, 10, 0); // 20:10 JST nighttime
-    const rise = Math.floor(Date.UTC(2026, 11, 10, 21, 38, 0) / 1000);
-    const set = Math.floor(Date.UTC(2026, 11, 11, 7, 28, 0) / 1000);
-
-    const dropForecast: RawOpenMeteoForecast = {
-      utc_offset_seconds: 9 * 3600,
-      timezone_abbreviation: "GMT+9",
-      current: { time: Math.floor(nowDayMs / 1000), cloud_cover: 82, uv_index: 11.4, surface_pressure: 1006.2 },
-      hourly: {
-        time: Array.from({ length: 13 }, (_, i) => Math.floor(nowDayMs / 1000) - (12 - i) * 3600),
-        surface_pressure: [1014.0, 1013.6, 1013.1, 1012.7, 1012.2, 1011.8, 1011.5, 1010.9, 1010.3, 1009.6, 1008.7, 1007.4, 1006.2],
-      },
-      daily: { sunrise: [rise - 86400, rise, rise + 86400], sunset: [set - 86400, set, set + 86400] },
-    };
-    const highAir: RawOpenMeteoAir = {
-      current: { time: Math.floor(nowDayMs / 1000), us_aqi: 158, pm2_5: 157.7 },
-    };
 
     const bannedJa = /頁|締切|集中ブロック|夜間リラックス|星座|\bBRK\b|\bFOC\b|光学呼吸|実行\/\+1/;
     const emojiRe = /[\uD800-\uDFFF\u2600-\u27BF]/;
 
+    // 6 diurnal local hours (pre-dawn, morning light, deep peak, caf window, sunset approach, night)
+    const localHours = [5.5, 7.25, 10.5, 13.0, 15.1, 20.25];
+    const envStates: Array<{
+      name: string;
+      cloud: number;
+      uv: number;
+      hpa: number;
+      series: number[];
+      aqi: number;
+      pm25: number;
+    }> = [
+      {
+        name: "clear-stable",
+        cloud: 12,
+        uv: 5.4,
+        hpa: 1018.2,
+        series: [1018.0, 1018.1, 1018.2, 1018.1, 1018.2, 1018.3, 1018.2, 1018.1, 1018.2, 1018.2, 1018.1, 1018.2, 1018.2],
+        aqi: 28,
+        pm25: 6.2,
+      },
+      {
+        name: "drop-alert-extreme",
+        cloud: 88,
+        uv: 11.4,
+        hpa: 1004.2,
+        series: [1014.0, 1013.6, 1013.1, 1012.7, 1012.2, 1011.8, 1011.2, 1010.4, 1009.5, 1008.4, 1007.2, 1005.8, 1004.2],
+        aqi: 162,
+        pm25: 157.7,
+      },
+      {
+        name: "watch-moderate",
+        cloud: 58,
+        uv: 2.6,
+        hpa: 1011.5,
+        series: [1015.4, 1015.1, 1014.9, 1014.6, 1014.5, 1014.3, 1014.6, 1014.1, 1013.6, 1013.2, 1012.7, 1012.0, 1011.5],
+        aqi: 67,
+        pm25: 24.5,
+      },
+      {
+        name: "rising-overcast",
+        cloud: 94,
+        uv: 0.0,
+        hpa: 1022.8,
+        series: [1016.2, 1016.7, 1017.2, 1017.8, 1018.3, 1018.9, 1019.4, 1019.9, 1020.4, 1020.9, 1021.5, 1022.1, 1022.8],
+        aqi: 44,
+        pm25: 11.1,
+      },
+    ];
+
+    let totalPatterns = 0;
+    const baseLocalDayUtcMs = Date.UTC(2026, 11, 11, 0, 0, 0);
+
     for (const lang of SUPPORTED_WIDGET_LANGS) {
-      for (const cityId of ["tokyo", "san-francisco"] as const) {
-        for (const nowMs of [nowDayMs, nowNightMs]) {
-          const preset = resolveCityPreset(cityId);
-          const payload = buildWidgetPayload({
-            lang,
-            cityLabel: getWidgetCityLabel(preset, lang),
-            lat: preset.latitude,
-            lon: preset.longitude,
-            nowMs,
-            forecast: dropForecast,
-            air: highAir,
-          });
+      for (const preset of WIDGET_CITY_PRESETS) {
+        const offSec = preset.utcOffsetFallbackSec;
+        const dayMidnightUtcMs = baseLocalDayUtcMs - offSec * 1000;
+        const riseSec = Math.floor((dayMidnightUtcMs + 6 * 3600_000 + 40 * 60_000) / 1000);
+        const setSec = Math.floor((dayMidnightUtcMs + 16 * 3600_000 + 28 * 60_000) / 1000);
 
-          const rawJson = JSON.stringify(payload);
-          expect(Buffer.byteLength(rawJson, "utf8")).toBeLessThanOrEqual(256 * 1024);
-          expect(Buffer.byteLength(rawJson, "utf8")).toBeLessThan(12 * 1024);
-          expect(rawJson).not.toMatch(/\bNaN\b|\bundefined\b|\{[a-zA-Z0-9_.]+\}/);
+        for (const hr of localHours) {
+          const nowMs = dayMidnightUtcMs + Math.round(hr * 3600_000);
+          const nowSec = Math.floor(nowMs / 1000);
 
-          // Verify cultural time units
-          if (lang === "ja") {
-            expect(payload.display.expDayHero).toMatch(/時間|分/);
-            expect(payload.display.expEnvLbl).toContain("3/6時間");
-            expect(rawJson).not.toMatch(bannedJa);
-          } else if (lang === "zh") {
-            expect(payload.display.expDayHero).toMatch(/小时|分/);
-            expect(payload.display.expEnvLbl).toContain("3/6小时");
-          } else if (lang === "ko") {
-            expect(payload.display.expDayHero).toMatch(/시간|분/);
-            expect(payload.display.expEnvLbl).toContain("3/6시간");
-          } else {
-            expect(payload.display.expDayHero).toMatch(/[hm]/);
-            expect(payload.display.expEnvLbl).toContain("3h / 6h");
-          }
+          for (const env of envStates) {
+            totalPatterns++;
+            const forecast: RawOpenMeteoForecast = {
+              utc_offset_seconds: offSec,
+              timezone_abbreviation: offSec === 0 ? "UTC" : `GMT${offSec > 0 ? "+" : ""}${Math.round(offSec / 3600)}`,
+              current: {
+                time: nowSec,
+                cloud_cover: env.cloud,
+                uv_index: env.uv,
+                surface_pressure: env.hpa,
+              },
+              hourly: {
+                time: Array.from({ length: 13 }, (_, i) => nowSec - (12 - i) * 3600),
+                surface_pressure: env.series,
+              },
+              daily: {
+                sunrise: [riseSec - 86400, riseSec, riseSec + 86400],
+                sunset: [setSec - 86400, setSec, setSec + 86400],
+              },
+            };
+            const air: RawOpenMeteoAir = {
+              current: { time: nowSec, us_aqi: env.aqi, pm2_5: env.pm25 },
+            };
 
-          // Verify zero wrapping / clipping in LVGL 20px / 28px line-height
-          for (const [key, text] of Object.entries(payload.display)) {
-            expect(text, `${lang}.${key} emoji`).not.toMatch(emojiRe);
-            const box = widthByDisplayKey.get(key);
-            expect(box, `Missing layout box for ${key}`).toBeDefined();
-            const lines = text.split("\n");
-            expect(
-              lines.length * 28,
-              `${lang}.${key} height overflow (${lines.length} lines in ${box!.h}px)`
-            ).toBeLessThanOrEqual(box!.h + 2);
-            for (const line of lines) {
-              expect(
-                estimateLvglWidthPx(line),
-                `${lang}.${key} line too wide (${estimateLvglWidthPx(line)}px > ${box!.w - 6}px): "${line}"`
-              ).toBeLessThanOrEqual(box!.w - 6);
+            const payload = buildWidgetPayload({
+              lang,
+              cityLabel: getWidgetCityLabel(preset, lang),
+              lat: preset.latitude,
+              lon: preset.longitude,
+              nowMs,
+              forecast,
+              air,
+            });
+
+            // 1:1 semantic purity on Card bottom 3 rows
+            const cardVals = payload.display.cardColVal.split("\n");
+            expect(cardVals).toHaveLength(3);
+            expect(cardVals[1], `${lang}/${preset.id} Card Light row must not mix cloud %`).not.toContain("%");
+            expect(cardVals[2], `${lang}/${preset.id} Card PM2.5 row must not mix UV`).not.toMatch(/UV/i);
+
+            // Expanded Row 4 explicitly pairs Light/UV label & "· UV" value
+            const expDayLbls = payload.display.expDayLbl.split("\n");
+            const expDayVals = payload.display.expDayVal.split("\n");
+            expect(expDayLbls[3]).toContain("UV");
+            expect(expDayVals[3]).toContain("· UV ");
+
+            // Zero NaN/undefined/{...}/emoji and strict LVGL width/height budgets
+            for (const [key, text] of Object.entries(payload.display)) {
+              expect(text).not.toMatch(/\bNaN\b|\bundefined\b|\{[a-zA-Z0-9_.]+\}/);
+              expect(text).not.toMatch(emojiRe);
+              if (lang === "ja") {
+                expect(text).not.toMatch(bannedJa);
+              }
+              const box = boxByDisplayKey.get(key)!;
+              const lines = text.split("\n");
+              expect(lines.length * 28, `${lang}/${preset.id}/${key} height`).toBeLessThanOrEqual(box.h + 2);
+              for (const line of lines) {
+                expect(
+                  estimateLvglWidthPx(line),
+                  `${lang}/${preset.id}/${hr}h/${env.name}/${key} width > ${box.w - 6}: "${line}"`
+                ).toBeLessThanOrEqual(box.w - 6);
+              }
             }
           }
-
-          // Verify dynamic PNGs (daytime sun & nighttime crescent moon + DROP_ALERT sparkline)
-          decodeAndValidateMonochromePng(payload.images.solarArc, 100, 64);
-          decodeAndValidateMonochromePng(payload.images.baroSpark, 100, 44);
-          decodeAndValidateMonochromePng(payload.images.ruleV, 20, 100);
         }
       }
     }
+
+    expect(totalPatterns).toBe(1536);
+
+    // Spot-check accurate diacritics and natural localized phrasing across all 8 languages
+    const checkLang = (lang: (typeof SUPPORTED_WIDGET_LANGS)[number], hr: number, hpaDelta = -1.7, aqi = 67) => {
+      const offSec = 9 * 3600;
+      const dayMidnightUtcMs = baseLocalDayUtcMs - offSec * 1000;
+      const riseSec = Math.floor((dayMidnightUtcMs + 6 * 3600_000 + 40 * 60_000) / 1000);
+      const setSec = Math.floor((dayMidnightUtcMs + 16 * 3600_000 + 28 * 60_000) / 1000);
+      const nowMs = dayMidnightUtcMs + Math.round(hr * 3600_000);
+      const nowSec = Math.floor(nowMs / 1000);
+      return buildWidgetPayload({
+        lang,
+        cityLabel: getWidgetCityLabel(WIDGET_CITY_PRESETS[0], lang),
+        lat: 35.7,
+        lon: 139.7,
+        nowMs,
+        forecast: {
+          utc_offset_seconds: offSec,
+          timezone_abbreviation: "GMT+9",
+          current: { time: nowSec, cloud_cover: 60, uv_index: 1.2, surface_pressure: 1011.5 },
+          hourly: {
+            time: [nowSec - 6 * 3600, nowSec - 3 * 3600, nowSec],
+            surface_pressure: [1011.5 - hpaDelta * 1.5, 1011.5 - hpaDelta, 1011.5],
+          },
+          daily: { sunrise: [riseSec - 86400, riseSec, riseSec + 86400], sunset: [setSec - 86400, setSec, setSec + 86400] },
+        },
+        air: { current: { time: nowSec, us_aqi: aqi, pm2_5: 18.2 } },
+      });
+    };
+
+    const jaNight = checkLang("ja", 20);
+    expect(jaNight.display.cardHero).toContain("日の出まで");
+    expect(jaNight.display.cardHero).toContain("カフェイン控えめ");
+    expect(jaNight.display.expDayLbl).toContain("日の出/没");
+    expect(jaNight.display.expDayLbl).toContain("光 / UV");
+    expect(jaNight.display.expDayVal).toContain("控えめ (13:28)");
+    expect(jaNight.display.expEnvHero).toContain("低下注意");
+
+    const frNight = checkLang("fr", 20, 0);
+    expect(frNight.display.cardHdr).toContain("LUMIÈRE");
+    expect(frNight.display.expDayLbl).toContain("Caféine");
+    expect(frNight.display.expCue).toContain("Soirée calme · réduire les écrans");
+    expect(checkLang("fr", 14, 0).display.expCue).toContain("passer à l'eau");
+
+    const esMorning = checkLang("es", 7.2, 0);
+    expect(esMorning.display.expDayLbl).toContain("Cafeína");
+    expect(esMorning.display.expCue).toContain("Luz de mañana");
+    expect(checkLang("es", 20, 0).display.cardHero).toContain("Sin café");
+
+    const deNight = checkLang("de", 20, 0);
+    expect(deNight.display.cardHero).toContain("Aufgang");
+    expect(deNight.display.cardHero).toContain("Koffein Aus");
+    expect(deNight.display.expEnvVal).toContain("Mäßig");
+
+    const itMorning = checkLang("it", 7.2, 0);
+    expect(itMorning.display.expCue).toContain("all'aperto");
+    expect(checkLang("it", 14, 0).display.cardHero).toContain("Tramonto");
+    expect(checkLang("it", 20, 0).display.cardHero).toContain("Fine caffeina");
+
+    const zhNight = checkLang("zh", 20, 0);
+    expect(zhNight.display.expEnvLbl).toContain("空气质量");
+    expect(zhNight.display.cardHero).toContain("停用咖啡因");
+
+    const koNight = checkLang("ko", 20, 0);
+    expect(koNight.display.cardColLbl).toContain("집중 피크");
+    expect(koNight.display.cardColLbl).toContain("아침 햇빛");
+    expect(koNight.display.cardHero).toContain("카페인 자제");
+    expect(koNight.display.expDayVal).toContain("자제 (13:28)");
+
+    const enNight = checkLang("en", 20, 0);
+    expect(enNight.display.cardHero).toContain("Caffeine Off");
+    expect(enNight.display.expEnvVal).toContain("Moderate");
   });
 
-  it("returns HTTP 200 safe fallback JSON with valid monochrome PNGs when upstream Open-Meteo fails", async () => {
+  it("selects upcoming solar day and renders crescent moon on the LEFT at pre-dawn (05:30 JST)", () => {
+    const offSec = 9 * 3600;
+    // Dec 12, 2026 05:30 JST = Dec 11, 2026 20:30 UTC
+    const nowMs = Date.UTC(2026, 11, 11, 20, 30, 0);
+    // Yesterday Dec 11 sunrise 06:39 JST, Today Dec 12 sunrise 06:42 JST, Tomorrow Dec 13 sunrise 06:43 JST
+    const dec11Rise = Math.floor(Date.UTC(2026, 11, 10, 21, 39, 0) / 1000);
+    const dec11Set = Math.floor(Date.UTC(2026, 11, 11, 7, 27, 0) / 1000);
+    const dec12Rise = Math.floor(Date.UTC(2026, 11, 11, 21, 42, 0) / 1000);
+    const dec12Set = Math.floor(Date.UTC(2026, 11, 12, 7, 29, 0) / 1000);
+    const dec13Rise = Math.floor(Date.UTC(2026, 11, 12, 21, 43, 0) / 1000);
+    const dec13Set = Math.floor(Date.UTC(2026, 11, 13, 7, 30, 0) / 1000);
+
+    const selected = selectSolarDay(
+      nowMs,
+      [dec11Rise, dec12Rise, dec13Rise],
+      [dec11Set, dec12Set, dec13Set],
+      offSec
+    );
+    expect(selected.sunriseMs).toBe(dec12Rise * 1000);
+    expect(selected.sunsetMs).toBe(dec12Set * 1000);
+    expect(nowMs < selected.sunriseMs).toBe(true);
+
+    const payload = buildWidgetPayload({
+      lang: "ja",
+      cityLabel: "東京",
+      lat: 35.7,
+      lon: 139.7,
+      nowMs,
+      forecast: {
+        utc_offset_seconds: offSec,
+        timezone_abbreviation: "GMT+9",
+        current: { time: Math.floor(nowMs / 1000), cloud_cover: 20, uv_index: 0, surface_pressure: 1015.0 },
+        hourly: { time: [Math.floor(nowMs / 1000)], surface_pressure: [1015.0] },
+        daily: { sunrise: [dec11Rise, dec12Rise, dec13Rise], sunset: [dec11Set, dec12Set, dec13Set] },
+      },
+      air: { current: { time: Math.floor(nowMs / 1000), us_aqi: 30, pm2_5: 7.0 } },
+    });
+
+    expect(payload.display.expDayVal).toContain("06:42-16:29");
+    expect(payload.display.expDayHero).toContain("1時間12分");
+
+    // Verify crescent moon sits strictly on LEFT half below horizon (y >= 50, x < 50)
+    const decoded = decodeMonochromePng(payload.images.solarArc, 100, 64);
+    let leftMoonLit = 0;
+    let rightMoonLit = 0;
+    for (let y = 50; y < 64; y++) {
+      for (let x = 0; x < 100; x++) {
+        const a = decoded.rgba[(y * 100 + x) * 4 + 3];
+        if (a > 0) {
+          if (x < 50) leftMoonLit++;
+          else rightMoonLit++;
+        }
+      }
+    }
+    expect(leftMoonLit).toBeGreaterThan(15);
+    expect(rightMoonLit).toBe(0);
+  });
+
+  it("rejects non-GET HTTP methods with 405 Method Not Allowed and Allow header without hitting upstream", async () => {
+    const fetchSpy = vi.fn();
     const origFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Simulated upstream outage")) as unknown as typeof fetch;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
     try {
-      const res = await workerHandler.fetch(new Request(`${WORKER_URL}?lang=ja&city=tokyo`), {});
+      for (const method of ["POST", "PUT", "DELETE", "PATCH"]) {
+        const res = await workerHandler.fetch(new Request(WORKER_URL, { method }), {});
+        expect(res.status, `${method} must return 405`).toBe(405);
+        expect(res.headers.get("Allow")).toBe("GET, OPTIONS");
+      }
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("validates IANA timezones semantically and falls back cleanly on tz=Bad/Zone with offline=false", async () => {
+    expect(sanitizeIanaTimeZone("Asia/Tokyo")).toBe("Asia/Tokyo");
+    expect(sanitizeIanaTimeZone("America/New_York")).toBe("America/New_York");
+    expect(sanitizeIanaTimeZone("auto")).toBe("auto");
+    expect(sanitizeIanaTimeZone("Bad/Zone")).toBeNull();
+    expect(sanitizeIanaTimeZone("Mars/Olympus_Mons")).toBeNull();
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const fetchSpy = vi.fn(async (url: string) => {
+      expect(String(url)).not.toContain("Bad%2FZone");
+      expect(String(url)).toContain("timezone=Asia%2FTokyo");
+      if (String(url).includes("air-quality")) {
+        return new Response(JSON.stringify({ current: { time: nowSec, us_aqi: 40, pm2_5: 9.2 } }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          utc_offset_seconds: 9 * 3600,
+          timezone_abbreviation: "GMT+9",
+          current: { time: nowSec, cloud_cover: 35, uv_index: 1.5, surface_pressure: 1014.0 },
+          hourly: { time: [nowSec - 3600, nowSec], surface_pressure: [1013.8, 1014.0] },
+          daily: { sunrise: [nowSec - 7200], sunset: [nowSec + 14400] },
+        }),
+        { status: 200 }
+      );
+    });
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    try {
+      const res = await workerHandler.fetch(new Request(`${WORKER_URL}?lang=en&city=tokyo&tz=Bad/Zone`), {});
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as WidgetResponsePayload;
+      expect(json.meta.offline).toBe(false);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("does NOT borrow Tokyo GMT+9 when custom GPS coordinates (New York) fall back offline", async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Upstream down")) as unknown as typeof fetch;
+    try {
+      const res = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=en&city=gps&lat=40.71&lon=-74.01`),
+        {}
+      );
       expect(res.status).toBe(200);
       expect(res.headers.get("X-Cache")).toBe("FALLBACK");
       const json = (await res.json()) as WidgetResponsePayload;
       expect(json.meta.offline).toBe(true);
-      expect(json.display.expCue).toContain("オフライン");
-      decodeAndValidateMonochromePng(json.images.solarArc, 100, 64);
-      decodeAndValidateMonochromePng(json.images.baroSpark, 100, 44);
-      decodeAndValidateMonochromePng(json.images.ruleV, 20, 100);
+      expect(json.meta.tzAbbr).toBe("GMT-5");
+      expect(json.meta.tzAbbr).not.toBe("GMT+9");
+      expect(json.display.expHdr).toContain("GMT-5");
+      // Coordinates quantized to 0.1 deg
+      expect(json.meta.lat).toBe(40.7);
+      expect(json.meta.lon).toBe(-74);
+      decodeMonochromePng(json.images.solarArc, 100, 64);
+      decodeMonochromePng(json.images.baroSpark, 100, 44);
+      decodeMonochromePng(json.images.ruleV, 20, 100);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("rate-limits origin cache-miss bursts with HTTP 429 and blocks upstream calls while allowing cache HITs", async () => {
+    resetOriginRateLimitForTests();
+    const fetchSpy = vi.fn().mockRejectedValue(new Error("Offline test stub"));
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    try {
+      // First 15 MISSes from same IP pass through
+      for (let i = 0; i < 15; i++) {
+        const res = await workerHandler.fetch(
+          new Request(`${WORKER_URL}?lang=en&lat=${(10 + i * 0.5).toFixed(1)}&lon=10.0`, {
+            headers: { "CF-Connecting-IP": "203.0.113.42" },
+          }),
+          {}
+        );
+        expect(res.status).toBe(200);
+      }
+      const callsAfter15 = fetchSpy.mock.calls.length;
+      expect(callsAfter15).toBe(30); // 15 forecast + 15 air
+
+      // 16th MISS from same IP is rate-limited with 429 and ZERO upstream calls
+      const blocked = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=en&lat=25.0&lon=10.0`, {
+          headers: { "CF-Connecting-IP": "203.0.113.42" },
+        }),
+        {}
+      );
+      expect(blocked.status).toBe(429);
+      expect(blocked.headers.get("Retry-After")).toBe("60");
+      expect(blocked.headers.get("X-Cache")).toBe("RATELIMIT");
+      expect(fetchSpy.mock.calls.length).toBe(callsAfter15);
     } finally {
       globalThis.fetch = origFetch;
     }

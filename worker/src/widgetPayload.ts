@@ -184,7 +184,7 @@ export function formatSignedDelta(delta: number | null): string {
 
 const CJK_RE = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
 const WIDE_ASCII_RE = /[WM@%mw]/;
-const NARROW_ASCII_RE = /[il1.,:/'| !()<>-]/;
+const NARROW_ASCII_RE = /[il1.,:/'| !()<>~·-]/;
 
 export function estimateLvglWidthPx(line: string): number {
   let w = 0;
@@ -219,10 +219,17 @@ export function fitSingleLinePx(text: string, maxPx: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// 8-Language Widget Dictionary (Zero Banned JA Wording, Zero Emojis)
+// 8-Language Widget Dictionary (Full Diacritics, Natural Copy, Zero Emojis)
 // ---------------------------------------------------------------------------
 
-type AqiTierKey = "GOOD" | "MODERATE" | "USG" | "UNHEALTHY" | "VERY_UNHEALTHY" | "HAZARDOUS" | "UNAVAILABLE";
+type AqiTierKey =
+  | "GOOD"
+  | "MODERATE"
+  | "USG"
+  | "UNHEALTHY"
+  | "VERY_UNHEALTHY"
+  | "HAZARDOUS"
+  | "UNAVAILABLE";
 
 interface WidgetDict {
   titleCard: string;
@@ -232,14 +239,15 @@ interface WidgetDict {
   sunriseShort: string;
   sunsetUntil: string;
   sunriseUntil: string;
-  cafShort: string;
+  cafCardBefore: (clock: string) => string;
   cafDone: string;
   cafUntil: (clock: string) => string;
   cafAfter: (clock: string) => string;
   lblSun: string;
   lblPeak: string;
   lblCaf: string;
-  lblLight: string;
+  lblLightCard: string;
+  lblLightExp: string;
   lblDelta36: string;
   lblAqi: string;
   lblPm25: string;
@@ -267,14 +275,15 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     sunriseShort: "Sunrise",
     sunsetUntil: "Sunset in",
     sunriseUntil: "Sunrise in",
-    cafShort: "Caf",
-    cafDone: "Caf Off",
+    cafCardBefore: (c) => `Caffeine <${c}`,
+    cafDone: "Caffeine Off",
     cafUntil: (c) => `<${c} OK`,
     cafAfter: (c) => `Off (${c})`,
     lblSun: "Sun",
     lblPeak: "Peak",
     lblCaf: "Caffeine",
-    lblLight: "Light",
+    lblLightCard: "Light",
+    lblLightExp: "Light/UV",
     lblDelta36: "3h / 6h",
     lblAqi: "US AQI",
     lblPm25: "PM2.5",
@@ -289,8 +298,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     },
     aqiTier: {
       GOOD: "Good",
-      MODERATE: "Mod",
-      USG: "Sens",
+      MODERATE: "Moderate",
+      USG: "Sens.",
       UNHEALTHY: "Poor",
       VERY_UNHEALTHY: "V.Poor",
       HAZARDOUS: "Hazard",
@@ -310,18 +319,19 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     titleCard: "光と気圧",
     titleExp: "光・気圧・集中",
     localGps: "現在地",
-    sunsetShort: "日没",
-    sunriseShort: "日出",
+    sunsetShort: "日没まで",
+    sunriseShort: "日の出まで",
     sunsetUntil: "日没まで",
-    sunriseUntil: "日出まで",
-    cafShort: "珈琲",
-    cafDone: "珈琲 終了",
+    sunriseUntil: "日の出まで",
+    cafCardBefore: (c) => `カフェイン ~${c}`,
+    cafDone: "カフェイン控えめ",
     cafUntil: (c) => `${c}まで`,
-    cafAfter: (c) => `終了 (${c})`,
-    lblSun: "日出/没",
+    cafAfter: (c) => `控えめ (${c})`,
+    lblSun: "日の出/没",
     lblPeak: "集中帯",
     lblCaf: "カフェイン",
-    lblLight: "朝の光",
+    lblLightCard: "朝の光",
+    lblLightExp: "光 / UV",
     lblDelta36: "3/6時間",
     lblAqi: "空気質",
     lblPm25: "PM2.5",
@@ -329,7 +339,7 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     approxMin: (m) => `約${m}分`,
     baroStatus: {
       DROP_ALERT: "急低下",
-      WATCH: "注意",
+      WATCH: "低下注意",
       RISING: "上昇",
       STABLE: "安定",
       UNAVAILABLE: "--",
@@ -361,16 +371,17 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     sunriseShort: "日出",
     sunsetUntil: "距日落",
     sunriseUntil: "距日出",
-    cafShort: "咖啡",
-    cafDone: "咖啡 停止",
+    cafCardBefore: (c) => `咖啡因 <${c}`,
+    cafDone: "停用咖啡因",
     cafUntil: (c) => `${c}前`,
     cafAfter: (c) => `已过 (${c})`,
     lblSun: "日出/落",
     lblPeak: "专注期",
     lblCaf: "咖啡因",
-    lblLight: "晨光",
+    lblLightCard: "晨光",
+    lblLightExp: "晨光/UV",
     lblDelta36: "3/6小时",
-    lblAqi: "空气质",
+    lblAqi: "空气质量",
     lblPm25: "PM2.5",
     lblCloud: "云量",
     approxMin: (m) => `约${m}分`,
@@ -392,7 +403,7 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     },
     cueDropAlert: "气压骤降 · 注意补水与调整节奏",
     cueWatch: "气压偏低 · 适当补水与休息",
-    cuePoorAir: "空气偏弱 · 缩短户外停留时间",
+    cuePoorAir: "空气较差 · 缩短户外停留时间",
     cueMorning: (m) => `晨光窗口 · 户外约${m}分钟`,
     cuePeak: "专注黄金期 · 适合处理核心任务",
     cueCafLast: (c) => `咖啡因建议${c}前 · 之后改喝水`,
@@ -408,14 +419,15 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     sunriseShort: "일출",
     sunsetUntil: "일몰까지",
     sunriseUntil: "일출까지",
-    cafShort: "카페인",
-    cafDone: "카페인 종료",
+    cafCardBefore: (c) => `카페인 <${c}`,
+    cafDone: "카페인 자제",
     cafUntil: (c) => `${c}까지`,
-    cafAfter: (c) => `종료 (${c})`,
+    cafAfter: (c) => `자제 (${c})`,
     lblSun: "일출/몰",
-    lblPeak: "집중기",
+    lblPeak: "집중 피크",
     lblCaf: "카페인",
-    lblLight: "아침빛",
+    lblLightCard: "아침 햇빛",
+    lblLightExp: "햇빛/UV",
     lblDelta36: "3/6시간",
     lblAqi: "대기질",
     lblPm25: "PM2.5",
@@ -451,18 +463,19 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     titleCard: "LICHT",
     titleExp: "LICHT & FOKUS",
     localGps: "Lokal",
-    sunsetShort: "Untg",
-    sunriseShort: "Aufg",
-    sunsetUntil: "Untergang",
-    sunriseUntil: "Aufgang",
-    cafShort: "Koff",
-    cafDone: "Koff Aus",
+    sunsetShort: "Untergang",
+    sunriseShort: "Aufgang",
+    sunsetUntil: "Untergang in",
+    sunriseUntil: "Aufgang in",
+    cafCardBefore: (c) => `Koffein <${c}`,
+    cafDone: "Koffein Aus",
     cafUntil: (c) => `<${c} OK`,
     cafAfter: (c) => `Aus (${c})`,
     lblSun: "Sonne",
     lblPeak: "Fokus",
     lblCaf: "Koffein",
-    lblLight: "Licht",
+    lblLightCard: "Licht",
+    lblLightExp: "Licht/UV",
     lblDelta36: "3h / 6h",
     lblAqi: "US AQI",
     lblPm25: "PM2.5",
@@ -477,7 +490,7 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     },
     aqiTier: {
       GOOD: "Gut",
-      MODERATE: "Maessig",
+      MODERATE: "Mäßig",
       USG: "Sens.",
       UNHEALTHY: "Schl.",
       VERY_UNHEALTHY: "S.Schl",
@@ -485,31 +498,32 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     cueDropAlert: "Starker Druckabfall · trinken & pausieren",
-    cueWatch: "Druck faellt leicht · Pausen einplanen",
-    cuePoorAir: "Luft belastet · draussen kurz bleiben",
-    cueMorning: (m) => `Morgenlicht · ~${m}m draussen einplanen`,
+    cueWatch: "Druck fällt leicht · Pausen einplanen",
+    cuePoorAir: "Luft belastet · draußen kurz bleiben",
+    cueMorning: (m) => `Morgenlicht · ~${m}m draußen einplanen`,
     cuePeak: "Fokus-Hoch · Kernaufgaben jetzt angehen",
     cueCafLast: (c) => `Koffein bis ${c} · danach Wasser`,
-    cueEvening: "Koffein-Grenze vorbei · Wasser waehlen",
+    cueEvening: "Koffein-Grenze vorbei · Wasser wählen",
     cueNight: "Abendruhe · Bildschirme abdunkeln",
     cueOffline: "Offline-Vorschau · Open-Meteo",
   },
   fr: {
-    titleCard: "LUMIERE",
-    titleExp: "LUMIERE & FOCUS",
+    titleCard: "LUMIÈRE",
+    titleExp: "LUMIÈRE & FOCUS",
     localGps: "Local",
-    sunsetShort: "Couch",
+    sunsetShort: "Coucher",
     sunriseShort: "Lever",
-    sunsetUntil: "Coucher",
-    sunriseUntil: "Lever",
-    cafShort: "Caf",
-    cafDone: "Caf Off",
+    sunsetUntil: "Coucher dans",
+    sunriseUntil: "Lever dans",
+    cafCardBefore: (c) => `Caféine <${c}`,
+    cafDone: "Caféine Off",
     cafUntil: (c) => `<${c} OK`,
     cafAfter: (c) => `Fin (${c})`,
     lblSun: "Soleil",
     lblPeak: "Focus",
-    lblCaf: "Cafeine",
-    lblLight: "Matin",
+    lblCaf: "Caféine",
+    lblLightCard: "Matin",
+    lblLightExp: "Lum./UV",
     lblDelta36: "3h / 6h",
     lblAqi: "US AQI",
     lblPm25: "PM2.5",
@@ -532,14 +546,14 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     cueDropAlert: "Chute de pression · hydrater & ralentir",
-    cueWatch: "Pression en baisse · pauses regulieres",
-    cuePoorAir: "Air charge · limiter le temps dehors",
-    cueMorning: (m) => `Lumiere matinale · ~${m}m dehors`,
-    cuePeak: "Pic de focus · prioriser le travail cle",
-    cueCafLast: (c) => `Cafeine avant ${c} · eau ensuite`,
-    cueEvening: "Apres limite cafeine · passer a l eau",
-    cueNight: "Soiree calme · reduire les ecrans",
-    cueOffline: "Apercu hors ligne · Open-Meteo",
+    cueWatch: "Pression en baisse · pauses régulières",
+    cuePoorAir: "Air chargé · limiter le temps dehors",
+    cueMorning: (m) => `Lumière matinale · ~${m}m dehors`,
+    cuePeak: "Pic de focus · prioriser le travail clé",
+    cueCafLast: (c) => `Caféine avant ${c} · eau ensuite`,
+    cueEvening: "Après limite caféine · passer à l'eau",
+    cueNight: "Soirée calme · réduire les écrans",
+    cueOffline: "Aperçu hors ligne · Open-Meteo",
   },
   es: {
     titleCard: "LUZ",
@@ -549,14 +563,15 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     sunriseShort: "Alba",
     sunsetUntil: "Ocaso en",
     sunriseUntil: "Alba en",
-    cafShort: "Caf",
-    cafDone: "Caf Fin",
+    cafCardBefore: (c) => `Café <${c}`,
+    cafDone: "Sin café",
     cafUntil: (c) => `<${c} OK`,
     cafAfter: (c) => `Fin (${c})`,
     lblSun: "Sol",
     lblPeak: "Foco",
-    lblCaf: "Cafeina",
-    lblLight: "Luz",
+    lblCaf: "Cafeína",
+    lblLightCard: "Luz",
+    lblLightExp: "Luz/UV",
     lblDelta36: "3h / 6h",
     lblAqi: "US AQI",
     lblPm25: "PM2.5",
@@ -578,32 +593,33 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       HAZARDOUS: "Pelig.",
       UNAVAILABLE: "--",
     },
-    cueDropAlert: "Baja de presion · hidratar y pausar",
-    cueWatch: "Presion bajando · mantener pausas",
+    cueDropAlert: "Baja de presión · hidratar y pausar",
+    cueWatch: "Presión bajando · mantener pausas",
     cuePoorAir: "Aire denso · acortar salidas",
-    cueMorning: (m) => `Luz de manana · ~${m}m al aire libre`,
+    cueMorning: (m) => `Luz de mañana · ~${m}m al aire libre`,
     cuePeak: "Pico de enfoque · tarea clave ahora",
-    cueCafLast: (c) => `Cafeina hasta ${c} · luego agua`,
-    cueEvening: "Sin cafeina ahora · elegir agua",
+    cueCafLast: (c) => `Cafeína hasta ${c} · luego agua`,
+    cueEvening: "Sin cafeína ahora · elegir agua",
     cueNight: "Noche tranquila · bajar brillo",
-    cueOffline: "Vista sin conexion · Open-Meteo",
+    cueOffline: "Vista sin conexión · Open-Meteo",
   },
   it: {
     titleCard: "LUCE",
     titleExp: "LUCE E FOCUS",
     localGps: "Locale",
-    sunsetShort: "Tram",
+    sunsetShort: "Tramonto",
     sunriseShort: "Alba",
-    sunsetUntil: "Tramonto",
+    sunsetUntil: "Tramonto tra",
     sunriseUntil: "Alba tra",
-    cafShort: "Caf",
-    cafDone: "Caf Off",
+    cafCardBefore: (c) => `Caffè <${c}`,
+    cafDone: "Fine caffeina",
     cafUntil: (c) => `<${c} OK`,
     cafAfter: (c) => `Fine (${c})`,
     lblSun: "Sole",
     lblPeak: "Focus",
     lblCaf: "Caffeina",
-    lblLight: "Luce",
+    lblLightCard: "Luce",
+    lblLightExp: "Luce/UV",
     lblDelta36: "3h / 6h",
     lblAqi: "US AQI",
     lblPm25: "PM2.5",
@@ -628,7 +644,7 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     cueDropAlert: "Calo pressione · idratati e fai pause",
     cueWatch: "Pressione in calo · ritmi graduali",
     cuePoorAir: "Aria densa · riduci uscite lunghe",
-    cueMorning: (m) => `Luce mattutina · ~${m}m all aperto`,
+    cueMorning: (m) => `Luce mattutina · ~${m}m all'aperto`,
     cuePeak: "Picco focus · dedica ora al lavoro",
     cueCafLast: (c) => `Caffeina entro ${c} · poi acqua`,
     cueEvening: "Stop caffeina · scegli acqua o tisana",
@@ -757,31 +773,67 @@ function classifyAqi(aqi: number | null): AqiTierKey {
   return "HAZARDOUS";
 }
 
-function selectSolarDay(
+function localCalendarDayIndex(epochMs: number, utcOffsetSec: number): number {
+  return Math.floor((epochMs + utcOffsetSec * 1000) / 86_400_000);
+}
+
+/**
+ * Pick the active solar day for `nowMs`.
+ * Critically: during pre-dawn (local midnight through sunrise, e.g. 05:30),
+ * selects TODAY's upcoming sunrise/sunset pair so `nowMs < sunriseMs` (pre-dawn
+ * state & left-side crescent moon) rather than lingering on yesterday's solar day.
+ */
+export function selectSolarDay(
   nowMs: number,
   dailySunriseSec: number[],
-  dailySunsetSec: number[]
+  dailySunsetSec: number[],
+  utcOffsetSec = 0
 ): { sunriseMs: number; sunsetMs: number; nextSunriseMs: number } {
   const DAY_MS = 86_400_000;
   const count = Math.min(dailySunriseSec.length, dailySunsetSec.length);
   if (count === 0) {
-    const base = Math.floor(nowMs / DAY_MS) * DAY_MS;
-    return { sunriseMs: base + 6 * 3600_000, sunsetMs: base + 18 * 3600_000, nextSunriseMs: base + 30 * 3600_000 };
+    const base =
+      localCalendarDayIndex(nowMs, utcOffsetSec) * DAY_MS - utcOffsetSec * 1000;
+    return {
+      sunriseMs: base + 6 * 3600_000,
+      sunsetMs: base + 18 * 3600_000,
+      nextSunriseMs: base + 30 * 3600_000,
+    };
   }
   const pairs = Array.from({ length: count }, (_, idx) => ({
     sunriseMs: dailySunriseSec[idx] * 1000,
     sunsetMs: dailySunsetSec[idx] * 1000,
   })).sort((a, b) => a.sunriseMs - b.sunriseMs);
 
+  const nowDay = localCalendarDayIndex(nowMs, utcOffsetSec);
+  const sameDayPairIdx = pairs.findIndex(
+    (p) => localCalendarDayIndex(p.sunriseMs, utcOffsetSec) === nowDay
+  );
+  if (sameDayPairIdx >= 0) {
+    const cur = pairs[sameDayPairIdx];
+    const nextSunriseMs =
+      nowMs < cur.sunriseMs
+        ? cur.sunriseMs
+        : sameDayPairIdx + 1 < pairs.length
+          ? pairs[sameDayPairIdx + 1].sunriseMs
+          : cur.sunriseMs + DAY_MS;
+    return { sunriseMs: cur.sunriseMs, sunsetMs: cur.sunsetMs, nextSunriseMs };
+  }
+
   let activeIdx = -1;
   for (let i = 0; i < pairs.length; i++) {
     if (pairs[i].sunriseMs <= nowMs) activeIdx = i;
   }
   if (activeIdx === -1) {
-    return { sunriseMs: pairs[0].sunriseMs, sunsetMs: pairs[0].sunsetMs, nextSunriseMs: pairs[0].sunriseMs };
+    return {
+      sunriseMs: pairs[0].sunriseMs,
+      sunsetMs: pairs[0].sunsetMs,
+      nextSunriseMs: pairs[0].sunriseMs,
+    };
   }
   const cur = pairs[activeIdx];
-  const nextSunriseMs = activeIdx + 1 < pairs.length ? pairs[activeIdx + 1].sunriseMs : cur.sunriseMs + DAY_MS;
+  const nextSunriseMs =
+    activeIdx + 1 < pairs.length ? pairs[activeIdx + 1].sunriseMs : cur.sunriseMs + DAY_MS;
   return { sunriseMs: cur.sunriseMs, sunsetMs: cur.sunsetMs, nextSunriseMs };
 }
 
@@ -811,7 +863,7 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   const utcOffsetSec =
     typeof forecast?.utc_offset_seconds === "number" && Number.isFinite(forecast.utc_offset_seconds)
       ? forecast.utc_offset_seconds
-      : (input.utcOffsetFallbackSec ?? 0);
+      : (input.utcOffsetFallbackSec ?? Math.round(lon / 15) * 3600);
 
   const rawTzAbbr =
     typeof forecast?.timezone_abbreviation === "string" && forecast.timezone_abbreviation.trim().length > 0
@@ -821,20 +873,25 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   const nowSec = Math.floor(nowMs / 1000);
   const clockNow = formatLocalClock(nowMs, utcOffsetSec);
 
-  // Compute solar day (or realistic local fallback if offline)
+  // Compute solar day (or local-offset fallback if offline)
   let dailySunriseSec = Array.isArray(forecast?.daily?.sunrise) ? forecast.daily.sunrise : [];
   let dailySunsetSec = Array.isArray(forecast?.daily?.sunset) ? forecast.daily.sunset : [];
 
   if (dailySunriseSec.length === 0 || dailySunsetSec.length === 0) {
     const localDayStartUtcMs =
-      Math.floor((nowMs + utcOffsetSec * 1000) / 86_400_000) * 86_400_000 - utcOffsetSec * 1000;
+      localCalendarDayIndex(nowMs, utcOffsetSec) * 86_400_000 - utcOffsetSec * 1000;
     const r0 = Math.floor((localDayStartUtcMs + 6 * 3600_000 + 30 * 60_000) / 1000);
     const s0 = Math.floor((localDayStartUtcMs + 17 * 3600_000 + 30 * 60_000) / 1000);
     dailySunriseSec = [r0 - 86400, r0, r0 + 86400];
     dailySunsetSec = [s0 - 86400, s0, s0 + 86400];
   }
 
-  const { sunriseMs, sunsetMs, nextSunriseMs } = selectSolarDay(nowMs, dailySunriseSec, dailySunsetSec);
+  const { sunriseMs, sunsetMs, nextSunriseMs } = selectSolarDay(
+    nowMs,
+    dailySunriseSec,
+    dailySunsetSec,
+    utcOffsetSec
+  );
   const HOUR_MS = 3_600_000;
   const MIN_MS = 60_000;
 
@@ -916,11 +973,12 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
 
   // Dynamic monochrome PNGs (100x64, 100x44, 20x100)
   const dayLen = Math.max(1, sunsetMs - sunriseMs);
+  const rawSolarT = (nowMs - sunriseMs) / dayLen;
   const solarArc = renderSolarArcPngBase64({
     tMorningEnd: (morningEndMs - sunriseMs) / dayLen,
     tPeakEnd: (deepWorkEndMs - sunriseMs) / dayLen,
     tCaffeine: (caffeineCutoffMs - sunriseMs) / dayLen,
-    rawSolarT: (nowMs - sunriseMs) / dayLen,
+    rawSolarT,
     cloudCoverPct,
   });
 
@@ -954,10 +1012,10 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   }
   const expCueLine = isOffline ? cueBody : `${cueBody} · Open-Meteo`;
 
-  // Pre-formatted strings strictly bounded to layout.json container widths (margin 8px):
-  // Card widths: hdr=336(328), hero=226(218), baro=226(218), colLbl=116(108), colVal=214(206)
-  // Exp widths:  hdr=552(544), dayHero=164(156), dayLbl=112(106), dayVal=156(148),
-  //              envHero=154(146), envLbl=104(96), envVal=154(146), cue=556(548)
+  // Pre-formatted strings strictly bounded to layout.json container widths (margin 6px):
+  // Card widths: hdr=336(328), hero=230(224), baro=230(224), colLbl=104(98), colVal=230(224)
+  // Exp widths:  hdr=552(544), dayHero=152(146), dayLbl=116(110), dayVal=152(146),
+  //              envHero=154(148), envLbl=104(98), envVal=154(148), cue=556(548)
   const fullCardHdr = `${t.titleCard} · ${cityLabel} · ${clockNow}`;
   const cardHdr =
     estimateLvglWidthPx(fullCardHdr) <= 328
@@ -967,10 +1025,10 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   const solarLabelShort = isDay ? t.sunsetShort : t.sunriseShort;
   const solarLabelUntil = isDay ? t.sunsetUntil : t.sunriseUntil;
 
-  const cardHeroL1 = fitSingleLinePx(`${solarLabelShort} ${solarDur}`, 218);
+  const cardHeroL1 = fitSingleLinePx(`${solarLabelShort} ${solarDur}`, 224);
   const cardHeroL2 = fitSingleLinePx(
-    isPastCaf ? t.cafDone : `${t.cafShort} <${cafClock}`,
-    218
+    isPastCaf ? t.cafDone : t.cafCardBefore(cafClock),
+    224
   );
   const cardHero = `${cardHeroL1}\n${cardHeroL2}`;
 
@@ -979,19 +1037,20 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
       ? `${currentHpa.toFixed(1)} hPa ${formatSignedDelta(d3)}`
       : `-- hPa`;
   const aqiCardText = usAqi !== null ? `AQI ${usAqi} ${aqiTierText}` : `AQI --`;
-  const cardBaro = `${fitSingleLinePx(hpaCardText, 218)}\n${fitSingleLinePx(aqiCardText, 218)}`;
+  const cardBaro = `${fitSingleLinePx(hpaCardText, 224)}\n${fitSingleLinePx(aqiCardText, 224)}`;
 
+  // 1:1 semantic purity on Card bottom 3 rows: Peak (time range), Light (duration only), PM2.5 (ug/m3 only)
   const cardColLbl = [
-    fitSingleLinePx(t.lblPeak, 108),
-    fitSingleLinePx(t.lblLight, 108),
-    fitSingleLinePx(t.lblPm25, 108),
+    fitSingleLinePx(t.lblPeak, 98),
+    fitSingleLinePx(t.lblLightCard, 98),
+    fitSingleLinePx(t.lblPm25, 98),
   ].join("\n");
 
   const pmText = pm25 !== null ? `${pm25.toFixed(1)} ug/m3` : `-- ug/m3`;
   const cardColVal = [
-    fitSingleLinePx(`${peakStartClock}-${peakEndClock}`, 206),
-    fitSingleLinePx(`${t.approxMin(morningMin)} · ${cloudCoverPct}%`, 206),
-    fitSingleLinePx(`${pmText} · UV${uvIndex.toFixed(1)}`, 206),
+    fitSingleLinePx(`${peakStartClock}-${peakEndClock}`, 224),
+    fitSingleLinePx(t.approxMin(morningMin), 224),
+    fitSingleLinePx(pmText, 224),
   ].join("\n");
 
   const fullExpHdr = `${t.titleExp} · ${cityLabel} · ${clockNow} ${rawTzAbbr}`;
@@ -1000,36 +1059,36 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
       ? fullExpHdr
       : fitSingleLinePx(`${t.titleCard} · ${cityLabel} · ${clockNow} ${rawTzAbbr}`, 544);
 
-  const expDayHero = `${fitSingleLinePx(solarLabelUntil, 156)}\n${fitSingleLinePx(solarDur, 156)}`;
+  const expDayHero = `${fitSingleLinePx(solarLabelUntil, 146)}\n${fitSingleLinePx(solarDur, 146)}`;
   const expDayLbl = [
-    fitSingleLinePx(t.lblSun, 106),
-    fitSingleLinePx(t.lblPeak, 106),
-    fitSingleLinePx(t.lblCaf, 106),
-    fitSingleLinePx(t.lblLight, 106),
+    fitSingleLinePx(t.lblSun, 110),
+    fitSingleLinePx(t.lblPeak, 110),
+    fitSingleLinePx(t.lblCaf, 110),
+    fitSingleLinePx(t.lblLightExp, 110),
   ].join("\n");
   const expDayVal = [
-    fitSingleLinePx(`${sunriseClock}-${sunsetClock}`, 148),
-    fitSingleLinePx(`${peakStartClock}-${peakEndClock}`, 148),
-    fitSingleLinePx(isPastCaf ? t.cafAfter(cafClock) : t.cafUntil(cafClock), 148),
-    fitSingleLinePx(`${t.approxMin(morningMin)} UV${uvIndex.toFixed(1)}`, 148),
+    fitSingleLinePx(`${sunriseClock}-${sunsetClock}`, 146),
+    fitSingleLinePx(`${peakStartClock}-${peakEndClock}`, 146),
+    fitSingleLinePx(isPastCaf ? t.cafAfter(cafClock) : t.cafUntil(cafClock), 146),
+    fitSingleLinePx(`${t.approxMin(morningMin)} · UV ${uvIndex.toFixed(1)}`, 146),
   ].join("\n");
 
   const expEnvHeroL1 = currentHpa !== null ? `${currentHpa.toFixed(1)} hPa` : `-- hPa`;
   const expEnvHeroL2 =
     d3 !== null ? `${formatSignedDelta(d3)} ${baroStatusText}` : baroStatusText;
-  const expEnvHero = `${fitSingleLinePx(expEnvHeroL1, 146)}\n${fitSingleLinePx(expEnvHeroL2, 146)}`;
+  const expEnvHero = `${fitSingleLinePx(expEnvHeroL1, 148)}\n${fitSingleLinePx(expEnvHeroL2, 148)}`;
 
   const expEnvLbl = [
-    fitSingleLinePx(t.lblDelta36, 96),
-    fitSingleLinePx(t.lblAqi, 96),
-    fitSingleLinePx(t.lblPm25, 96),
-    fitSingleLinePx(t.lblCloud, 96),
+    fitSingleLinePx(t.lblDelta36, 98),
+    fitSingleLinePx(t.lblAqi, 98),
+    fitSingleLinePx(t.lblPm25, 98),
+    fitSingleLinePx(t.lblCloud, 98),
   ].join("\n");
   const expEnvVal = [
-    fitSingleLinePx(`${formatSignedDelta(d3)} / ${formatSignedDelta(d6)}`, 146),
-    fitSingleLinePx(usAqi !== null ? `${usAqi} ${aqiTierText}` : "--", 146),
-    fitSingleLinePx(pmText, 146),
-    fitSingleLinePx(`${cloudCoverPct}%`, 146),
+    fitSingleLinePx(`${formatSignedDelta(d3)} / ${formatSignedDelta(d6)}`, 148),
+    fitSingleLinePx(usAqi !== null ? `${usAqi} ${aqiTierText}` : "--", 148),
+    fitSingleLinePx(pmText, 148),
+    fitSingleLinePx(`${cloudCoverPct}%`, 148),
   ].join("\n");
 
   const expCue = fitSingleLinePx(expCueLine, 548);
@@ -1039,8 +1098,8 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
       version: "0.6.0",
       lang,
       city: cityLabel,
-      lat: Math.round(lat * 100) / 100,
-      lon: Math.round(lon * 100) / 100,
+      lat: Math.round(lat * 10) / 10,
+      lon: Math.round(lon * 10) / 10,
       tzAbbr: rawTzAbbr,
       updatedClock: clockNow,
       offline: isOffline,

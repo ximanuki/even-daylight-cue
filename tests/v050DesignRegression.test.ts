@@ -404,12 +404,13 @@ describe("v0.5.0 Light×Dark Companion Design & G2 Refined Optical Hairline Regr
       textColor: number;
     }>;
     expect(cardTexts.find((c) => c.containerName === "w_card_hero")?.textColor).toBe(4);
-    expect(cardTexts.find((c) => c.containerName === "w_card_baro")?.textColor).toBe(3);
+    expect(cardTexts.find((c) => c.containerName === "w_card_baro")?.textColor).toBe(4);
+    expect(cardTexts.find((c) => c.containerName === "w_card_col_val")?.textColor).toBe(3);
     expect(cardTexts.find((c) => c.containerName === "w_card_hdr")?.textColor).toBe(2);
     expect(cardTexts.find((c) => c.containerName === "w_card_col_lbl")?.textColor).toBe(2);
-    expect(cardTexts.find((c) => c.containerName === "w_card_col_val")?.textColor).toBe(4);
     expect(expTexts.find((c) => c.containerName === "w_exp_day_hero")?.textColor).toBe(4);
     expect(expTexts.find((c) => c.containerName === "w_exp_env_hero")?.textColor).toBe(4);
+    expect(expTexts.find((c) => c.containerName === "w_exp_day_val")?.textColor).toBe(3);
     expect(expTexts.find((c) => c.containerName === "w_exp_env_val")?.textColor).toBe(3);
     expect(expTexts.find((c) => c.containerName === "w_exp_hdr")?.textColor).toBe(2);
     expect(expTexts.find((c) => c.containerName === "w_exp_cue")?.textColor).toBe(2);

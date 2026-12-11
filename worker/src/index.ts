@@ -15,6 +15,46 @@ const OPEN_METEO_AIR_ORIGIN = "https://air-quality-api.open-meteo.com";
 const UPSTREAM_TIMEOUT_MS = 6_000;
 const CACHE_CONTROL_HEADER = "public, s-maxage=60, stale-while-revalidate=300";
 
+// Origin cache-miss rate limits (fixed 60-second window per isolate; cache HITs never count)
+const RATE_WINDOW_MS = 60_000;
+const MAX_IP_MISSES_PER_WINDOW = 15;
+const MAX_ISOLATE_MISSES_PER_WINDOW = 100;
+
+interface RateWindowState {
+  windowId: number;
+  globalMisses: number;
+  ipMisses: Map<string, number>;
+}
+
+const rateState: RateWindowState = {
+  windowId: -1,
+  globalMisses: 0,
+  ipMisses: new Map(),
+};
+
+/** Exposed strictly for deterministic unit tests. */
+export function resetOriginRateLimitForTests(): void {
+  rateState.windowId = -1;
+  rateState.globalMisses = 0;
+  rateState.ipMisses.clear();
+}
+
+function checkAndConsumeOriginMissQuota(clientIp: string, nowMs: number): boolean {
+  const win = Math.floor(nowMs / RATE_WINDOW_MS);
+  if (rateState.windowId !== win) {
+    rateState.windowId = win;
+    rateState.globalMisses = 0;
+    rateState.ipMisses.clear();
+  }
+  const ipCount = rateState.ipMisses.get(clientIp) ?? 0;
+  if (ipCount >= MAX_IP_MISSES_PER_WINDOW || rateState.globalMisses >= MAX_ISOLATE_MISSES_PER_WINDOW) {
+    return false;
+  }
+  rateState.ipMisses.set(clientIp, ipCount + 1);
+  rateState.globalMisses += 1;
+  return true;
+}
+
 interface CfCacheStorage {
   default: Cache;
 }
@@ -23,18 +63,49 @@ interface CfExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
-function parseCoord(raw: string | null, min: number, max: number): number | null {
+/** Quantize custom coordinates to 0.1 deg (~11 km) to collapse cache keyspace 100x. */
+function parseQuantizedCoord(raw: string | null, min: number, max: number): number | null {
   if (!raw || !raw.trim()) return null;
   const n = Number(raw.trim());
   if (!Number.isFinite(n) || n < min || n > max) return null;
-  return Math.round(n * 100) / 100;
+  return Math.round(n * 10) / 10;
 }
 
-function sanitizeTz(raw: string | null): string | null {
+/** Validate syntax AND semantic IANA timezone existence via Intl.DateTimeFormat. */
+export function sanitizeIanaTimeZone(raw: string | null): string | null {
   if (!raw) return null;
   const cleaned = raw.trim();
   if (!cleaned || cleaned.length > 48 || !/^[A-Za-z0-9_/+:-]+$/.test(cleaned)) return null;
-  return cleaned;
+  if (cleaned.toLowerCase() === "auto") return "auto";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: cleaned });
+    return cleaned;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve UTC offset seconds for a validated IANA timezone at `nowMs`. */
+function computeIanaOffsetSec(timeZone: string, nowMs: number): number | null {
+  if (timeZone === "auto") return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(new Date(nowMs));
+    const num = (type: string): number => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    const h = num("hour") === 24 ? 0 : num("hour");
+    const asUtcMs = Date.UTC(num("year"), num("month") - 1, num("day"), h, num("minute"), num("second"));
+    return Math.round((asUtcMs - Math.floor(nowMs / 1000) * 1000) / 1000);
+  } catch {
+    return null;
+  }
 }
 
 async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<T | null> {
@@ -72,7 +143,7 @@ function buildJsonResponse(body: string, cacheStatus: "HIT" | "MISS" | "FALLBACK
   });
 }
 
-function resolveRequestParams(url: URL): {
+function resolveRequestParams(url: URL, nowMs: number): {
   lang: WidgetLang;
   lat: number;
   lon: number;
@@ -85,35 +156,58 @@ function resolveRequestParams(url: URL): {
   const rawCity = url.searchParams.get("city");
   const preset = resolveCityPreset(rawCity);
 
-  const customLat = parseCoord(url.searchParams.get("lat"), -90, 90);
-  const customLon = parseCoord(url.searchParams.get("lon"), -180, 180);
-  const customTz = sanitizeTz(url.searchParams.get("tz"));
+  const customLat = parseQuantizedCoord(url.searchParams.get("lat"), -90, 90);
+  const customLon = parseQuantizedCoord(url.searchParams.get("lon"), -180, 180);
+  const customTz = sanitizeIanaTimeZone(url.searchParams.get("tz"));
 
   const hasCustomCoords = customLat !== null && customLon !== null;
-  const lat = hasCustomCoords ? customLat : Math.round(preset.latitude * 100) / 100;
-  const lon = hasCustomCoords ? customLon : Math.round(preset.longitude * 100) / 100;
+  const lat = hasCustomCoords ? customLat : Math.round(preset.latitude * 10) / 10;
+  const lon = hasCustomCoords ? customLon : Math.round(preset.longitude * 10) / 10;
 
   let cityLabel: string;
+  let matchedPresetOffsetSec: number | null = null;
+  let matchedPresetTz: string | null = null;
+
   if (hasCustomCoords) {
     const nearPreset = WIDGET_CITY_PRESETS.find(
       (p) => Math.abs(lat - p.latitude) < 0.25 && Math.abs(lon - p.longitude) < 0.25
     );
     if (nearPreset) {
       cityLabel = getWidgetCityLabel(nearPreset, lang);
+      matchedPresetOffsetSec = nearPreset.utcOffsetFallbackSec;
+      matchedPresetTz = nearPreset.timeZone;
     } else if (rawCity && rawCity.trim() && rawCity.trim().toLowerCase() !== "gps") {
-      // Only reuse preset label if custom coords weren't diverged from that preset
       const nearRequested =
         Math.abs(lat - preset.latitude) < 0.25 && Math.abs(lon - preset.longitude) < 0.25;
-      cityLabel = nearRequested ? getWidgetCityLabel(preset, lang) : getWidgetLocalLabel(lang);
+      if (nearRequested) {
+        cityLabel = getWidgetCityLabel(preset, lang);
+        matchedPresetOffsetSec = preset.utcOffsetFallbackSec;
+        matchedPresetTz = preset.timeZone;
+      } else {
+        cityLabel = getWidgetLocalLabel(lang);
+      }
     } else {
       cityLabel = getWidgetLocalLabel(lang);
     }
   } else {
     cityLabel = getWidgetCityLabel(preset, lang);
+    matchedPresetOffsetSec = preset.utcOffsetFallbackSec;
+    matchedPresetTz = preset.timeZone;
   }
 
-  const tzParam = customTz ?? (hasCustomCoords ? "auto" : preset.timeZone);
-  const cacheKeyUrl = `https://daylight-cue-widget-proxy.cache/api/widget?v=0.6.0&lang=${lang}&lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}&city=${encodeURIComponent(cityLabel)}&tz=${encodeURIComponent(tzParam)}`;
+  const tzParam = customTz ?? (hasCustomCoords ? (matchedPresetTz ?? "auto") : preset.timeZone);
+
+  // Never borrow Tokyo GMT+9 for non-Tokyo custom GPS coordinates when offline
+  let utcOffsetFallbackSec: number;
+  if (customTz && customTz !== "auto") {
+    utcOffsetFallbackSec = computeIanaOffsetSec(customTz, nowMs) ?? Math.round(lon / 15) * 3600;
+  } else if (matchedPresetOffsetSec !== null) {
+    utcOffsetFallbackSec = matchedPresetOffsetSec;
+  } else {
+    utcOffsetFallbackSec = Math.round(lon / 15) * 3600;
+  }
+
+  const cacheKeyUrl = `https://daylight-cue-widget-proxy.cache/api/widget?v=0.6.0p2&lang=${lang}&lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}&city=${encodeURIComponent(cityLabel)}&tz=${encodeURIComponent(tzParam)}`;
 
   return {
     lang,
@@ -121,13 +215,13 @@ function resolveRequestParams(url: URL): {
     lon,
     cityLabel,
     tzParam,
-    utcOffsetFallbackSec: preset.utcOffsetFallbackSec,
+    utcOffsetFallbackSec,
     cacheKeyUrl,
   };
 }
 
 export default {
-  async fetch(request: Request, _env: unknown, ctx?: CfExecutionContext): Promise<Response> {
+  async fetch(request: Request, _env?: unknown, ctx?: CfExecutionContext): Promise<Response> {
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -135,6 +229,17 @@ export default {
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Allow-Methods": "GET, OPTIONS",
           "Access-Control-Max-Age": "86400",
+        },
+      });
+    }
+
+    if (request.method !== "GET") {
+      return new Response(JSON.stringify({ error: "Method not allowed" }), {
+        status: 405,
+        headers: {
+          Allow: "GET, OPTIONS",
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
         },
       });
     }
@@ -161,10 +266,12 @@ export default {
       });
     }
 
-    const params = resolveRequestParams(url);
-    const cache = (typeof caches !== "undefined" ? (caches as unknown as CfCacheStorage).default : undefined);
+    const nowMs = Date.now();
+    const params = resolveRequestParams(url, nowMs);
+    const cache = typeof caches !== "undefined" ? (caches as unknown as CfCacheStorage).default : undefined;
     const cacheReq = new Request(params.cacheKeyUrl, { method: "GET" });
 
+    // Cache HITs never consume origin cache-miss quota
     if (cache) {
       const cached = await cache.match(cacheReq);
       if (cached) {
@@ -175,9 +282,33 @@ export default {
       }
     }
 
+    // Protect upstream Open-Meteo against cache-miss fanout storms
+    const clientIp =
+      request.headers.get("CF-Connecting-IP") ??
+      request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ??
+      "unknown";
+    if (!checkAndConsumeOriginMissQuota(clientIp, nowMs)) {
+      return new Response(
+        JSON.stringify({
+          error: "Too many origin requests; retry shortly",
+          retryAfterSeconds: 60,
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Retry-After": "60",
+            "X-Cache": "RATELIMIT",
+            "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": "*",
+          },
+        }
+      );
+    }
+
     const forecastQs = new URLSearchParams({
-      latitude: params.lat.toFixed(2),
-      longitude: params.lon.toFixed(2),
+      latitude: params.lat.toFixed(1),
+      longitude: params.lon.toFixed(1),
       current: "cloud_cover,uv_index,surface_pressure",
       hourly: "surface_pressure",
       daily: "sunrise,sunset",
@@ -188,8 +319,8 @@ export default {
     });
 
     const airQs = new URLSearchParams({
-      latitude: params.lat.toFixed(2),
-      longitude: params.lon.toFixed(2),
+      latitude: params.lat.toFixed(1),
+      longitude: params.lon.toFixed(1),
       current: "us_aqi,pm2_5",
       timezone: params.tzParam,
       timeformat: "unixtime",
@@ -212,7 +343,7 @@ export default {
       cityLabel: params.cityLabel,
       lat: params.lat,
       lon: params.lon,
-      nowMs: Date.now(),
+      nowMs,
       forecast: forecastRes,
       air: airRes,
       utcOffsetFallbackSec: params.utcOffsetFallbackSec,

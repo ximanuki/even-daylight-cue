@@ -479,15 +479,13 @@ export function renderSolarArcPngBase64(params: SolarArcDrawParams): string {
     };
   };
 
-  // Subtle cloud veil hairlines in upper sky when partly/mostly cloudy
-  if (params.cloudCoverPct >= 30) {
-    const bars = params.cloudCoverPct >= 75 ? 2 : 1;
-    for (let i = 0; i < bars; i++) {
-      const y = 6 + i * 5;
-      const xStart = i === 0 ? 12 : 64;
-      const len = params.cloudCoverPct >= 75 ? 24 : 18;
-      canvas.drawSegment(xStart, y, xStart + len, y, 1.3, 112);
-    }
+  // Crisp minimalist 2-bump monochrome cloud silhouette in upper-left sky when cloudCover >= 40%
+  if (params.cloudCoverPct >= 40) {
+    const cloudLum = params.cloudCoverPct >= 75 ? 168 : 136;
+    canvas.fillCircle(14, 11, 3.3, cloudLum);
+    canvas.fillCircle(19.5, 9.5, 4.3, cloudLum);
+    canvas.fillCircle(24.5, 11.2, 3.0, cloudLum);
+    canvas.fillRect(14, 11, 11, 3.5, cloudLum);
   }
 
   // Horizon dashed baseline
