@@ -429,7 +429,7 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     }
   });
 
-  it("validates v0.5.1 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
+  it("validates v0.6.0 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const submission = fs.readFileSync(path.join(ROOT, "SUBMISSION.md"), "utf8");
@@ -437,8 +437,8 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
       fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8")
     );
 
-    expect(appJson.version).toBe("0.5.1");
-    expect(pkgJson.version).toBe("0.5.1");
+    expect(appJson.version).toBe("0.6.0");
+    expect(pkgJson.version).toBe("0.6.0");
     expect(appJson.name.length).toBeLessThanOrEqual(20);
     expect(appJson.tagline.length).toBeLessThanOrEqual(50);
     expect(appJson.description.length).toBeLessThanOrEqual(2000);
@@ -457,9 +457,9 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     expect((jaMatch?.[1] ?? "").trim().length).toBeLessThan(2000);
     expect(jaMatch?.[1] ?? "").not.toMatch(internalJargonRe);
 
-    // Widget expanded body has no hardcoded English CC BY 4.0 note (footer holds single attribution)
-    expect(widgetManifest.bindings.w_exp_body.template).not.toContain("CC BY 4.0");
-    expect(widgetManifest.bindings.w_exp_body.template).not.toContain("Info cue");
-    expect(widgetManifest.bindings.w_exp_foot.template).toContain("CC BY 4.0");
+    // v0.6.0 Official Widget uses direct `from` bindings (zero templates) and clean bottom attribution
+    expect(widgetManifest.bindings.w_exp_cue).toEqual({ from: "data.expCue" });
+    expect(widgetManifest.defaultData.response.display.expCue).toContain("Open-Meteo");
+    expect(widgetManifest.defaultData.response.display.expDayVal).not.toContain("CC BY 4.0");
   });
 });

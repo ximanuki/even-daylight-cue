@@ -281,19 +281,22 @@ describe("Declarative Glasses Widget files & localStorage mirror", () => {
     syncWidgetLanguageKeys("ja", storage);
     expect(map.get(STORAGE_KEYS.widgetLat)).toBe("52.5200");
     expect(map.get(STORAGE_KEYS.widgetLon)).toBe("13.4050");
+    expect(map.get(STORAGE_KEYS.widgetCityId)).toBe("berlin");
     expect(map.get(STORAGE_KEYS.widgetCity)).toBe("ベルリン");
     expect(map.get(STORAGE_KEYS.widgetTitle)).toBe("光・気圧");
     expect(map.get(STORAGE_KEYS.widgetLblCloud)).toBe("雲量");
   });
 
-  it("ships valid Card (352x288) and Expanded (576x288) widget files with raw Open-Meteo responseMap match", () => {
+  it("ships valid Card (352x288) and Expanded (576x288) widget files with Worker proxy responseMap match", () => {
     const root = path.resolve(import.meta.dirname, "..");
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "public/widget/manifest.json"), "utf8"));
     const layout = JSON.parse(fs.readFileSync(path.join(root, "public/widget/layout.json"), "utf8"));
     const fixture = JSON.parse(fs.readFileSync(path.join(root, "public/widget/fixture.json"), "utf8"));
 
     expect(manifest.layout).toBe("layout.json");
-    expect(manifest.data.endpoint).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast/);
+    expect(manifest.data.endpoint).toBe(
+      "https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget"
+    );
     expect(manifest.data.interval).toBeGreaterThanOrEqual(60);
 
     for (const c of layout.card.textObject) {

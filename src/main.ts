@@ -980,12 +980,22 @@ function renderCompanionOpticalMirror(frame: HudRenderFrame): void {
   }
 }
 
+function syncWidgetToBridge(): void {
+  void hudController.syncWidgetBridgeStorage({
+    [STORAGE_KEYS.language]: prefs.language,
+    [STORAGE_KEYS.widgetCityId]: activeLocation.source === "preset" ? activeLocation.presetId : "",
+    [STORAGE_KEYS.widgetLat]: activeLocation.latitude.toFixed(4),
+    [STORAGE_KEYS.widgetLon]: activeLocation.longitude.toFixed(4),
+  });
+}
+
 function selectPresetCity(cityId: string): void {
   const preset = findCityPreset(cityId);
   activeLocation = presetToLocation(preset);
   elCitySelect.value = preset.id;
   syncCityQuickRailActive();
   saveLocation(activeLocation, undefined, prefs.language);
+  syncWidgetToBridge();
   log(`Switched to preset city: ${preset.name}`);
   void refreshEnvironment(true);
 }
@@ -1503,6 +1513,7 @@ async function detectLiveLocation(explicitRequest: boolean): Promise<void> {
         longitude: appLoc.longitude,
       };
       saveLocation(activeLocation, undefined, prefs.language);
+      syncWidgetToBridge();
       log(`Even App location acquired (${appLoc.latitude.toFixed(3)}, ${appLoc.longitude.toFixed(3)}).`);
       await refreshEnvironment(explicitRequest);
       return;
@@ -1525,6 +1536,7 @@ async function detectLiveLocation(explicitRequest: boolean): Promise<void> {
         longitude,
       };
       saveLocation(activeLocation, undefined, prefs.language);
+      syncWidgetToBridge();
       log(`Browser GPS acquired (${latitude.toFixed(3)}, ${longitude.toFixed(3)}).`);
       void refreshEnvironment(explicitRequest);
     },
@@ -1593,6 +1605,7 @@ function bindDomEvents(): void {
     if (isSupportedLanguage(nextLang)) {
       prefs = { ...prefs, language: nextLang as LanguageCode };
       savePreferences(prefs);
+      syncWidgetToBridge();
       applyStaticLocalization();
       lastMirrorSignature = "";
       renderAll();
@@ -1786,6 +1799,10 @@ async function boot(): Promise<void> {
       window.localStorage.setItem(STORAGE_KEYS.widgetLon, activeLocation.longitude.toFixed(4));
       window.localStorage.setItem(STORAGE_KEYS.widgetCity, activeLocation.label.slice(0, 24));
     }
+    window.localStorage.setItem(
+      STORAGE_KEYS.widgetCityId,
+      activeLocation.source === "preset" ? activeLocation.presetId : ""
+    );
   } catch {
     // ignore restricted storage
   }
@@ -1813,6 +1830,7 @@ async function boot(): Promise<void> {
 
   const connected = await hudController.connect();
   if (connected) {
+    syncWidgetToBridge();
     lastMirrorSignature = "";
     renderAll();
     syncImuLifecycle();

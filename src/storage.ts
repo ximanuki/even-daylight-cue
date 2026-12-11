@@ -34,6 +34,7 @@ export const STORAGE_KEYS = {
   widgetLat: "edc_widget_lat",
   widgetLon: "edc_widget_lon",
   widgetCity: "edc_widget_city",
+  widgetCityId: "edc_widget_city_id",
   widgetTitle: "edc_widget_title",
   widgetLblCloud: "edc_widget_lbl_cloud",
   widgetLblBaro: "edc_widget_lbl_baro",
@@ -238,6 +239,7 @@ export function saveLocation(
     try {
       s.setItem(STORAGE_KEYS.widgetLat, loc.latitude.toFixed(4));
       s.setItem(STORAGE_KEYS.widgetLon, loc.longitude.toFixed(4));
+      s.setItem(STORAGE_KEYS.widgetCityId, loc.source === "preset" ? loc.presetId : "");
       const cityLabel = lang
         ? getLocalizedLocationLabel(loc, lang, getStrings(lang).gpsCurrentLabel)
         : loc.label;

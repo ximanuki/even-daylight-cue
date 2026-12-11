@@ -1,7 +1,26 @@
 {
   "layout": "layout.json",
   "icon": "icon.png",
+  "interval": {
+    "seconds": 300
+  },
   "config": {
+    "lang": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_language"
+      },
+      "required": false,
+      "maxLength": 8
+    },
+    "city": {
+      "type": "string",
+      "source": {
+        "localStorage": "edc_widget_city_id"
+      },
+      "required": false,
+      "maxLength": 24
+    },
     "lat": {
       "type": "string",
       "source": {
@@ -17,227 +36,143 @@
       },
       "required": false,
       "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$"
-    },
-    "city": {
-      "type": "string",
-      "source": {
-        "localStorage": "edc_widget_city"
-      },
-      "required": false,
-      "maxLength": 24
-    },
-    "title": {
-      "type": "string",
-      "source": {
-        "localStorage": "edc_widget_title"
-      },
-      "required": false,
-      "maxLength": 24
-    },
-    "lblCloud": {
-      "type": "string",
-      "source": {
-        "localStorage": "edc_widget_lbl_cloud"
-      },
-      "required": false,
-      "maxLength": 16
-    },
-    "lblBaro": {
-      "type": "string",
-      "source": {
-        "localStorage": "edc_widget_lbl_baro"
-      },
-      "required": false,
-      "maxLength": 16
-    },
-    "lblRise": {
-      "type": "string",
-      "source": {
-        "localStorage": "edc_widget_lbl_rise"
-      },
-      "required": false,
-      "maxLength": 16
-    },
-    "lblSet": {
-      "type": "string",
-      "source": {
-        "localStorage": "edc_widget_lbl_set"
-      },
-      "required": false,
-      "maxLength": 16
-    },
-    "foot": {
-      "type": "string",
-      "source": {
-        "localStorage": "edc_widget_foot"
-      },
-      "required": false,
-      "maxLength": 24
     }
   },
   "data": {
-    "endpoint": "https://api.open-meteo.com/v1/forecast?current=cloud_cover,uv_index,surface_pressure&daily=sunrise,sunset&forecast_days=1&timezone=auto",
-    "interval": 900,
+    "endpoint": "https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget",
+    "interval": 300,
     "request": {
       "method": "GET",
+      "url": "https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget",
       "query": {
-        "latitude": {
+        "lang": {
+          "from": "config.lang"
+        },
+        "city": {
+          "from": "config.city"
+        },
+        "lat": {
           "from": "config.lat"
         },
-        "longitude": {
+        "lon": {
           "from": "config.lon"
         }
       }
     },
     "responseMap": {
-      "cloud": "$.current.cloud_cover",
-      "uv": "$.current.uv_index",
-      "pressure": "$.current.surface_pressure",
-      "sunrise": "$.daily.sunrise[0]",
-      "sunset": "$.daily.sunset[0]",
-      "tz": "$.timezone_abbreviation"
+      "cardHdr": "$.display.cardHdr",
+      "cardHero": "$.display.cardHero",
+      "cardBaro": "$.display.cardBaro",
+      "cardColLbl": "$.display.cardColLbl",
+      "cardColVal": "$.display.cardColVal",
+      "expHdr": "$.display.expHdr",
+      "expDayHero": "$.display.expDayHero",
+      "expDayLbl": "$.display.expDayLbl",
+      "expDayVal": "$.display.expDayVal",
+      "expEnvHero": "$.display.expEnvHero",
+      "expEnvLbl": "$.display.expEnvLbl",
+      "expEnvVal": "$.display.expEnvVal",
+      "expCue": "$.display.expCue",
+      "imgSolarArc": "$.images.solarArc",
+      "imgBaroSpark": "$.images.baroSpark",
+      "imgRuleV": "$.images.ruleV"
     }
   },
   "defaultData": {
     "config": {
+      "lang": "en",
+      "city": "tokyo",
       "lat": "35.6762",
-      "lon": "139.6503",
-      "city": "Tokyo",
-      "title": "DAYLIGHT",
-      "lblCloud": "Cloud",
-      "lblBaro": "Baro",
-      "lblRise": "Rise",
-      "lblSet": "Set",
-      "foot": "Open-Meteo"
+      "lon": "139.6503"
     },
     "response": {
-      "timezone_abbreviation": "GMT+9",
-      "current": {
-        "cloud_cover": 42,
-        "uv_index": 1.8,
-        "surface_pressure": 1012.4
+      "meta": {
+        "version": "0.6.0",
+        "lang": "en",
+        "city": "Tokyo",
+        "lat": 35.68,
+        "lon": 139.65,
+        "tzAbbr": "GMT+9",
+        "updatedClock": "14:16",
+        "offline": false,
+        "generatedAtSec": 1796966160
       },
-      "daily": {
-        "sunrise": [
-          "2026-12-08T06:38"
-        ],
-        "sunset": [
-          "2026-12-08T16:27"
-        ]
+      "display": {
+        "cardHdr": "DAYLIGHT · Tokyo · 14:16",
+        "cardHero": "Sunset 2h 12m\nCaf Off",
+        "cardBaro": "1011.5 hPa -1.7\nAQI 56 Mod",
+        "cardColLbl": "Peak\nLight\nPM2.5",
+        "cardColVal": "08:38-12:28\n~15m · 42%\n12.4 ug/m3 · UV1.8",
+        "expHdr": "DAYLIGHT & FOCUS · Tokyo · 14:16 GMT+9",
+        "expDayHero": "Sunset in\n2h 12m",
+        "expDayLbl": "Sun\nPeak\nCaffeine\nLight",
+        "expDayVal": "06:38-16:28\n08:38-12:28\nOff (13:28)\n~15m UV1.8",
+        "expEnvHero": "1011.5 hPa\n-1.7 Watch",
+        "expEnvLbl": "3h / 6h\nUS AQI\nPM2.5\nCloud",
+        "expEnvVal": "-1.7 / -3.1\n56 Mod\n12.4 ug/m3\n42%",
+        "expCue": "Pressure easing · hydrate & pace breaks · Open-Meteo"
+      },
+      "images": {
+        "solarArc": "iVBORw0KGgoAAAANSUhEUgAAAGQAAABACAYAAADs39J0AAAElUlEQVR4AWMYBaNgFIyCUTAKRsEIBQUFBb7UwrhtGQVEAWhA/qciHo0USgE0UqiCcdsyCkbBKBgFo2AU0B5cuXJFCog1gdgAiLWAWAy3auzg2bNnMrhlRwFeAAxwLyDuB+LjQPwZiP9jwd+A+BgQ9wGxN27TwJGRDcT/gfgATkWjABVAU/8kIH6PIwII4TdAPAWb2cCI6IVGyAds8qMACQAD0RiIV5MZCdhwFrod////jwBiEDiALjcKoAAYcLygFI0nYD8B8UYgrgLiUCC2B2IzILYB4jAgrgXi9VB1cH3Qzuh6ILaE2TUaIQQAMODCgfgZjogA5RY/3LoxAVB9ABDPB+IaYESshEYKCE8EYs7RCMEDgIE2DUdEzAZiLdw6iQfASLAD4v3QSHk4GiFYADCw1YH4KJaI2AfE5rh1kg+AkQECf0ERgx4hOTk5IUA8G4gPAvFhIF4IxDFYjBl+ABjgHkD8GktkFOPWRR0AjAx9YEQch0UIMNAdgPgcEP/HgW8DsT9uE4c4AAZ6HJaIuATEZrh1URcgFVm4IgEbTsZt4hAFwEDPxxIZK4CYHbcu6gOkCDkAKr5AAb5jxw6sGC1SjHCbOsQAMNDLsERGJ24dtAPIEYIvMrBEyhrcpg4hgCMyynDroC1AjhDkgEcHOCJFBLfJQwAAA74QS2Rg9J7pCbBFCC6AJULccZs8yAEw4FOwREYqbh30AcBw9oOG9wYyIiQSt8mDGAAD3hhLZGTi1kE/AAxUA1gAkxEhnrhNHsQAGPgBaJFRhFs1/QEwYL+gV+i4IgMtQsRxmzpIAbApyQXEp6ER8QqIa3GrHhgADNhZ6LkEF0aKjI24TRzEABgZG0HteyCuw61qYAEwcJWB+AehSIH1U6DYAreJgxQAPTAZGhnTcasaHAAYwBFIgY0SMchiUP9Mxm3SIAVARxdCHb8Nt6rBBYAB7gnEN9AjBgk/BfkH6q9C3CYNMgB0rB/U0TeBeMh1noABHw/Ey4D4DBCfA+I1QJwOkgP5B+ovkP/8cJkxaADQkSpA/AaI/wKxOW6VQxeA/AX1H8ifKrhVDgIAdOAhaOqJw61q6AOQ/6D+PIRb1QADoONmQB3ZgVvV8AEgf0L9OwO3qgECQEdlQB23Gbeq4QdA/oX6OwO3KjoDoGMsoY56DMQSuFUOPwDyL9TfIP9b4lZJJwB0BDsQX4E6yAOnwmEMQP6G+h8UDuy4VdIBAB2wAOqYCtyqhj8A+R8aDgtwKqI1AFqeC3XEatyqRg4AhQM0PHJxq6IRAFpqAbX8PhAL41Y5cgAoHKDhAQoXC9wqaQCAFp6HWuyOW9XIA6DwgIbLedyqqAyAls2EWlqLW9XIBaBwgYbPTNyqqASAliRDLRtR/Q1SASh8oOGUjFsVBeDIkSMTgPgMEP8EWvIKiGVwqx4FoPABhRMovKDhNgGnYlIBNDL+I+EJOBWPAjigWrg1NDT8h2EQHxrDyAaDxXGpHxUnLtzIBlSL6REGaBpuUMOpWxaOADAabqNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMBIBAJoXzvzcQUyrAAAAAElFTkSuQmCC",
+        "baroSpark": "iVBORw0KGgoAAAANSUhEUgAAAGQAAAAsCAYAAACT6R1VAAAD10lEQVR4AWMYBaNgFIyCUTAKRsEoGAW0BgUFBQ4w/P//f08g5sStehTQFEAj4j8II4FfQLwCiENx6xwFNANIuaMMOVag4DMQLwBiP9wmjAKaAWDASwFxLhDvxxI5P4H4ABC3gyIIiMVwmzQKqA6AAa4IxCVAfBxL5MDAVSCeDcQeuE0aBVQHwABXA+J4IJ4BxBexRAwIPAfiKUDsiNukkQc+fPigDMQ9IBq3KgoBMNAFgdgLiJuB+AyWyLkPxD1AnAjELkCsDsRcuE3EDYD6rIC4BohVcasavAAaGf9BNG5VVAbAwNID4kYgvowaLxjgNRCfA+JFQJwJxAY4zDMC4lYgvoGmvxmb+sEMBiRCkAEw0EyBuAOIQUXbO7QAxQY+APF2IK6DYmxFIigiYeARECfjdMAgAwMeIegAGHi8QKwFxO5AnALEoJy0DYjfIwUyNgAK+H4gtgFiPiDuRZM/BMTOuG0eHGDQRQg+AAxQfSDOAOKFQHwLiF8C8XQgdsGhHlQ0rkWLGFDxR7sKk0IwpCKEXACMAFA/6CxaxDTh1jFwYERECAwAIyEPiN8iRcpDIE7CrYP+YERFCAgAI0AAiPuQswoQHARiJ9y66AdGXITAADACDIB4HVrE7ABiX9y6aA9GbITAADACAoAY1NdBBqeBOBG3LtoBiiIkISHhPwwPdXEgiABiUNMYHZSQYg4x4vjAiM8h6AAYAa5AvB4tUuhW+Y9GCA4AjABDIJ6NFjE0r/xHI4QAAEaAPhCjV/6gjqkSbl3EA2DAK0MjAdxZRY8QdPlRAAXACPAHYvTKvx63DuIAUgScBWI+5AiB8kHiozkGFwBGQj4Qv0OKlOVAzIFbB34AzQGPoIG+HS1CQHwQGyQ/mkNwAWAECALxHKRIOQ/EBjg1EADAwLYA4u/QwF+ERoPELXDrHgVwAIyEUqRI+QbE4bhV4wfAQPeDRgA69sOtaxRgAGAk+ALxW6SIIbteAQZ+MlpkJONWPQpwAmAkqAHxUaRIWQbEMshqWlpaHIE4BkSj60cGwEiogEZGBW5Vo4AoAIyEuUiR8hOIq4AR4AnEN4D4PxIG8T1xmQOMDF5ccqOARACMBFC98gUpYm6iRQYyNsVt0iigGgBGgjgQT0OKFBSAFCFrcZtCJCgoKHBAxjgVjgJQvfEJGP7b8ETKJ9y6iQDQSPiPhh1wahjhABjgv0EBjydCfuPWTSQYzSHEA2CAHyUQIUdx6x4FVAfAAI9CrsSRIgKGo3DrHgU0AcBAr0OLBBiuw61rFNAUAAPfGIjbgHgxlDbGrXoUjIJRMAqGFQAAFVFeXRK5XBoAAAAASUVORK5CYII=",
+        "ruleV": "iVBORw0KGgoAAAANSUhEUgAAABQAAABkCAYAAACGqxDMAAAAo0lEQVR4AWMYBfQBDQ0N/0EYtwoSAdUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAWUA6pHCtUNHAV4AQDPlZ/BmgycJwAAAABJRU5ErkJggg=="
       }
     }
   },
   "bindings": {
+    "w_card_arc": {
+      "from": "data.imgSolarArc"
+    },
+    "w_card_spark": {
+      "from": "data.imgBaroSpark"
+    },
     "w_card_hdr": {
-      "template": "{title} | {city}",
-      "values": {
-        "title": {
-          "from": "config.title"
-        },
-        "city": {
-          "from": "config.city"
-        }
-      }
+      "from": "data.cardHdr"
     },
-    "w_card_body": {
-      "template": "{lblCloud}: {cloud}%  UV {uv}\n{lblBaro}: {pressure} hPa\n{lblRise}: {sunrise}\n{lblSet}: {sunset}",
-      "values": {
-        "lblCloud": {
-          "from": "config.lblCloud"
-        },
-        "cloud": {
-          "from": "data.cloud"
-        },
-        "uv": {
-          "from": "data.uv"
-        },
-        "lblBaro": {
-          "from": "config.lblBaro"
-        },
-        "pressure": {
-          "from": "data.pressure"
-        },
-        "lblRise": {
-          "from": "config.lblRise"
-        },
-        "sunrise": {
-          "from": "data.sunrise"
-        },
-        "lblSet": {
-          "from": "config.lblSet"
-        },
-        "sunset": {
-          "from": "data.sunset"
-        }
-      }
+    "w_card_hero": {
+      "from": "data.cardHero"
     },
-    "w_card_foot": {
-      "template": "{foot} | {tz}",
-      "values": {
-        "foot": {
-          "from": "config.foot"
-        },
-        "tz": {
-          "from": "data.tz"
-        }
-      }
+    "w_card_baro": {
+      "from": "data.cardBaro"
+    },
+    "w_card_col_lbl": {
+      "from": "data.cardColLbl"
+    },
+    "w_card_col_val": {
+      "from": "data.cardColVal"
+    },
+    "w_exp_arc": {
+      "from": "data.imgSolarArc"
+    },
+    "w_exp_rulev": {
+      "from": "data.imgRuleV"
+    },
+    "w_exp_spark": {
+      "from": "data.imgBaroSpark"
     },
     "w_exp_hdr": {
-      "template": "{title} | {city} | {tz}",
-      "values": {
-        "title": {
-          "from": "config.title"
-        },
-        "city": {
-          "from": "config.city"
-        },
-        "tz": {
-          "from": "data.tz"
-        }
-      }
+      "from": "data.expHdr"
     },
-    "w_exp_body": {
-      "template": "{lblCloud}: {cloud}% | UV {uv}\n{lblBaro}: {pressure} hPa\n{lblRise}: {sunrise}\n{lblSet}: {sunset}",
-      "values": {
-        "lblCloud": {
-          "from": "config.lblCloud"
-        },
-        "cloud": {
-          "from": "data.cloud"
-        },
-        "uv": {
-          "from": "data.uv"
-        },
-        "lblBaro": {
-          "from": "config.lblBaro"
-        },
-        "pressure": {
-          "from": "data.pressure"
-        },
-        "lblRise": {
-          "from": "config.lblRise"
-        },
-        "sunrise": {
-          "from": "data.sunrise"
-        },
-        "lblSet": {
-          "from": "config.lblSet"
-        },
-        "sunset": {
-          "from": "data.sunset"
-        }
-      }
+    "w_exp_day_hero": {
+      "from": "data.expDayHero"
     },
-    "w_exp_foot": {
-      "template": "{foot} (CC BY 4.0) | {tz}",
-      "values": {
-        "foot": {
-          "from": "config.foot"
-        },
-        "tz": {
-          "from": "data.tz"
-        }
-      }
+    "w_exp_day_lbl": {
+      "from": "data.expDayLbl"
+    },
+    "w_exp_day_val": {
+      "from": "data.expDayVal"
+    },
+    "w_exp_env_hero": {
+      "from": "data.expEnvHero"
+    },
+    "w_exp_env_lbl": {
+      "from": "data.expEnvLbl"
+    },
+    "w_exp_env_val": {
+      "from": "data.expEnvVal"
+    },
+    "w_exp_cue": {
+      "from": "data.expCue"
     }
   }
 }

@@ -1,6 +1,6 @@
-# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.5.1`)
+# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.6.0`)
 
-Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language first-public release notes, privacy policy summary, store asset manifest, and verified physical-device checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.5.1`, Build `194979`, `165,248 B`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language release notes, privacy policy summary, store asset manifest, and verified checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.6.0`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -11,7 +11,7 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Display Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Daylight, pressure, focus & daily log on Even G2` (`48` chars)
-- **Version:** `0.5.1` (Verified Beta Build `194979`, `even-daylight-cue.ehpk` `165,248 B`)
+- **Version:** `0.6.0`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for Official Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
@@ -20,11 +20,11 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Repository URL:** `https://github.com/ximanuki/even-daylight-cue`
 - **Privacy Policy File / Public URL:** `PRIVACY.md` (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
 
-### Release Notes (English — Public Launch, <= 500 chars)
-Daylight & Focus Cue brings daily light timing, barometric pressure and air quality alerts, auto-break focus timers, 60-second guided breathing, and a quick habit log straight to Even G2. Start right away in 8 languages with no account or API keys, complete with Light & Dark companion themes and the Official Glasses Widget.
+### Release Notes (English — <= 500 chars)
+Daylight & Focus Cue v0.6.0 upgrades the Official Glasses Widget with live solar-arc and 12-hour barometric pressure graphics, crisp column alignment across Card and Expanded views, and instant zero-setup updates in all 8 languages—alongside your 4-page daylight, focus timer, 60s breathing, and daily habit log on Even G2.
 
 ### Short Description
-Zero-setup 8-language daily rhythm companion for Even G2: daylight & pressure cues, focus/break timer, 60s guided breathing, and daily habit log.
+Zero-setup 8-language daily rhythm companion & live Glasses Widget for Even G2: daylight & pressure cues, focus/break timer, 60s breathing, and daily log.
 
 ### Full Description (< 2,000 chars)
 Daylight & Focus Cue brings your daily light rhythm, focus sessions, breathing breaks, and habit check-ins to Even Realities G2 with zero setup, no account, and no API keys across 8 languages (English, Japanese, Chinese, Korean, German, French, Spanish, and Italian).
@@ -35,7 +35,7 @@ Four glanceable circular pages on your glasses:
 3. 60s Breathing Reset (3/4) — Guided 4-4-6 breathing (4s inhale, 4s hold, 6s exhale) with a gentle character illustration and live phase countdown so you can reset in one quiet minute between tasks.
 4. Daily Log (4/4) — Log morning light, avoiding late caffeine, completing a focus session, water cups, and coffee cups right from your glasses. Your cursor stays in place as you log, long-press directly undoes or subtracts 1 on the selected row, and scrolling past the top or bottom row glides seamlessly to the neighboring page.
 
-The companion app adapts automatically to Light and Dark appearance with crisp typography, one-tap city presets, and comfortable touch controls. Also includes the official Glasses Widget to keep daylight times, cloud cover, and barometric pressure visible from your home view.
+Also includes the upgraded Official Glasses Widget (Card & Expanded views) featuring live solar-arc and 12-hour pressure sparkline graphics, air quality, and concise rhythm cues directly on your Even G2 home dashboard, plus an adaptive Light & Dark mobile companion.
 
 Data attribution (CC BY 4.0): Open-Meteo & CAMS. Informational wellness cues only — not medical advice or diagnosis.
 
@@ -48,7 +48,7 @@ Data attribution (CC BY 4.0): Open-Meteo & CAMS. Informational wellness cues onl
 - **タグライン（50文字以内）**: `光・気圧・集中・呼吸・日課をEven G2にひとまとめ`（27文字）
 
 ### ショート説明（日本語）
-初期設定やAPIキー不要で使える、8言語対応のEven G2向け日常リズムアプリ。太陽の光と気圧の変化、集中タイマー、60秒呼吸、水分・カフェイン記録をメガネだけで静かに確認・記録できます。
+初期設定やAPIキー不要で使える、8言語対応のEven G2向け日常リズムアプリ＆公式ウィジェット。太陽の光と気圧の変化、集中タイマー、60秒呼吸、水分・カフェイン記録をメガネだけで静かに確認・記録できます。
 
 ### ストア詳細説明文（日本語・2,000文字以内）
 Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2のシンプルな画面で整える日常サポートアプリです。面倒な初期設定やアカウント登録、APIキーは一切不要で、8言語（日本語・英語・中国語・韓国語・ドイツ語・フランス語・スペイン語・イタリア語）に対応しています。
@@ -66,13 +66,13 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 4. 今日の記録（4/4）
 「朝の光」「カフェイン控えめ」「集中1回」「水（杯）」「コーヒー（杯）」の5項目をメガネ単体で記録。記録してもカーソル位置が戻らず、選んだ行を長押しするとチェック解除や「-1」取り消しがすぐに行えます。
 
-【ライト・ダーク両対応スマホ画面＆公式ウィジェット】
-スマホ側の操作画面はライト・ダークの両外観に自動対応し、タブ切り替えで選んでいる画面の操作へすぐアクセスできます。よく見る光の時間・雲量・気圧はホーム用の公式ウィジェットとしても表示できます。
+【ライブ図解つきの公式ウィジェット＆ライト・ダーク対応スマホ画面】
+公式グラスウィジェット（カード表示・展開表示）を刷新し、太陽軌道アークと12時間の気圧推移グラフ、空気質、日々の目安をホーム画面から設定不要ですぐ確認できます。スマホ側の操作画面もライト・ダークの両外観に自動対応しています。
 
 ※本アプリは日常の生活リズムを助ける参考情報であり、医療的な診断や助言を目的としたものではありません。データ提供：Open-Meteo / CAMS（CC BY 4.0）。
 
 ### リリースノート（日本語・一般公開向け）
-太陽の光と気圧の変化、自動休憩つき集中タイマー、60秒呼吸リセット、水分・カフェインの記録を Even G2 の4画面にまとめました。アカウント登録やAPIキー不要ですぐに始められ、ライト・ダーク両対応のスマホ画面と公式ウィジェットで日々のリズムを静かに整えられます。
+公式グラスウィジェットを大幅に刷新し、太陽軌道アークと12時間気圧グラフ、空気質、集中の目安をホーム画面のカード表示・展開表示の両方で設定不要のまま一目で確認できるようになりました。8言語対応の4画面アプリとあわせて、日々の光リズムと集中を静かに整えられます。
 
 ---
 
@@ -80,14 +80,14 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 > Each entry is 1–3 concise lines explaining what the app does and what value it brings to users, with zero developer jargon or commit-log phrasing.
 
-- **en**: Track local daylight windows, barometric pressure and air quality trends, auto-break focus cycles, 60-second guided breathing, and daily habit logs right on your Even G2 glasses. Works immediately in 8 languages with no account or API keys, complete with Light & Dark companion themes and the Official Glasses Widget.
-- **ja**: 日の出・日没の光リズム、気圧と空気質の変化、自動休憩つき集中タイマー、60秒呼吸ガイド、水分・カフェイン記録を Even G2 の4画面で確認・記録できます。アカウントやAPIキー不要で8言語にすぐ対応し、ライト・ダーク両対応のスマホ画面と公式ウィジェットも備えています。
-- **zh**: 在 Even G2 眼镜上随时查看日照节律、气压与空气质量变化，并使用自动休息专注计时器、60 秒呼吸引导与每日习惯记录。无需账号或 API 密钥即可开箱使用，支持 8 种语言、浅色/深色配套界面与官方眼镜小组件。
-- **ko**: Even G2 안경에서 일출·일몰 빛 리듬, 기압 및 대기질 변화, 자동 휴식 집중 타이머, 60초 호흡 가이드, 일일 습관 기록을 한눈에 확인하고 기록할 수 있습니다. 계정이나 API 키 없이 8개 언어로 바로 시작할 수 있으며 라이트·다크 테마와 공식 위젯을 지원합니다.
-- **de**: Behalte Tageslichtfenster, Luftdruck- und Luftqualitätstrends, Fokus-Zyklen mit automatischer Pause, 60-Sekunden-Atemübungen und dein Tagesprotokoll direkt auf der Even G2 im Blick. Sofort einsatzbereit in 8 Sprachen ohne Konto oder API-Schlüssel, inklusive hellem/dunklem Begleitdesign und offiziellem Brillen-Widget.
-- **fr**: Suivez vos repères de lumière du jour, la pression atmosphérique, la qualité de l'air, des cycles de concentration avec pause automatique, une respiration guidée de 60 s et votre journal quotidien directement sur Even G2. Prêt à l'emploi en 8 langues sans compte ni clé API, avec thèmes clair/sombre et widget officiel.
-- **es**: Consulta la luz solar del día, la presión barométrica y la calidad del aire, ciclos de enfoque con descanso automático, respiración guiada de 60 segundos y tu registro diario directamente en Even G2. Listo para usar en 8 idiomas sin cuenta ni claves API, con temas claro y oscuro y widget oficial.
-- **it**: Tieni sotto controllo luce diurna, pressione barometrica e qualità dell'aria, sessioni di focus con pausa automatica, respirazione guidata da 60 secondi e diario quotidiano direttamente su Even G2. Subito pronto in 8 lingue senza account né chiavi API, con temi chiaro/scuro e widget ufficiale.
+- **en**: Upgraded the Official Glasses Widget with live solar-arc and 12-hour barometric pressure graphics, crisp column alignment in both Card and Expanded views, and instant zero-setup updates in all 8 languages—paired with 4-page daylight, focus timer, 60s breathing, and daily habit tracking on Even G2.
+- **ja**: 公式グラスウィジェットを刷新し、太陽軌道アークと12時間気圧グラフ、空気質、集中の目安をカード表示・展開表示の両方で設定不要のまま確認できるようになりました。8言語対応の4画面アプリ（光と気圧・集中タイマー・60秒呼吸・今日の記録）とともに日々のリズムを整えられます。
+- **zh**: 全面升级官方眼镜小组件，在卡片与展开视图中即时呈现太阳轨迹弧线、12 小时气压走势图、空气质量与专注节律，无需配置即可在 8 种语言下开箱使用；搭配 Even G2 四屏应用轻松管理日照、专注计时、60 秒呼吸与每日习惯。
+- **ko**: 공식 글래스 위젯을 새롭게 개선해 카드 및 확장 보기에서 실시간 태양 궤적, 12시간 기압 추이 그래프, 대기질, 집중 리듬을 별도 설정 없이 바로 확인할 수 있습니다. 8개 언어 4화면 앱과 함께 빛 리듬, 집중 타이머, 60초 호흡, 일일 습관을 간편하게 관리하세요.
+- **de**: Das offizielle Brillen-Widget zeigt jetzt live Sonnenbogen, 12-Stunden-Luftdruckverlauf, Luftqualität und Fokusfenster klar gegliedert in Karten- und Detailansicht—sofort einsatzbereit in 8 Sprachen ohne Einrichtung, ergänzt durch Fokus-Timer, 60-Sekunden-Atemübung und Tagesprotokoll.
+- **fr**: Le widget officiel pour lunettes affiche désormais en direct la courbe solaire, l'évolution de la pression sur 12 h, la qualité de l'air et vos repères de concentration en vue carte et étendue, prêt à l'emploi en 8 langues sans configuration, en plus des 4 pages Even G2.
+- **es**: El widget oficial de gafas ahora muestra en vivo el arco solar, la tendencia barométrica de 12 horas, la calidad del aire y tu ventana de enfoque en vista tarjeta y ampliada, listo al instante en 8 idiomas sin configuración, junto con las 4 pantallas diarias de Even G2.
+- **it**: Il widget ufficiale per occhiali mostra ora dal vivo l'arco solare, l'andamento barometrico su 12 ore, la qualità dell'aria e la fascia di focus nelle viste scheda ed espansa, pronto subito in 8 lingue senza configurazione insieme alle 4 schermate quotidiane su Even G2.
 
 ---
 
@@ -95,18 +95,18 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 - **Full Bilingual Privacy Policy:** [`PRIVACY.md`](./PRIVACY.md) (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
 - **Public Repository:** `https://github.com/ximanuki/even-daylight-cue`
-- **Summary for Dev Portal Form:** Daylight & Focus Cue requires no user account, no API keys, and no external tracking or advertising SDKs. Optional approximate location is used solely on-device to fetch local sunrise/sunset, weather, barometric pressure, and air quality from Open-Meteo (`api.open-meteo.com`, `air-quality-api.open-meteo.com`), falling back immediately to worldwide city presets if declined. All preferences, daily check-ins, and hydration/caffeine counts remain strictly in local storage on your device. Informational daily wellness cues only — not medical advice or diagnosis.
+- **Summary for Dev Portal Form:** Daylight & Focus Cue requires no user account, no API keys, and no external tracking or advertising SDKs. The main app fetches sunrise/sunset, weather, barometric pressure, and air quality directly from Open-Meteo (`api.open-meteo.com`, `air-quality-api.open-meteo.com`). The Official Glasses Widget uses a stateless edge caching proxy (`daylight-cue-widget-proxy.ximanuki-qota.workers.dev`) that receives only optional city/rounded coordinates and language code to return lightweight summary text and monochrome graphics without storing personal data or user identifiers. All preferences and daily check-ins stay strictly in local storage on your device. Informational daily wellness cues only — not medical advice or diagnosis.
 
 | Permission | Whitelist | Rationale |
 | --- | --- | --- |
-| `network` | `api.open-meteo.com`, `air-quality-api.open-meteo.com` | Read-only GET requests to Open-Meteo Forecast (sunrise/sunset, cloud cover, UV index, 12h barometric history, and Official Glasses Widget summary) and Air Quality / CAMS APIs (US AQI, PM2.5). No API key or user account required. |
+| `network` | `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `daylight-cue-widget-proxy.ximanuki-qota.workers.dev` | Direct read-only GET requests from the main app to Open-Meteo Forecast and Air Quality / CAMS APIs, plus stateless edge-cached widget summary & monochrome graphics exclusively for the Official Glasses Widget. No API key or user account required. |
 | `location` | — | Optional approximate coordinates via Even App Location / Browser Geolocation; never blocks launch, never stored on developer servers, and falls back immediately to timezone-matched worldwide city presets. |
 
 ---
 
 ## 5. Store Assets Manifest (`store-assets/`)
 
-> All 6 store preview screenshots (`01-g2-daylight-baro.png` through `06-companion-dark.png`) are captured in **English (`en`)** directly from `v0.5.1` with clean live data (zero `[Saved]` / offline tags and zero Japanese text).
+> All 6 store preview screenshots (`01-g2-daylight-baro.png` through `06-companion-dark.png`) are captured in **English (`en`)** with clean live data.
 
 | File | Resolution | Purpose |
 | --- | --- | --- |
@@ -121,20 +121,10 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 ---
 
-## 6. Pre-Submission Physical Device & QA Checklist (Verified on Even G2)
+## 6. Reviewer Verification Steps
 
-- [x] **5-Minute Lock / Sleep Persistence:** Confirmed app state and glasses view stay intact across 5-minute lock/idle periods without unexpected reset.
-- [x] **Root Double-Tap (`2x`) Exit & Clean WebView Shutdown:** Confirmed double-tap on root pages (`1/4`..`4/4`) presents the exit confirmation dialog and cleanly terminates the WebView session; double-tap inside sub-views (`12h Baro & AQI`) returns cleanly to root without exiting.
-- [x] **No Conversate Restart Required:** Confirmed normal coexistence and session lifecycle on physical Even G2 without needing to restart Conversate.
-- [x] **Verified `.ehpk` Package & Beta Build:** `even-daylight-cue.ehpk` (`165,248 B`, `studio.blubone.daylightcue`, `v0.5.1`, Build `194979`) matches runtime code 100%, already distributed to Beta, and passed blind visual audit.
-- [x] **Store Assets & Privacy Policy Ready:** All 7 `store-assets/` PNGs visually inspected (6 English `en` preview screenshots with clean live data and `store-background.png` verified 100% pure monochrome with 0 non-gray pixels) and bilingual `PRIVACY.md` published at `https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`.
-
----
-
-## 7. Reviewer Verification Steps
-
-1. **Companion Light & Dark Appearance & Tabbed Layout:** Toggle the top-right appearance button (`Auto` / `Light` / `Dark`) and verify immediate contrast-safe switching without flicker. Switch across the 4 tabs (`1. Light` .. `4. Log`) above the glasses preview and verify the active panel and G2 preview stay synchronized with comfortable `>= 44px` touch targets and zero horizontal overflow on `375px` mobile screens.
-2. **Daylight, Pressure & Air (1/4) & 12h Trend:** Open Page 1 (`1/4`) and verify localized city name, cloud cover, caffeine cutoff time, and pressure/AQI cue. Single-tap to open the `12h Baro & AQI` sub-view; tap or double-tap to return cleanly without exiting. Long-press refreshes data.
-3. **Focus & Auto-Break (2/4):** Scroll to Page 2 (`2/4`), long-press while idle to cycle presets (`25/5` -> `50/10` -> `90/20`), tap to start/pause, and verify automatic break transition and wear-detection auto-pause/resume.
-4. **60s Breathing Reset (3/4):** Scroll to Page 3 (`3/4`), tap to start/pause, and verify the character illustration updates cleanly on phase transitions alongside single-line 4-4-6 phase guidance (`吸う` / `止める` / `吐く` in JA; `Inhale` / `Hold` / `Exhale` in EN).
-5. **Daily Log (4/4), Quick City Rail & Official Widget (`Even App >= 2.5.0`):** Scroll to Page 4 (`4/4`), move the `>` cursor across Rows `0..4`, tap to log while keeping cursor position, long-press to undo (`[x]` → `[ ]` or `-1`), confirm `[+1]` remains visible on Coffee even after cutoff, and verify Official Glasses Widget Card (`352×288`) and Expanded (`576×288`) views. Double-tap on any root page (`1/4`..`4/4`) to confirm exit.
+1. **Official Glasses Widget (`Even App >= 2.5.0`):** Add the Daylight & Focus Cue widget without any prior setup and verify immediate live rendering in both Card (`352×288`) and Expanded (`576×288`) views—including the dynamic solar trajectory arc, 12-hour pressure sparkline, aligned multi-column metrics, and single-line bottom cue. Change city or language in the companion app and confirm the widget reflects updated preferences.
+2. **Companion Light & Dark Appearance & Tabbed Layout:** Toggle the top-right appearance button (`Auto` / `Light` / `Dark`) and switch across the 4 tabs (`1. Light` .. `4. Log`) above the glasses preview.
+3. **Daylight, Pressure & Air (1/4) & 12h Trend:** Verify localized city name, cloud cover, caffeine cutoff time, and pressure/AQI cue directly from Open-Meteo. Tap to open `12h Baro & AQI`; tap or double-tap to return cleanly.
+4. **Focus & Auto-Break (2/4) & 60s Breathing Reset (3/4):** Test preset cycling (`25/5`, `50/10`, `90/20`), automatic break transition, wear-detection pause/resume, and 60s 4-4-6 breathing guidance.
+5. **Daily Log (4/4) & Root Exit:** Log items with preserved cursor position, long-press to undo, and double-tap on any root page (`1/4`..`4/4`) to confirm clean exit.

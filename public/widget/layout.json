@@ -1,99 +1,185 @@
 {
   "card": {
-    "containerTotalNum": 4,
+    "containerTotalNum": 7,
     "imageObject": [
       {
-        "containerID": 4,
-        "containerName": "w_card_art",
-        "xPosition": 204,
+        "containerID": 1,
+        "containerName": "w_card_arc",
+        "xPosition": 8,
         "yPosition": 42,
-        "width": 144,
-        "height": 96,
-        "image": "sun_arc.png"
+        "width": 100,
+        "height": 64
+      },
+      {
+        "containerID": 2,
+        "containerName": "w_card_spark",
+        "xPosition": 8,
+        "yPosition": 120,
+        "width": 100,
+        "height": 44
       }
     ],
     "textObject": [
       {
-        "containerID": 1,
-        "containerName": "w_card_hdr",
-        "xPosition": 0,
-        "yPosition": 0,
-        "width": 352,
-        "height": 36,
-        "content": "DAYLIGHT | Tokyo",
-        "textColor": 3,
-        "isEventCapture": 0
-      },
-      {
-        "containerID": 2,
-        "containerName": "w_card_body",
-        "xPosition": 0,
-        "yPosition": 42,
-        "width": 200,
-        "height": 200,
-        "content": "Cloud: 42%  UV: 1.8\nBaro: 1012.4 hPa\nRise: 2026-12-08T06:38\nSet: 2026-12-08T16:27",
-        "textColor": 4,
-        "isEventCapture": 1
-      },
-      {
         "containerID": 3,
-        "containerName": "w_card_foot",
-        "xPosition": 0,
-        "yPosition": 248,
-        "width": 352,
-        "height": 36,
-        "content": "Open-Meteo | GMT+9",
-        "textColor": 2,
-        "isEventCapture": 0
+        "containerName": "w_card_hdr",
+        "xPosition": 8,
+        "yPosition": 6,
+        "width": 336,
+        "height": 28,
+        "content": "",
+        "textColor": 2
+      },
+      {
+        "containerID": 4,
+        "containerName": "w_card_hero",
+        "xPosition": 118,
+        "yPosition": 44,
+        "width": 226,
+        "height": 60,
+        "content": "",
+        "textColor": 4
+      },
+      {
+        "containerID": 5,
+        "containerName": "w_card_baro",
+        "xPosition": 118,
+        "yPosition": 114,
+        "width": 226,
+        "height": 58,
+        "content": "",
+        "textColor": 3
+      },
+      {
+        "containerID": 6,
+        "containerName": "w_card_col_lbl",
+        "xPosition": 8,
+        "yPosition": 188,
+        "width": 116,
+        "height": 90,
+        "content": "",
+        "textColor": 2
+      },
+      {
+        "containerID": 7,
+        "containerName": "w_card_col_val",
+        "xPosition": 130,
+        "yPosition": 188,
+        "width": 214,
+        "height": 90,
+        "content": "",
+        "textColor": 4
       }
     ]
   },
   "expanded": {
-    "containerTotalNum": 4,
+    "containerTotalNum": 11,
     "imageObject": [
       {
-        "containerID": 4,
-        "containerName": "w_exp_art",
+        "containerID": 1,
+        "containerName": "w_exp_arc",
         "xPosition": 10,
+        "yPosition": 42,
+        "width": 100,
+        "height": 64
+      },
+      {
+        "containerID": 2,
+        "containerName": "w_exp_rulev",
+        "xPosition": 282,
+        "yPosition": 88,
+        "width": 20,
+        "height": 100
+      },
+      {
+        "containerID": 3,
+        "containerName": "w_exp_spark",
+        "xPosition": 304,
         "yPosition": 52,
-        "width": 144,
-        "height": 96,
-        "image": "sun_arc.png"
+        "width": 100,
+        "height": 44
       }
     ],
     "textObject": [
       {
-        "containerID": 1,
+        "containerID": 4,
         "containerName": "w_exp_hdr",
-        "xPosition": 0,
-        "yPosition": 0,
-        "width": 576,
-        "height": 36,
-        "content": "DAYLIGHT | Tokyo | GMT+9",
-        "textColor": 3,
-        "isEventCapture": 0
+        "xPosition": 12,
+        "yPosition": 6,
+        "width": 552,
+        "height": 28,
+        "content": "",
+        "textColor": 2
       },
       {
-        "containerID": 2,
-        "containerName": "w_exp_body",
-        "xPosition": 168,
-        "yPosition": 42,
-        "width": 408,
-        "height": 202,
-        "content": "Cloud: 42% | UV 1.8\nBaro: 1012.4 hPa\nRise: 2026-12-08T06:38\nSet: 2026-12-08T16:27",
-        "textColor": 4,
-        "isEventCapture": 1
+        "containerID": 5,
+        "containerName": "w_exp_day_hero",
+        "xPosition": 116,
+        "yPosition": 44,
+        "width": 164,
+        "height": 60,
+        "content": "",
+        "textColor": 4
       },
       {
-        "containerID": 3,
-        "containerName": "w_exp_foot",
-        "xPosition": 0,
-        "yPosition": 250,
-        "width": 576,
-        "height": 34,
-        "content": "Open-Meteo (CC BY 4.0) | GMT+9",
-        "textColor": 2,
-        "isEventCapture": 0
+        "containerID": 6,
+        "containerName": "w_exp_day_lbl",
+        "xPosition": 10,
+        "yPosition": 118,
+        "width": 112,
+        "height": 116,
+        "content": "",
+        "textColor": 2
+      },
+      {
+        "containerID": 7,
+        "containerName": "w_exp_day_val",
+        "xPosition": 124,
+        "yPosition": 118,
+        "width": 156,
+        "height": 116,
+        "content": "",
+        "textColor": 4
+      },
+      {
+        "containerID": 8,
+        "containerName": "w_exp_env_hero",
+        "xPosition": 412,
+        "yPosition": 44,
+        "width": 154,
+        "height": 60,
+        "content": "",
+        "textColor": 4
+      },
+      {
+        "containerID": 9,
+        "containerName": "w_exp_env_lbl",
+        "xPosition": 304,
+        "yPosition": 118,
+        "width": 104,
+        "height": 116,
+        "content": "",
+        "textColor": 2
+      },
+      {
+        "containerID": 10,
+        "containerName": "w_exp_env_val",
+        "xPosition": 412,
+        "yPosition": 118,
+        "width": 154,
+        "height": 116,
+        "content": "",
+        "textColor": 3
+      },
+      {
+        "containerID": 11,
+        "containerName": "w_exp_cue",
+        "xPosition": 10,
+        "yPosition": 252,
+        "width": 556,
+        "height": 28,
+        "content": "",
+        "textColor": 2
       }
     ]
   }

@@ -1,0 +1,4 @@
+name = "daylight-cue-widget-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+account_id = "9c6364fd29b3efc4cdf982427f96725a"

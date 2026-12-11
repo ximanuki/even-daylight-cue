@@ -209,6 +209,18 @@ export class EvenHudController {
     }
   }
 
+  /** Sync optional Official Glasses Widget config keys into Even App native localStorage. */
+  async syncWidgetBridgeStorage(entries: Record<string, string>): Promise<void> {
+    if (!this.bridge || typeof this.bridge.setLocalStorage !== "function") return;
+    for (const [key, value] of Object.entries(entries)) {
+      try {
+        await this.bridge.setLocalStorage(key, value);
+      } catch {
+        // Ignore non-fatal native widget storage errors
+      }
+    }
+  }
+
   /**
    * Coalesces concurrent updates, skips redundant text upgrades, and routes image tiles
    * through the serialized BLE queue with epoch cancellation.
