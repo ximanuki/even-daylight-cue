@@ -840,6 +840,8 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     const toml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");
     expect(toml).toContain("[observability]");
     expect(toml).toContain("[observability.logs]");
+    expect(toml).toMatch(/invocation_logs\s*=\s*false/);
+    expect(toml).not.toMatch(/invocation_logs\s*=\s*true/);
 
     // Main app stays 100% zero-backend (zero Worker references in src/)
     for (const file of fs.readdirSync(path.join(ROOT, "src"))) {
@@ -1032,6 +1034,8 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       expect(resJa1.headers.get("Cache-Control")).toBe("private, max-age=60");
       expect(resJa1.headers.get("Vary")).toContain("Accept-Language");
       expect(resJa1.headers.get("Vary")).toContain("X-EvenHub-Language");
+      expect(resJa1.headers.get("Vary")).toContain("X-EvenHub-Locale");
+      expect(resJa1.headers.get("Vary")).toContain("X-App-Language");
       const jJa1 = (await resJa1.json()) as WidgetResponsePayload;
       expect(jJa1.meta.lang).toBe("ja");
       expect("langSource" in jJa1.meta).toBe(false);
@@ -1102,6 +1106,22 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       expect(jDeHit.meta.lang).toBe("de");
       expect("langSource" in jDeHit.meta).toBe(false);
       expect("locationSource" in jDeHit.meta).toBe(false);
+
+      // 5. X-App-Language header resolution + Vary coverage
+      const resAppLang = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=auto&city=tokyo`, {
+          headers: { "X-App-Language": "ko" },
+        }),
+        {}
+      );
+      expect(resAppLang.status).toBe(200);
+      expect(resAppLang.headers.get("X-Lang-Source")).toBe("header");
+      expect(resAppLang.headers.get("Cache-Control")).toBe("private, max-age=60");
+      expect(resAppLang.headers.get("Vary")).toBe(
+        "Accept-Encoding, Accept-Language, X-EvenHub-Language, X-EvenHub-Locale, X-App-Language"
+      );
+      const jAppLang = (await resAppLang.json()) as WidgetResponsePayload;
+      expect(jAppLang.meta.lang).toBe("ko");
     } finally {
       globalThis.fetch = origFetch;
       if (origCaches === undefined) {

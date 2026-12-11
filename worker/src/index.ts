@@ -23,7 +23,7 @@ const UPSTREAM_TIMEOUT_MS = 6_000;
 const PUBLIC_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=300";
 const PRIVATE_CACHE_CONTROL = "private, max-age=60";
 const PUBLIC_VARY = "Accept-Encoding";
-const PRIVATE_VARY = "Accept-Encoding, Accept-Language, X-EvenHub-Language, X-EvenHub-Locale";
+const PRIVATE_VARY = "Accept-Encoding, Accept-Language, X-EvenHub-Language, X-EvenHub-Locale, X-App-Language";
 
 /**
  * Origin cache-miss rate limiting:
