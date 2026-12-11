@@ -15,10 +15,49 @@ const OPEN_METEO_AIR_ORIGIN = "https://air-quality-api.open-meteo.com";
 const UPSTREAM_TIMEOUT_MS = 6_000;
 const CACHE_CONTROL_HEADER = "public, s-maxage=60, stale-while-revalidate=300";
 
-// Origin cache-miss rate limits (fixed 60-second window per isolate; cache HITs never count)
+/**
+ * Origin cache-miss rate limiting:
+ * - Primary layer: Cloudflare Workers native `[[ratelimits]]` bindings enforce
+ *   shared cross-isolate quotas per Cloudflare edge location (POP) with
+ *   approximate/eventual consistency (`ORIGIN_MISS_IP_LIMITER` = 15/60s per IP,
+ *   `ORIGIN_MISS_POP_LIMITER` = 100/60s per POP).
+ * - Secondary layer: Synchronous per-isolate fixed-window safeguard (also serves
+ *   as a safe fallback if a binding is absent in local tests or throws transiently).
+ * - Cache HITs are checked strictly before all rate limiting so cached responses
+ *   never consume origin-MISS quota.
+ */
 const RATE_WINDOW_MS = 60_000;
 const MAX_IP_MISSES_PER_WINDOW = 15;
 const MAX_ISOLATE_MISSES_PER_WINDOW = 100;
+
+export interface WorkerRateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+export interface WorkerEnv {
+  ORIGIN_MISS_IP_LIMITER?: WorkerRateLimiter;
+  ORIGIN_MISS_POP_LIMITER?: WorkerRateLimiter;
+}
+
+function buildRateLimitResponse(): Response {
+  return new Response(
+    JSON.stringify({
+      ok: false,
+      error: "rate_limited",
+      retryAfterSeconds: 60,
+    }),
+    {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Retry-After": "60",
+        "X-Cache": "RATELIMIT",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      },
+    }
+  );
+}
 
 interface RateWindowState {
   windowId: number;
@@ -221,7 +260,7 @@ function resolveRequestParams(url: URL, nowMs: number): {
 }
 
 export default {
-  async fetch(request: Request, _env?: unknown, ctx?: CfExecutionContext): Promise<Response> {
+  async fetch(request: Request, env?: WorkerEnv, ctx?: CfExecutionContext): Promise<Response> {
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -282,28 +321,39 @@ export default {
       }
     }
 
-    // Protect upstream Open-Meteo against cache-miss fanout storms
+    // Protect upstream Open-Meteo against cache-miss fanout bursts:
+    // 1) Shared per-POP IP limiter first (blocks abusive single IP without spending POP quota)
+    // 2) Shared per-POP aggregate limiter
+    // 3) Synchronous per-isolate safeguard (also fallback if binding throws or is absent)
     const clientIp =
       request.headers.get("CF-Connecting-IP") ??
       request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ??
       "unknown";
-    if (!checkAndConsumeOriginMissQuota(clientIp, nowMs)) {
-      return new Response(
-        JSON.stringify({
-          error: "Too many origin requests; retry shortly",
-          retryAfterSeconds: 60,
-        }),
-        {
-          status: 429,
-          headers: {
-            "Content-Type": "application/json; charset=utf-8",
-            "Retry-After": "60",
-            "X-Cache": "RATELIMIT",
-            "Cache-Control": "no-store",
-            "Access-Control-Allow-Origin": "*",
-          },
+
+    if (env?.ORIGIN_MISS_IP_LIMITER) {
+      try {
+        const ipOutcome = await env.ORIGIN_MISS_IP_LIMITER.limit({ key: `ip:${clientIp}` });
+        if (!ipOutcome.success) {
+          return buildRateLimitResponse();
         }
-      );
+      } catch {
+        // Fall through to synchronous per-isolate safeguard rather than returning HTTP 500
+      }
+    }
+
+    if (env?.ORIGIN_MISS_POP_LIMITER) {
+      try {
+        const popOutcome = await env.ORIGIN_MISS_POP_LIMITER.limit({ key: "origin-miss-pop" });
+        if (!popOutcome.success) {
+          return buildRateLimitResponse();
+        }
+      } catch {
+        // Fall through to synchronous per-isolate safeguard rather than returning HTTP 500
+      }
+    }
+
+    if (!checkAndConsumeOriginMissQuota(clientIp, nowMs)) {
+      return buildRateLimitResponse();
     }
 
     const forecastQs = new URLSearchParams({

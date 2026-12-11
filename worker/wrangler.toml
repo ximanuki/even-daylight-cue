@@ -2,3 +2,13 @@ name = "daylight-cue-widget-proxy"
 main = "src/index.ts"
 compatibility_date = "2025-12-01"
 account_id = "9c6364fd29b3efc4cdf982427f96725a"
+
+[[ratelimits]]
+name = "ORIGIN_MISS_IP_LIMITER"
+namespace_id = "2601"
+simple = { limit = 15, period = 60 }
+
+[[ratelimits]]
+name = "ORIGIN_MISS_POP_LIMITER"
+namespace_id = "2602"
+simple = { limit = 100, period = 60 }

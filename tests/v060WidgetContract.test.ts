@@ -653,9 +653,133 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       expect(blocked.status).toBe(429);
       expect(blocked.headers.get("Retry-After")).toBe("60");
       expect(blocked.headers.get("X-Cache")).toBe("RATELIMIT");
+      const errJson = (await blocked.json()) as { ok: boolean; error: string; retryAfterSeconds: number };
+      expect(errJson).toEqual({ ok: false, error: "rate_limited", retryAfterSeconds: 60 });
       expect(fetchSpy.mock.calls.length).toBe(callsAfter15);
     } finally {
       globalThis.fetch = origFetch;
+    }
+  });
+
+  it("configures both Cloudflare native [[ratelimits]] bindings in worker/wrangler.toml with distinct namespace_id values", () => {
+    const toml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");
+    const blocks = toml.split("[[ratelimits]]").slice(1);
+    expect(blocks.length).toBe(2);
+
+    const parseBlock = (block: string) => ({
+      name: /name\s*=\s*"([^"]+)"/.exec(block)?.[1],
+      namespaceId: /namespace_id\s*=\s*"([^"]+)"/.exec(block)?.[1],
+      limit: Number(/limit\s*=\s*(\d+)/.exec(block)?.[1]),
+      period: Number(/period\s*=\s*(\d+)/.exec(block)?.[1]),
+    });
+
+    const parsed = blocks.map(parseBlock);
+    const ipCfg = parsed.find((b) => b.name === "ORIGIN_MISS_IP_LIMITER");
+    const popCfg = parsed.find((b) => b.name === "ORIGIN_MISS_POP_LIMITER");
+
+    expect(ipCfg).toBeDefined();
+    expect(popCfg).toBeDefined();
+    expect(ipCfg?.limit).toBe(15);
+    expect(ipCfg?.period).toBe(60);
+    expect(popCfg?.limit).toBe(100);
+    expect(popCfg?.period).toBe(60);
+    expect(ipCfg?.namespaceId).toBeTruthy();
+    expect(popCfg?.namespaceId).toBeTruthy();
+    expect(ipCfg?.namespaceId).not.toBe(popCfg?.namespaceId);
+  });
+
+  it("enforces ORIGIN_MISS_IP_LIMITER first (skipping POP limiter and upstream fetch) and ORIGIN_MISS_POP_LIMITER second on cache MISS", async () => {
+    const fetchSpy = vi.fn();
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    try {
+      // Case 1: IP limiter rejects -> 429, POP limiter NOT called, upstream fetch NOT called
+      const ipReject = vi.fn(async () => ({ success: false }));
+      const popNotCalled = vi.fn(async () => ({ success: true }));
+
+      const r1 = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=en&city=tokyo`, {
+          headers: { "CF-Connecting-IP": "198.51.100.7" },
+        }),
+        {
+          ORIGIN_MISS_IP_LIMITER: { limit: ipReject },
+          ORIGIN_MISS_POP_LIMITER: { limit: popNotCalled },
+        }
+      );
+      expect(r1.status).toBe(429);
+      expect(r1.headers.get("Retry-After")).toBe("60");
+      expect(r1.headers.get("X-Cache")).toBe("RATELIMIT");
+      expect(await r1.json()).toEqual({ ok: false, error: "rate_limited", retryAfterSeconds: 60 });
+      expect(ipReject).toHaveBeenCalledWith({ key: "ip:198.51.100.7" });
+      expect(popNotCalled).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Case 2: IP limiter allows, POP limiter rejects -> 429, upstream fetch NOT called
+      const ipAllow = vi.fn(async () => ({ success: true }));
+      const popReject = vi.fn(async () => ({ success: false }));
+
+      const r2 = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=ja&city=tokyo`, {
+          headers: { "CF-Connecting-IP": "198.51.100.8" },
+        }),
+        {
+          ORIGIN_MISS_IP_LIMITER: { limit: ipAllow },
+          ORIGIN_MISS_POP_LIMITER: { limit: popReject },
+        }
+      );
+      expect(r2.status).toBe(429);
+      expect(r2.headers.get("Retry-After")).toBe("60");
+      expect(r2.headers.get("X-Cache")).toBe("RATELIMIT");
+      expect(ipAllow).toHaveBeenCalledWith({ key: "ip:198.51.100.8" });
+      expect(popReject).toHaveBeenCalledWith({ key: "origin-miss-pop" });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("bypasses BOTH Cloudflare native [[ratelimits]] bindings on cache HIT and returns 200 + X-Cache: HIT", async () => {
+    const origCaches = (globalThis as unknown as { caches?: unknown }).caches;
+    const origFetch = globalThis.fetch;
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    const cachedBody = JSON.stringify({ meta: { version: "0.6.0", offline: false }, display: {}, images: {} });
+    const matchSpy = vi.fn(async () => new Response(cachedBody, {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8", "X-Cache": "MISS" },
+    }));
+    (globalThis as unknown as { caches: unknown }).caches = {
+      default: { match: matchSpy, put: vi.fn() },
+    };
+
+    const ipDeny = vi.fn(async () => ({ success: false }));
+    const popDeny = vi.fn(async () => ({ success: false }));
+
+    try {
+      const res = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=en&city=tokyo`, {
+          headers: { "CF-Connecting-IP": "198.51.100.99" },
+        }),
+        {
+          ORIGIN_MISS_IP_LIMITER: { limit: ipDeny },
+          ORIGIN_MISS_POP_LIMITER: { limit: popDeny },
+        }
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("X-Cache")).toBe("HIT");
+      expect(matchSpy).toHaveBeenCalledTimes(1);
+      expect(ipDeny).not.toHaveBeenCalled();
+      expect(popDeny).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origCaches === undefined) {
+        delete (globalThis as unknown as { caches?: unknown }).caches;
+      } else {
+        (globalThis as unknown as { caches: unknown }).caches = origCaches;
+      }
     }
   });
 
