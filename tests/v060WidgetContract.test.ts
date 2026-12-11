@@ -861,17 +861,31 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     expect(normalizeExplicitWidgetLang("es-419")).toBe("es");
     expect(normalizeExplicitWidgetLang("pt-BR")).toBeNull();
 
-    // Weighted ordering, q=0 rejection, * ignoring, invalid weight ignoring
+    // Strict RFC 9110 qvalue validation, ordering, rejection of invalid/out-of-range weights, length cap
     expect(parseAcceptLanguage("en-US;q=0.7, ja-JP;q=0.9, de-AT;q=0.5")).toBe("ja");
     expect(parseAcceptLanguage("ja-JP;q=0, de-DE;q=0.8, en-US;q=0.5")).toBe("de");
+    expect(parseAcceptLanguage("ja-JP;q=0.000, ko-KR;q=0.5")).toBe("ko");
+    expect(parseAcceptLanguage("fr-FR;q=1.5, de-DE;q=0.8")).toBe("de");
+    expect(parseAcceptLanguage("fr-FR;q=.5, es-ES;q=0.4")).toBe("es");
+    expect(parseAcceptLanguage("fr-FR;q=1e2, it-IT;q=0.3")).toBe("it");
+    expect(parseAcceptLanguage("fr-FR;q=1.0000, ja-JP;q=0.2")).toBe("ja");
+    expect(parseAcceptLanguage("fr-FR;q=-0.5, ko-KR;q=0.2")).toBe("ko");
+    expect(parseAcceptLanguage("ja;q=NaN, ko-KR;q=0.4")).toBe("ko");
     expect(parseAcceptLanguage("*;q=1.0, fr-CA;q=0.6")).toBe("fr");
     expect(parseAcceptLanguage("ja;q=abc, ko-KR;q=0.4")).toBe("ko");
+    // Ties preserve input order
+    expect(parseAcceptLanguage("de-DE;q=0.8, fr-FR;q=0.8")).toBe("de");
+    expect(parseAcceptLanguage("pt-BR, ja;q=0.5")).toBe("ja");
     expect(parseAcceptLanguage("zh-Hant-TW, zh-Hans-CN;q=0.9")).toBe("zh");
     expect(parseAcceptLanguage("es-419, es-MX;q=0.8")).toBe("es");
     expect(parseAcceptLanguage("it-CH;q=0.95")).toBe("it");
     expect(parseAcceptLanguage("en-GB;q=0.9, en;q=0.8")).toBe("en");
     expect(parseAcceptLanguage("pt-BR, sv-SE;q=0.8, *;q=0.1")).toBeNull();
     expect(parseAcceptLanguage(null)).toBeNull();
+    // Oversized >512B header safety (capped cleanly without throwing; trailing tag past 512B ignored)
+    const oversized = `${"xx-XX;q=0.1,".repeat(50)}ja-JP;q=0.9`;
+    expect(oversized.length).toBeGreaterThan(512);
+    expect(parseAcceptLanguage(oversized)).toBeNull();
 
     // Country fallback map
     expect(mapCountryToWidgetLang("JP")).toBe("ja");
@@ -1003,7 +1017,7 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     }) as unknown as typeof fetch;
 
     try {
-      // 1. Auto JA MISS -> private client headers, public caches.default entry
+      // 1. Auto JA MISS -> private client headers, public caches.default entry, dynamic X-Lang-Source
       const resJa1 = await workerHandler.fetch(
         new Request(`${WORKER_URL}?lang=auto&city=tokyo`, {
           headers: { "Accept-Language": "ja-JP,ja;q=0.9" },
@@ -1012,12 +1026,16 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       );
       expect(resJa1.status).toBe(200);
       expect(resJa1.headers.get("X-Cache")).toBe("MISS");
+      expect(resJa1.headers.get("X-Lang-Source")).toBe("accept-language");
+      expect(resJa1.headers.get("X-Location-Source")).toBe("query-city");
+      expect(resJa1.headers.get("Access-Control-Expose-Headers")).toContain("X-Lang-Source");
       expect(resJa1.headers.get("Cache-Control")).toBe("private, max-age=60");
       expect(resJa1.headers.get("Vary")).toContain("Accept-Language");
       expect(resJa1.headers.get("Vary")).toContain("X-EvenHub-Language");
       const jJa1 = (await resJa1.json()) as WidgetResponsePayload;
       expect(jJa1.meta.lang).toBe("ja");
-      expect(jJa1.meta.langSource).toBe("accept-language");
+      expect("langSource" in jJa1.meta).toBe(false);
+      expect("locationSource" in jJa1.meta).toBe(false);
 
       // 2. Auto EN on SAME URL -> must NOT collide with JA in caches.default
       const resEn1 = await workerHandler.fetch(
@@ -1028,12 +1046,12 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       );
       expect(resEn1.status).toBe(200);
       expect(resEn1.headers.get("X-Cache")).toBe("MISS");
+      expect(resEn1.headers.get("X-Lang-Source")).toBe("accept-language");
       expect(resEn1.headers.get("Cache-Control")).toBe("private, max-age=60");
       const jEn1 = (await resEn1.json()) as WidgetResponsePayload;
       expect(jEn1.meta.lang).toBe("en");
-      expect(jEn1.meta.langSource).toBe("accept-language");
 
-      // 3. Auto JA second call -> HIT from caches.default, still private + Vary!
+      // 3. Auto JA second call -> HIT from caches.default, still private + Vary + X-Lang-Source
       const resJa2 = await workerHandler.fetch(
         new Request(`${WORKER_URL}?lang=auto&city=tokyo`, {
           headers: { "Accept-Language": "ja-JP,ja;q=0.9" },
@@ -1042,6 +1060,7 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       );
       expect(resJa2.status).toBe(200);
       expect(resJa2.headers.get("X-Cache")).toBe("HIT");
+      expect(resJa2.headers.get("X-Lang-Source")).toBe("accept-language");
       expect(resJa2.headers.get("Cache-Control")).toBe("private, max-age=60");
       expect(resJa2.headers.get("Vary")).toContain("Accept-Language");
       const jJa2 = (await resJa2.json()) as WidgetResponsePayload;
@@ -1054,16 +1073,35 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
         expect(entry.headers.get("Vary")).toBe("Accept-Encoding");
       }
 
-      // 4. Explicit query (?lang=en&city=tokyo) -> public Cache-Control & Vary: Accept-Encoding
-      const resExp = await workerHandler.fetch(
-        new Request(`${WORKER_URL}?lang=en&city=tokyo`, {
+      // 4. Cross-source HIT: populate via explicit ?lang=de&city=tokyo, then hit via ?lang=auto&city=tokyo + Accept-Language: de-DE
+      const resDeExp = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=de&city=tokyo`, {
           headers: { "Accept-Language": "ja-JP" },
         }),
         {}
       );
-      expect(resExp.status).toBe(200);
-      expect(resExp.headers.get("Cache-Control")).toBe("public, s-maxage=60, stale-while-revalidate=300");
-      expect(resExp.headers.get("Vary")).toBe("Accept-Encoding");
+      expect(resDeExp.status).toBe(200);
+      expect(resDeExp.headers.get("X-Cache")).toBe("MISS");
+      expect(resDeExp.headers.get("X-Lang-Source")).toBe("query");
+      expect(resDeExp.headers.get("Cache-Control")).toBe("public, s-maxage=60, stale-while-revalidate=300");
+      expect(resDeExp.headers.get("Vary")).toBe("Accept-Encoding");
+
+      const resDeAutoHit = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=auto&city=tokyo`, {
+          headers: { "Accept-Language": "de-DE,de;q=0.9" },
+        }),
+        {}
+      );
+      expect(resDeAutoHit.status).toBe(200);
+      expect(resDeAutoHit.headers.get("X-Cache")).toBe("HIT");
+      expect(resDeAutoHit.headers.get("X-Lang-Source")).toBe("accept-language");
+      expect(resDeAutoHit.headers.get("X-Location-Source")).toBe("query-city");
+      expect(resDeAutoHit.headers.get("Cache-Control")).toBe("private, max-age=60");
+      expect(resDeAutoHit.headers.get("Vary")).toContain("Accept-Language");
+      const jDeHit = (await resDeAutoHit.json()) as WidgetResponsePayload;
+      expect(jDeHit.meta.lang).toBe("de");
+      expect("langSource" in jDeHit.meta).toBe(false);
+      expect("locationSource" in jDeHit.meta).toBe(false);
     } finally {
       globalThis.fetch = origFetch;
       if (origCaches === undefined) {
@@ -1071,6 +1109,48 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       } else {
         (globalThis as unknown as { caches: unknown }).caches = origCaches;
       }
+    }
+  });
+
+  it("v0.6.1 Pass 2: emits strictly enum/boolean-only non-PII telemetry with zero request-controlled string reflection", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Offline stub")) as unknown as typeof fetch;
+
+    try {
+      const req = new Request(`${WORKER_URL}?lang=CANARY_Q&city=CANARY_C`, {
+        headers: {
+          "Accept-Language": "CANARY_AL",
+          "X-EvenHub-Language": "CANARY_EH",
+        },
+      });
+      const res = await workerHandler.fetch(req, {});
+      expect(res.status).toBe(200);
+      expect(logSpy).toHaveBeenCalledTimes(1);
+
+      const loggedRaw = String(logSpy.mock.calls[0][0]);
+      expect(loggedRaw).not.toContain("CANARY_Q");
+      expect(loggedRaw).not.toContain("CANARY_C");
+      expect(loggedRaw).not.toContain("CANARY_AL");
+      expect(loggedRaw).not.toContain("CANARY_EH");
+
+      const parsed = JSON.parse(loggedRaw) as Record<string, unknown>;
+      expect(parsed).toEqual({
+        event: "widget_request",
+        langParamMode: "explicit",
+        cityParamMode: "preset",
+        hasCoords: false,
+        hasAcceptLang: true,
+        hasEvenHubLang: true,
+        cfCountry: null,
+        resolvedLang: "en",
+        langSource: "default",
+        locationSource: "query-city",
+        autoResolved: true,
+        cacheStatus: "OFFLINE",
+      });
+    } finally {
+      globalThis.fetch = origFetch;
     }
   });
 });

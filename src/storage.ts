@@ -180,6 +180,16 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
 
   const resolvedLang =
     langFromKey ?? (isSupportedLanguage(saved.language) ? saved.language : base.language);
+  /**
+   * Legacy v0.6.0 -> v0.6.1 migration policy:
+   * v0.6.0 Private Beta persisted `"en"` in `edc_language` without any `languageMode`
+   * provenance key, making an iOS WKWebView auto-fallback `"en"` indistinguishable from
+   * a manual English pick. Intentionally migrating missing `languageMode` + `"en"` to
+   * `"auto"` allows non-English beta testers to recover automatically to device/geo
+   * localization without a blocking prompt; legacy non-English (`"ja"`, etc.) still
+   * bridges its exact code, and any v0.6.1+ explicit `#langSelect` change persists
+   * `languageMode: "manual"` permanently.
+   */
   const resolvedMode =
     saved.languageMode === "manual" || saved.languageMode === "auto"
       ? saved.languageMode

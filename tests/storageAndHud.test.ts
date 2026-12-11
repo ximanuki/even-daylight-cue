@@ -343,5 +343,31 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all v0.4.0 modes", 
     expect(loadedManualEn.language).toBe("en");
     expect(loadedManualEn.languageMode).toBe("manual");
     expect(resolveWidgetBridgeLanguage(loadedManualEn)).toBe("en");
+
+    // Legacy v0.6.0 -> v0.6.1 upgrade policy (all 3 explicit cases):
+    // 1. Legacy v0.6.0 { language: "en" } with NO languageMode -> loads "auto" -> bridges "auto"
+    const legacyEnStorage = new MemoryStorage();
+    legacyEnStorage.setItem(STORAGE_KEYS.language, "en");
+    legacyEnStorage.setItem(STORAGE_KEYS.prefs, JSON.stringify({ language: "en", waterGoalCups: 8 }));
+    const migratedEn = loadPreferences(legacyEnStorage);
+    expect(migratedEn.language).toBe("en");
+    expect(migratedEn.languageMode).toBe("auto");
+    expect(resolveWidgetBridgeLanguage(migratedEn)).toBe("auto");
+
+    // 2. Legacy v0.6.0 { language: "ja" } with NO languageMode -> loads "ja" -> bridges "ja"
+    const legacyJaStorage = new MemoryStorage();
+    legacyJaStorage.setItem(STORAGE_KEYS.language, "ja");
+    legacyJaStorage.setItem(STORAGE_KEYS.prefs, JSON.stringify({ language: "ja", waterGoalCups: 8 }));
+    const migratedJa = loadPreferences(legacyJaStorage);
+    expect(migratedJa.language).toBe("ja");
+    expect(resolveWidgetBridgeLanguage(migratedJa)).toBe("ja");
+
+    // 3. v0.6.1 explicit English (language: "en", languageMode: "manual") -> reloads "manual" -> bridges "en"
+    const manualEnStorage = new MemoryStorage();
+    savePreferences({ ...defaultPreferences(), language: "en", languageMode: "manual" }, manualEnStorage);
+    const reloadedManualEn = loadPreferences(manualEnStorage);
+    expect(reloadedManualEn.language).toBe("en");
+    expect(reloadedManualEn.languageMode).toBe("manual");
+    expect(resolveWidgetBridgeLanguage(reloadedManualEn)).toBe("en");
   });
 });

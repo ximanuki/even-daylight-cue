@@ -125,15 +125,21 @@ export function normalizeWidgetLang(raw: string | null | undefined): WidgetLang 
   return normalizeExplicitWidgetLang(raw) ?? "en";
 }
 
+const RFC9110_QVALUE_RE = /^(?:0(?:\.\d{1,3})?|1(?:\.0{1,3})?)$/;
+const MAX_ACCEPT_LANGUAGE_LEN = 512;
+
 /**
- * RFC 4647 / RFC 9110 weighted Accept-Language parser.
- * Parses comma-separated tags with optional `;q=<weight>`, discards `q=0` / invalid weights / `*`,
- * clamps weights to `(0, 1]`, sorts stably descending by `q`, and returns the first supported WidgetLang.
+ * Strict RFC 4647 / RFC 9110 weighted Accept-Language parser.
+ * Caps input at 512 chars, validates each `q=` parameter strictly against RFC 9110 `qvalue`
+ * (`0`, `0.x..0.xxx`, `1`, `1.0..1.000`), rejects invalid/out-of-range weights (`q=1.5`, `q=.5`,
+ * `q=1e2`, `q=NaN`, `q=0`, `q=0.000`) and `*`, sorts stably descending by `q`, and returns the
+ * first matching supported WidgetLang.
  */
 export function parseAcceptLanguage(header: string | null | undefined): WidgetLang | null {
   if (!header || !header.trim()) return null;
+  const capped = header.slice(0, MAX_ACCEPT_LANGUAGE_LEN);
   const candidates: Array<{ lang: WidgetLang; q: number; idx: number }> = [];
-  const parts = header.split(",");
+  const parts = capped.split(",");
   for (let idx = 0; idx < parts.length; idx++) {
     const rawPart = parts[idx].trim();
     if (!rawPart) continue;
@@ -146,12 +152,12 @@ export function parseAcceptLanguage(header: string | null | undefined): WidgetLa
     for (let s = 1; s < segments.length; s++) {
       const param = segments[s].trim();
       if (!param.toLowerCase().startsWith("q=")) continue;
-      const parsed = Number(param.slice(2).trim());
-      if (!Number.isFinite(parsed) || parsed < 0) {
+      const qStr = param.slice(2).trim();
+      if (!RFC9110_QVALUE_RE.test(qStr)) {
         validWeight = false;
         break;
       }
-      q = Math.min(1, parsed);
+      q = Number(qStr);
     }
     if (!validWeight || q <= 0) continue;
 
@@ -804,8 +810,6 @@ export interface WidgetResponsePayload {
   meta: {
     version: string;
     lang: WidgetLang;
-    langSource?: WidgetLangSource;
-    locationSource?: WidgetLocationSource;
     city: string;
     lat: number;
     lon: number;
@@ -960,8 +964,6 @@ function formatTzOffsetFallback(utcOffsetSec: number): string {
 
 export interface BuildWidgetPayloadInput {
   lang: WidgetLang;
-  langSource?: WidgetLangSource;
-  locationSource?: WidgetLocationSource;
   cityLabel: string;
   lat: number;
   lon: number;
@@ -1214,8 +1216,6 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
     meta: {
       version: "0.6.1",
       lang,
-      ...(input.langSource ? { langSource: input.langSource } : {}),
-      ...(input.locationSource ? { locationSource: input.locationSource } : {}),
       city: cityLabel,
       lat: Math.round(lat * 10) / 10,
       lon: Math.round(lon * 10) / 10,

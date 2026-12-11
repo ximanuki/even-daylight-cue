@@ -16,6 +16,7 @@ import {
 } from "./widgetPayload";
 
 const WORKER_VERSION = "0.6.1";
+const CACHE_KEY_VERSION = "0.6.1p2";
 const OPEN_METEO_FORECAST_ORIGIN = "https://api.open-meteo.com";
 const OPEN_METEO_AIR_ORIGIN = "https://air-quality-api.open-meteo.com";
 const UPSTREAM_TIMEOUT_MS = 6_000;
@@ -203,17 +204,16 @@ function buildCacheableResponse(body: string): Response {
 }
 
 /**
- * Build the HTTP client response with split cache-control headers:
- * - autoResolved=true (language or location inferred from headers / cf geo):
- *   `Cache-Control: private, max-age=60` and explicit `Vary` so shared proxies never poison across locales.
- * - autoResolved=false (explicit query params):
- *   `Cache-Control: public, s-maxage=60, stale-while-revalidate=300` and `Vary: Accept-Encoding`.
+ * Build the HTTP client response with split cache-control headers and dynamic per-request
+ * provenance headers (`X-Lang-Source`, `X-Location-Source`) so cross-source `caches.default`
+ * HITs never surface stale source provenance from an earlier request.
  */
 function buildClientResponse(
   body: BodyInit | null,
   cacheStatus: "HIT" | "MISS" | "FALLBACK",
-  autoResolved: boolean
+  params: Pick<ResolvedWidgetParams, "autoResolved" | "langSource" | "locationSource">
 ): Response {
+  const { autoResolved, langSource, locationSource } = params;
   const cacheControl =
     cacheStatus === "FALLBACK"
       ? autoResolved
@@ -229,8 +229,11 @@ function buildClientResponse(
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": cacheControl,
       "X-Cache": cacheStatus,
+      "X-Lang-Source": langSource,
+      "X-Location-Source": locationSource,
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Expose-Headers": "X-Cache, X-Lang-Source, X-Location-Source",
       Vary: autoResolved ? PRIVATE_VARY : PUBLIC_VARY,
     },
   });
@@ -253,37 +256,46 @@ const EVENHUB_LANG_HEADERS = [
 export function resolveWidgetLang(
   request: Request,
   url: URL
-): { lang: WidgetLang; langSource: WidgetLangSource; evenHubLang: string | null } {
-  const fromQuery = normalizeExplicitWidgetLang(url.searchParams.get("lang"));
-  if (fromQuery) {
-    return { lang: fromQuery, langSource: "query", evenHubLang: null };
-  }
-
-  let matchedHeaderRaw: string | null = null;
+): { lang: WidgetLang; langSource: WidgetLangSource; hasEvenHubLang: boolean } {
+  let hasEvenHubLang = false;
   for (const headerName of EVENHUB_LANG_HEADERS) {
     const val = request.headers.get(headerName);
-    if (val && !matchedHeaderRaw) matchedHeaderRaw = val.trim();
+    if (val && val.trim().length > 0) {
+      hasEvenHubLang = true;
+      break;
+    }
+  }
+
+  const fromQuery = normalizeExplicitWidgetLang(url.searchParams.get("lang"));
+  if (fromQuery) {
+    return { lang: fromQuery, langSource: "query", hasEvenHubLang };
+  }
+
+  for (const headerName of EVENHUB_LANG_HEADERS) {
+    const val = request.headers.get(headerName);
     const fromHdr = normalizeExplicitWidgetLang(val);
     if (fromHdr) {
-      return { lang: fromHdr, langSource: "header", evenHubLang: val!.trim() };
+      return { lang: fromHdr, langSource: "header", hasEvenHubLang: true };
     }
   }
 
   const fromAccept = parseAcceptLanguage(request.headers.get("Accept-Language"));
   if (fromAccept) {
-    return { lang: fromAccept, langSource: "accept-language", evenHubLang: matchedHeaderRaw };
+    return { lang: fromAccept, langSource: "accept-language", hasEvenHubLang };
   }
 
   const cf = (request as Request & { cf?: CfRequestGeo }).cf;
   const fromCountry = mapCountryToWidgetLang(cf?.country);
   if (fromCountry) {
-    return { lang: fromCountry, langSource: "cf-country", evenHubLang: matchedHeaderRaw };
+    return { lang: fromCountry, langSource: "cf-country", hasEvenHubLang };
   }
 
-  return { lang: "en", langSource: "default", evenHubLang: matchedHeaderRaw };
+  return { lang: "en", langSource: "default", hasEvenHubLang };
 }
 
+const AUTO_LANG_SENTINELS = new Set(["", "auto", "default", "null", "undefined"]);
 const AUTO_CITY_SENTINELS = new Set(["", "auto", "default", "null", "undefined"]);
+const ISO2_COUNTRY_RE = /^[A-Z]{2}$/;
 
 export interface ResolvedWidgetParams {
   lang: WidgetLang;
@@ -296,7 +308,7 @@ export interface ResolvedWidgetParams {
   tzParam: string;
   utcOffsetFallbackSec: number;
   cacheKeyUrl: string;
-  evenHubLang: string | null;
+  hasEvenHubLang: boolean;
   cfCountry: string | null;
 }
 
@@ -305,9 +317,10 @@ export function resolveRequestParams(
   url: URL,
   nowMs: number
 ): ResolvedWidgetParams {
-  const { lang, langSource, evenHubLang } = resolveWidgetLang(request, url);
+  const { lang, langSource, hasEvenHubLang } = resolveWidgetLang(request, url);
   const cf = (request as Request & { cf?: CfRequestGeo }).cf;
-  const cfCountry = typeof cf?.country === "string" && cf.country.trim() ? cf.country.trim().toUpperCase() : null;
+  const rawCountry = typeof cf?.country === "string" ? cf.country.trim().toUpperCase() : "";
+  const cfCountry = ISO2_COUNTRY_RE.test(rawCountry) ? rawCountry : null;
 
   const rawCity = url.searchParams.get("city");
   const normalizedCityToken = (rawCity ?? "").trim().toLowerCase();
@@ -412,7 +425,7 @@ export function resolveRequestParams(
 
   const autoResolved = langSource !== "query" || locationSource === "cf";
 
-  const cacheKeyUrl = `https://daylight-cue-widget-proxy.cache/api/widget?v=${WORKER_VERSION}&lang=${lang}&lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}&city=${encodeURIComponent(cityLabel)}&tz=${encodeURIComponent(tzParam)}`;
+  const cacheKeyUrl = `https://daylight-cue-widget-proxy.cache/api/widget?v=${CACHE_KEY_VERSION}&lang=${lang}&lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}&city=${encodeURIComponent(cityLabel)}&tz=${encodeURIComponent(tzParam)}`;
 
   return {
     lang,
@@ -425,30 +438,55 @@ export function resolveRequestParams(
     tzParam,
     utcOffsetFallbackSec,
     cacheKeyUrl,
-    evenHubLang,
+    hasEvenHubLang,
     cfCountry,
   };
 }
 
+/**
+ * Emit strictly closed-set enum & boolean non-PII routing telemetry.
+ * Zero raw query params, zero raw HTTP header values, zero IP addresses, zero GPS coordinates.
+ */
 function logNonPiiWidgetTelemetry(
   request: Request,
   url: URL,
   params: ResolvedWidgetParams,
-  cacheStatus: "HIT" | "MISS" | "FALLBACK" | "RATELIMIT"
+  cacheStatus: "HIT" | "MISS" | "RATELIMIT" | "OFFLINE"
 ): void {
+  const rawLang = url.searchParams.get("lang");
+  const normLang = rawLang === null ? null : rawLang.trim().toLowerCase();
+  const langParamMode: "explicit" | "auto" | "absent" =
+    normLang === null || normLang === ""
+      ? "absent"
+      : AUTO_LANG_SENTINELS.has(normLang)
+        ? "auto"
+        : "explicit";
+
+  const rawCity = url.searchParams.get("city");
+  const normCity = rawCity === null ? null : rawCity.trim().toLowerCase();
+  const cityParamMode: "preset" | "auto" | "absent" =
+    normCity === null || normCity === ""
+      ? "absent"
+      : AUTO_CITY_SENTINELS.has(normCity)
+        ? "auto"
+        : "preset";
+
+  const hasCoords =
+    Boolean(url.searchParams.get("lat")?.trim()) || Boolean(url.searchParams.get("lon")?.trim());
   const acceptLang = request.headers.get("Accept-Language");
-  const acceptLangPrimary = acceptLang ? acceptLang.split(",")[0]?.split(";")[0]?.trim() ?? null : null;
+  const hasAcceptLang = Boolean(acceptLang && acceptLang.trim().length > 0);
+
   console.log(
     JSON.stringify({
       event: "widget_request",
-      langParam: url.searchParams.get("lang"),
-      hasAcceptLang: Boolean(acceptLang && acceptLang.trim()),
-      acceptLangPrimary,
-      evenHubLang: params.evenHubLang,
+      langParamMode,
+      cityParamMode,
+      hasCoords,
+      hasAcceptLang,
+      hasEvenHubLang: params.hasEvenHubLang,
       cfCountry: params.cfCountry,
       resolvedLang: params.lang,
       langSource: params.langSource,
-      cityParam: url.searchParams.get("city"),
       locationSource: params.locationSource,
       autoResolved: params.autoResolved,
       cacheStatus,
@@ -512,7 +550,7 @@ export default {
       const cached = await cache.match(cacheReq);
       if (cached) {
         logNonPiiWidgetTelemetry(request, url, params, "HIT");
-        return buildClientResponse(cached.body, "HIT", params.autoResolved);
+        return buildClientResponse(cached.body, "HIT", params);
       }
     }
 
@@ -588,8 +626,6 @@ export default {
     const offline = forecastRes === null;
     const payload = buildWidgetPayload({
       lang: params.lang,
-      langSource: params.langSource,
-      locationSource: params.locationSource,
       cityLabel: params.cityLabel,
       lat: params.lat,
       lon: params.lon,
@@ -612,7 +648,7 @@ export default {
       }
     }
 
-    logNonPiiWidgetTelemetry(request, url, params, cacheStatus);
-    return buildClientResponse(body, cacheStatus, params.autoResolved);
+    logNonPiiWidgetTelemetry(request, url, params, offline ? "OFFLINE" : "MISS");
+    return buildClientResponse(body, cacheStatus, params);
   },
 };
