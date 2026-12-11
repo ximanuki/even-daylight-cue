@@ -1703,4 +1703,156 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       }
     }
   });
+
+  // =========================================================================
+  // Pass 6 — Ultra-Surgical All-Container Width Regression Gates (bd_rows, bd_cue, eye_text, br_text)
+  // =========================================================================
+
+  it("Pass 6 (F1, F2): guarantees bd_rows <= 266px, bd_cue <= 548px, eye_text <= 282px (<= 5 lines), and br_text <= 376px across ALL 8 languages & extremes", () => {
+    const estimateStrictLuPx = (line: string): number => {
+      let w = 0;
+      for (const ch of line) {
+        if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) w += 21;
+        else if (/[WM@%mw]/.test(ch)) w += 13.5;
+        else if (/[il1.,:/'| !()<>~·-]/.test(ch)) w += 6.5;
+        else if (/\p{Lu}/u.test(ch)) w += 12;
+        else if (ch >= "0" && ch <= "9") w += 11.2;
+        else w += 10.5;
+      }
+      return Math.ceil(w);
+    };
+
+    const nowMs = Date.UTC(2026, 11, 11, 14, 0, 0); // 23:00 JST (double-digit wide hour labels 23:00/02:00/05:00/08:00)
+    const nowSec = Math.floor(nowMs / 1000);
+    const loc = presetToLocation(findCityPreset("tokyo"));
+    const weatherCodes = [0, 2, 3, 45, 51, 61, 71, 95];
+    const temps = [24, -28];
+    const rainPcts = [0, 35, 100];
+
+    for (const lang of SUPPORTED_LANGUAGES) {
+      // 1. 12h Detail: bd_rows <= 266px & bd_cue <= 548px
+      for (const wCode of weatherCodes) {
+        for (const tempC of temps) {
+          for (const rainPct of rainPcts) {
+            const forecast = makeSampleForecast(nowMs, {
+              temperatureC: tempC,
+              apparentTemperatureC: tempC - 4,
+              weatherCode: wCode,
+              precipitationProbPct: rainPct,
+              hourlyTemperatureC: Array.from({ length: 23 }, () => tempC),
+              hourlyWeatherCode: Array.from({ length: 23 }, () => wCode),
+              hourlyPrecipProbPct: Array.from({ length: 23 }, () => rainPct),
+              dailyTempMaxC: [tempC, tempC],
+              dailyTempMinC: [tempC - 10, tempC - 10],
+            });
+            const frame = buildHudRenderFrame({
+              nowMs,
+              language: lang,
+              location: loc,
+              circadian: computeCircadianSnapshot(forecast, nowMs),
+              barometric: computeBarometricSnapshot(forecast),
+              airQuality: classifyUsAqi(185, 95),
+              weather: computeEverydayWeatherSnapshot(forecast, nowSec),
+              focusTimer: createInitialFocusTimer(25),
+              checkInStore: createInitialCheckInStore(),
+              waterGoalCups: 8,
+              breathe60: createInactiveBreathe60(),
+              postureCue: createInitialPostureCueState(),
+              imuActive: false,
+              isWearing: true,
+              fetchedAtMs: nowMs,
+              isOffline: false,
+              statusBanner: "",
+              overlay: "baroDetail",
+              page: 0,
+            });
+            const bdRows = (frame.textBoxes.find((b) => b.containerName === "bd_rows")?.content ?? "").split("\n");
+            expect(bdRows.length).toBe(4);
+            for (const row of bdRows) {
+              const px = Math.max(estimateLvglWidthPx(row), estimateStrictLuPx(row));
+              expect(px, `bd_rows > 266px (${lang}, wCode=${wCode}, ${tempC}°, ${rainPct}%): "${row}" (${px}px)`).toBeLessThanOrEqual(266);
+            }
+            const bdCue = (frame.textBoxes.find((b) => b.containerName === "bd_cue")?.content ?? "").split("\n");
+            for (const line of bdCue) {
+              const px = Math.max(estimateLvglWidthPx(line), estimateStrictLuPx(line));
+              expect(px, `bd_cue > 548px (${lang}): "${line}" (${px}px)`).toBeLessThanOrEqual(548);
+            }
+          }
+        }
+      }
+
+      // 2. Eye-Rest Overlay: eye_text <= 282px & <= 5 lines
+      const eyeFrame = buildHudRenderFrame({
+        nowMs,
+        language: lang,
+        location: loc,
+        circadian: null,
+        barometric: null,
+        airQuality: null,
+        weather: null,
+        focusTimer: createInitialFocusTimer(25),
+        checkInStore: createInitialCheckInStore(),
+        waterGoalCups: 8,
+        breathe60: createInactiveBreathe60(),
+        postureCue: {
+          ...createInitialPostureCueState(),
+          phase: "resting" as const,
+          restStartedAtMs: nowMs,
+          restDurationMs: 20_000,
+        },
+        imuActive: true,
+        isWearing: true,
+        fetchedAtMs: nowMs,
+        isOffline: false,
+        statusBanner: "",
+        overlay: "eyeRest",
+        page: 1,
+      });
+      const eyeLines = (eyeFrame.textBoxes.find((b) => b.containerName === "eye_text")?.content ?? "").split("\n");
+      expect(eyeLines.length, `eye_text > 5 lines (${lang})`).toBeLessThanOrEqual(5);
+      for (const line of eyeLines) {
+        const px = Math.max(estimateLvglWidthPx(line), estimateStrictLuPx(line));
+        expect(px, `eye_text > 282px (${lang}): "${line}" (${px}px)`).toBeLessThanOrEqual(282);
+      }
+
+      // 3. Page 3 Breathing: br_text <= 376px across idle/inhale/hold/exhale/paused/completed
+      const started = startBreathe60(nowMs);
+      const breatheCases = [
+        { state: createInactiveBreathe60(), tMs: nowMs },
+        { state: started, tMs: nowMs + 1_000 }, // inhale
+        { state: started, tMs: nowMs + 5_000 }, // hold
+        { state: started, tMs: nowMs + 10_000 }, // exhale
+        { state: { ...started, status: "paused" as const, remainingMs: 42_000 }, tMs: nowMs + 18_000 },
+        { state: { ...started, status: "completed" as const, remainingMs: 0 }, tMs: nowMs + 60_000 },
+      ];
+      for (const bc of breatheCases) {
+        const brFrame = buildHudRenderFrame({
+          nowMs: bc.tMs,
+          language: lang,
+          location: loc,
+          circadian: null,
+          barometric: null,
+          airQuality: null,
+          weather: null,
+          focusTimer: createInitialFocusTimer(25),
+          checkInStore: createInitialCheckInStore(),
+          waterGoalCups: 8,
+          breathe60: bc.state,
+          postureCue: createInitialPostureCueState(),
+          imuActive: false,
+          isWearing: true,
+          fetchedAtMs: nowMs,
+          isOffline: false,
+          statusBanner: "",
+          overlay: "none",
+          page: 2,
+        });
+        const brLines = (brFrame.textBoxes.find((b) => b.containerName === "br_text")?.content ?? "").split("\n");
+        for (const line of brLines) {
+          const px = Math.max(estimateLvglWidthPx(line), estimateStrictLuPx(line));
+          expect(px, `br_text > 376px (${lang}, ${bc.state.status}): "${line}" (${px}px)`).toBeLessThanOrEqual(376);
+        }
+      }
+    }
+  });
 });

@@ -138,6 +138,51 @@ function buildP1CondLine(
   return `${shortWeather} · ${hiLoCompact} · ${rainTight}`;
 }
 
+function buildBaroDetailRow(
+  lbl: string,
+  tStr: string,
+  condition: EverydayWeatherSnapshot["condition"],
+  rStr: string,
+  language: LanguageCode,
+  t: ReturnType<typeof getStrings>
+): string {
+  const maxPx = 266;
+  const wFull = t.weatherCondition[condition];
+  const full = `${lbl}  ${tStr}  ${wFull}  ${rStr}`;
+  if (estimateHudLinePx(full) <= maxPx) return full;
+
+  const wCompact = COMPACT_WEATHER_WORDS[language]?.[condition] ?? wFull;
+  const c1 = `${lbl}  ${tStr}  ${wCompact}  ${rStr}`;
+  if (estimateHudLinePx(c1) <= maxPx) return c1;
+
+  const c2 = `${lbl} ${tStr} ${wCompact} ${rStr}`;
+  if (estimateHudLinePx(c2) <= maxPx) return c2;
+
+  const lblShort = lbl === "Maint." ? "Maint" : lbl === "Ahora" ? "Hoy" : lbl;
+  return `${lblShort} ${tStr} ${wCompact} ${rStr}`;
+}
+
+function wrapHudLineToTwo(line: string, maxPx: number): string {
+  if (estimateHudLinePx(line) <= maxPx) return line;
+  const dashIdx = line.indexOf(" - ");
+  if (dashIdx > 0) {
+    const a = line.slice(0, dashIdx).trim();
+    const b = line.slice(dashIdx + 3).trim();
+    if (estimateHudLinePx(a) <= maxPx && estimateHudLinePx(b) <= maxPx) {
+      return `${a}\n${b}`;
+    }
+  }
+  const jpParenIdx = line.indexOf("（");
+  if (jpParenIdx > 0) {
+    const a = line.slice(0, jpParenIdx).trim();
+    const b = line.slice(jpParenIdx).trim();
+    if (estimateHudLinePx(a) <= maxPx && estimateHudLinePx(b) <= maxPx) {
+      return `${a}\n${b}`;
+    }
+  }
+  return line;
+}
+
 function buildCardWeatherLine(
   weather: EverydayWeatherSnapshot,
   cardPrecipPct: number | null,
@@ -535,6 +580,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         secText: formatSeconds(secLeft, language),
       })
     );
+    const eyeInfoLines = wrapHudLineToTwo(t.hudInfoOnlyShort, 282);
     textBoxes.push({
       containerID: 3,
       containerName: "eye_text",
@@ -544,7 +590,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       height: 176,
       zOrderIndex: 3,
       content: truncateUtf8(
-        `${t.hudEyeRestHeadline}\n${t.hudEyeRestSec(secLeft)}\n${t.hudEyeRestSub}\n${t.hudInfoOnlyShort}`,
+        `${t.hudEyeRestHeadline}\n${t.hudEyeRestSec(secLeft)}\n${t.hudEyeRestSub}\n${eyeInfoLines}`,
         320,
         true
       ),
@@ -622,9 +668,8 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
                 ? t.hudForecastNow
                 : t.hudForecastHourLabel(formatClock(pt.timeSec * 1000, utcOff).slice(0, 2));
             const tStr = pt.tempC !== null ? `${pt.tempC}°` : "--";
-            const wStr = t.weatherCondition[pt.condition];
             const rStr = pt.precipProbPct !== null ? `${pt.precipProbPct}%` : "--";
-            return `${lbl}  ${tStr}  ${wStr}  ${rStr}`;
+            return buildBaroDetailRow(lbl, tStr, pt.condition, rStr, language, t);
           })
         : [t.syncWaiting];
 

@@ -2262,7 +2262,7 @@ const DE: I18nStrings = {
   hudBreatheCalmCue: "60s ruhig durchatmen",
   hudBreatheDone: "60s fertig · Tippen erneut",
   hudEyeRestHeadline: "6M WEIT BLICKEN",
-  hudEyeRestSub: "Augen entspannen & Kopf heben",
+  hudEyeRestSub: "Augen & Nacken lockern",
   hudEyeRestSec: (s) => `Noch ${s}s`,
 
   hudConstellationLabel: "Ziel",
