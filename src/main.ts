@@ -70,6 +70,7 @@ import {
   loadFocusTimer,
   loadLocation,
   loadPreferences,
+  resolveWidgetBridgeLanguage,
   saveCheckInStore,
   saveEnvironmentCache,
   saveFocusTimer,
@@ -869,6 +870,7 @@ const hudController = new EvenHudController({
   onForegroundEnter: () => {
     reconcileTimersNow();
     syncImuLifecycle();
+    syncWidgetToBridge();
     if (!envCache || Date.now() - envCache.fetchedAtMs > STALE_CACHE_MS) {
       void refreshEnvironment(false);
     } else {
@@ -981,8 +983,9 @@ function renderCompanionOpticalMirror(frame: HudRenderFrame): void {
 }
 
 function syncWidgetToBridge(): void {
+  const widgetLang = resolveWidgetBridgeLanguage(prefs);
   void hudController.syncWidgetBridgeStorage({
-    [STORAGE_KEYS.language]: prefs.language,
+    [STORAGE_KEYS.language]: widgetLang,
     [STORAGE_KEYS.widgetCityId]: activeLocation.source === "preset" ? activeLocation.presetId : "",
     [STORAGE_KEYS.widgetLat]: activeLocation.latitude.toFixed(4),
     [STORAGE_KEYS.widgetLon]: activeLocation.longitude.toFixed(4),
@@ -1603,7 +1606,7 @@ function bindDomEvents(): void {
   elLangSelect.onchange = () => {
     const nextLang = elLangSelect.value;
     if (isSupportedLanguage(nextLang)) {
-      prefs = { ...prefs, language: nextLang as LanguageCode };
+      prefs = { ...prefs, language: nextLang as LanguageCode, languageMode: "manual" };
       savePreferences(prefs);
       syncWidgetToBridge();
       applyStaticLocalization();
@@ -1719,7 +1722,7 @@ async function boot(): Promise<void> {
     }
     const qLang = qp.get("lang");
     if (isSupportedLanguage(qLang)) {
-      prefs = { ...prefs, language: qLang };
+      prefs = { ...prefs, language: qLang, languageMode: "manual" };
     }
     const qPage = qp.get("page");
     if (qPage === "0" || qPage === "1" || qPage === "2" || qPage === "3") {

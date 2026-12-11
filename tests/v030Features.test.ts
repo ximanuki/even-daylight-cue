@@ -150,15 +150,15 @@ describe("v0.4.1 Page 4 Zero-Rebuild Virtual List Stability", () => {
   });
 });
 
-describe("v0.6.0 Manifest, Submission & Copy-Hygiene Gates", () => {
-  it("keeps app.json & package.json at v0.6.0, min_app_version 2.5.0, 8 languages, and SUBMISSION.md Full Description < 2000 chars", () => {
+describe("v0.6.1 Manifest, Submission & Copy-Hygiene Gates", () => {
+  it("keeps app.json & package.json at v0.6.1, min_app_version 2.5.0, 8 languages, and SUBMISSION.md Full Description < 2000 chars", () => {
     const root = path.resolve(import.meta.dirname, "..");
     const appJson = JSON.parse(fs.readFileSync(path.join(root, "app.json"), "utf8"));
     const pkgJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
     const submission = fs.readFileSync(path.join(root, "SUBMISSION.md"), "utf8");
 
-    expect(appJson.version).toBe("0.6.0");
-    expect(pkgJson.version).toBe("0.6.0");
+    expect(appJson.version).toBe("0.6.1");
+    expect(pkgJson.version).toBe("0.6.1");
     expect(appJson.min_app_version).toBe("2.5.0");
     expect(appJson.min_sdk_version).toBe("0.0.16");
     expect(appJson.supported_languages).toHaveLength(8);

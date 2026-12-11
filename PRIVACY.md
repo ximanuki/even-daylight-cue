@@ -3,7 +3,7 @@
 **Effective Date / 施行日:** 2026-12-11  
 **App Name / アプリ名:** Daylight & Focus Cue  
 **Package ID:** `studio.blubone.daylightcue`  
-**Version / バージョン:** `0.6.0`  
+**Version / バージョン:** `0.6.1`  
 **Developer / 開発者:** XIMANUKI
 
 ---
@@ -22,7 +22,7 @@ Daylight & Focus Cue is a daily rhythm companion and Glasses Widget for Even Rea
 The app communicates only with the three whitelisted public endpoints declared in `app.json`:
 - `api.open-meteo.com` — Direct read-only Open-Meteo Forecast API used by the main G2 & mobile companion app (sunrise/sunset, cloud cover, UV index, and 12-hour barometric pressure history).
 - `air-quality-api.open-meteo.com` — Direct read-only Open-Meteo / CAMS Air Quality API used by the main G2 & mobile companion app (US AQI and PM2.5).
-- `daylight-cue-widget-proxy.ximanuki-qota.workers.dev` — Stateless Cloudflare Edge caching proxy used **exclusively by the Official Glasses Widget** to combine Open-Meteo Forecast and Air Quality into lightweight localized text and monochrome graphics (`solarArc`, `baroSpark`). It accepts only optional city preset or rounded approximate coordinates (`lat`/`lon`) and display language (`lang`), requires no account or API key, and stores no personal data or user identifiers. The main G2 app continues to fetch Open-Meteo directly with zero backend dependency.
+- `daylight-cue-widget-proxy.ximanuki-qota.workers.dev` — Stateless Cloudflare Edge caching proxy used **exclusively by the Official Glasses Widget** to combine Open-Meteo Forecast and Air Quality into lightweight localized text and monochrome graphics (`solarArc`, `baroSpark`). It accepts only optional city preset or quantized approximate coordinates (`lat`/`lon`) and display language (`lang`). When language or location is set to `auto`, it may transiently inspect the standard HTTP `Accept-Language` header or Cloudflare's coarse country/edge region hint solely to pick the matching display language and nearby timezone/city out-of-the-box. It requires no account or API key, stores no personal data or user identifiers, and emits only non-PII routing telemetry (language source and cache status — never IP addresses or GPS coordinates). The main G2 app continues to fetch Open-Meteo directly with zero backend dependency.
 
 Weather and air-quality data are provided by Open-Meteo and the Copernicus Atmosphere Monitoring Service (CAMS) under the CC BY 4.0 license.
 
@@ -57,7 +57,7 @@ Daylight & Focus Cue は、Even Realities G2 向けの日課リズムサポー�
 本アプリおよび公式グラスウィジェットは、`app.json` に宣言した次の 3 つの通信先とのみ通信します。
 - `api.open-meteo.com` — 本体アプリが直接取得する Open-Meteo 気象 API（日の出・日の入り、雲量、UV 指数、過去 12 時間の気圧データ）
 - `air-quality-api.open-meteo.com` — 本体アプリが直接取得する Open-Meteo / CAMS 大気質 API（US AQI・PM2.5）
-- `daylight-cue-widget-proxy.ximanuki-qota.workers.dev` — **公式グラスウィジェット専用**のステートレスなエッジキャッシュ中継先。Open-Meteo の気象・大気質データを 1 回の軽量応答（多言語テキストとモノクロ図版）へまとめる用途にのみ使用し、送信するのは任意の都市・概算座標と表示言語のみです。アカウントや個人識別子は一切不要で、サーバー側へ個人情報を保存しません。本体アプリは引き続き Open-Meteo へ直接通信し、中継先へ依存しません。
+- `daylight-cue-widget-proxy.ximanuki-qota.workers.dev` — **公式グラスウィジェット専用**のステートレスなエッジキャッシュ中継先。Open-Meteo の気象・大気質データを 1 回の軽量応答（多言語テキストとモノクロ図版）へまとめる用途にのみ使用します。送信するのは任意の都市・概算座標と表示言語のみで、言語や地域が `auto`（未設定）の場合に限り、標準の `Accept-Language` ヘッダや Cloudflare の粗い国・地域ヒントを一時的に参照して 8 言語の自動表示を行います。アカウントや個人識別子は不要で、サーバー側へ個人情報を保存せず、ログにも IP アドレスや GPS 座標を含めません（非 PII のルーティング状態のみ）。本体アプリは引き続き Open-Meteo へ直接通信し、中継先へ依存しません。
 
 気象・大気質データは Open-Meteo および Copernicus Atmosphere Monitoring Service（CAMS）により CC BY 4.0 ライセンスのもとで提供されています。
 

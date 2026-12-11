@@ -3,6 +3,14 @@ main = "src/index.ts"
 compatibility_date = "2025-12-01"
 account_id = "9c6364fd29b3efc4cdf982427f96725a"
 
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+
 [[ratelimits]]
 name = "ORIGIN_MISS_IP_LIMITER"
 namespace_id = "2601"

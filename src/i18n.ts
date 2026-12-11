@@ -2870,12 +2870,63 @@ export function isSupportedLanguage(code: unknown): code is LanguageCode {
   return typeof code === "string" && (SUPPORTED_LANGUAGES as readonly string[]).includes(code);
 }
 
-export function detectInitialLanguage(navLanguage?: string): LanguageCode {
-  const raw =
+function matchSupportedLocaleTag(raw: string | null | undefined): LanguageCode | null {
+  if (!raw || typeof raw !== "string") return null;
+  const prefix = raw.trim().toLowerCase().split(/[-_]/)[0];
+  return isSupportedLanguage(prefix) ? prefix : null;
+}
+
+/**
+ * Detect initial companion UI language from ordered locale hints:
+ * 1) `navigator.languages` (ordered preferred locales)
+ * 2) `navigator.language`
+ * 3) `Intl.DateTimeFormat().resolvedOptions().locale`
+ * 4) Fallback `"en"`
+ *
+ * Also accepts a single locale string as the first argument for backwards compatibility.
+ */
+export function detectInitialLanguage(
+  navLanguages?: readonly string[] | string,
+  navLanguage?: string,
+  intlLocale?: string
+): LanguageCode {
+  if (typeof navLanguages === "string") {
+    return matchSupportedLocaleTag(navLanguages) ?? "en";
+  }
+
+  const useAmbient =
+    navLanguages === undefined && navLanguage === undefined && intlLocale === undefined;
+
+  const list: readonly string[] =
+    navLanguages ??
+    (useAmbient && typeof navigator !== "undefined" && Array.isArray(navigator.languages)
+      ? navigator.languages
+      : []);
+  for (const tag of list) {
+    const matched = matchSupportedLocaleTag(tag);
+    if (matched) return matched;
+  }
+
+  const single =
     navLanguage ??
-    (typeof navigator !== "undefined" ? navigator.language || "en" : "en");
-  const prefix = raw.toLowerCase().split(/[-_]/)[0];
-  if (isSupportedLanguage(prefix)) return prefix;
+    (useAmbient && typeof navigator !== "undefined" ? navigator.language : undefined);
+  const matchedSingle = matchSupportedLocaleTag(single);
+  if (matchedSingle) return matchedSingle;
+
+  const resolvedIntl =
+    intlLocale ??
+    (useAmbient && typeof Intl !== "undefined"
+      ? (() => {
+          try {
+            return Intl.DateTimeFormat().resolvedOptions().locale;
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined);
+  const matchedIntl = matchSupportedLocaleTag(resolvedIntl);
+  if (matchedIntl) return matchedIntl;
+
   return "en";
 }
 

@@ -2,18 +2,27 @@ import {
   buildWidgetPayload,
   getWidgetCityLabel,
   getWidgetLocalLabel,
-  normalizeWidgetLang,
+  mapCountryToCityPresetId,
+  mapCountryToWidgetLang,
+  normalizeExplicitWidgetLang,
+  parseAcceptLanguage,
   resolveCityPreset,
   WIDGET_CITY_PRESETS,
   type RawOpenMeteoAir,
   type RawOpenMeteoForecast,
   type WidgetLang,
+  type WidgetLangSource,
+  type WidgetLocationSource,
 } from "./widgetPayload";
 
+const WORKER_VERSION = "0.6.1";
 const OPEN_METEO_FORECAST_ORIGIN = "https://api.open-meteo.com";
 const OPEN_METEO_AIR_ORIGIN = "https://air-quality-api.open-meteo.com";
 const UPSTREAM_TIMEOUT_MS = 6_000;
-const CACHE_CONTROL_HEADER = "public, s-maxage=60, stale-while-revalidate=300";
+const PUBLIC_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=300";
+const PRIVATE_CACHE_CONTROL = "private, max-age=60";
+const PUBLIC_VARY = "Accept-Encoding";
+const PRIVATE_VARY = "Accept-Encoding, Accept-Language, X-EvenHub-Language, X-EvenHub-Locale";
 
 /**
  * Origin cache-miss rate limiting:
@@ -37,6 +46,14 @@ export interface WorkerRateLimiter {
 export interface WorkerEnv {
   ORIGIN_MISS_IP_LIMITER?: WorkerRateLimiter;
   ORIGIN_MISS_POP_LIMITER?: WorkerRateLimiter;
+}
+
+export interface CfRequestGeo {
+  country?: string;
+  latitude?: string | number;
+  longitude?: string | number;
+  timezone?: string;
+  city?: string;
 }
 
 function buildRateLimitResponse(): Response {
@@ -103,15 +120,17 @@ interface CfExecutionContext {
 }
 
 /** Quantize custom coordinates to 0.1 deg (~11 km) to collapse cache keyspace 100x. */
-function parseQuantizedCoord(raw: string | null, min: number, max: number): number | null {
-  if (!raw || !raw.trim()) return null;
-  const n = Number(raw.trim());
+function parseQuantizedCoord(raw: string | number | null | undefined, min: number, max: number): number | null {
+  if (raw === null || raw === undefined) return null;
+  const s = typeof raw === "number" ? String(raw) : raw.trim();
+  if (!s) return null;
+  const n = Number(s);
   if (!Number.isFinite(n) || n < min || n > max) return null;
   return Math.round(n * 10) / 10;
 }
 
 /** Validate syntax AND semantic IANA timezone existence via Intl.DateTimeFormat. */
-export function sanitizeIanaTimeZone(raw: string | null): string | null {
+export function sanitizeIanaTimeZone(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const cleaned = raw.trim();
   if (!cleaned || cleaned.length > 48 || !/^[A-Za-z0-9_/+:-]+$/.test(cleaned)) return null;
@@ -156,7 +175,7 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<
       signal: controller.signal,
       headers: {
         Accept: "application/json",
-        "User-Agent": "DaylightFocusCue-WidgetProxy/0.6.0",
+        "User-Agent": `DaylightFocusCue-WidgetProxy/${WORKER_VERSION}`,
       },
     });
     if (!res.ok) return null;
@@ -168,95 +187,273 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<
   }
 }
 
-function buildJsonResponse(body: string, cacheStatus: "HIT" | "MISS" | "FALLBACK"): Response {
+/** Build the response stored inside Cloudflare `caches.default` (always public + Vary: Accept-Encoding). */
+function buildCacheableResponse(body: string): Response {
   return new Response(body, {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": cacheStatus === "FALLBACK" ? "public, s-maxage=15" : CACHE_CONTROL_HEADER,
-      "X-Cache": cacheStatus,
+      "Cache-Control": PUBLIC_CACHE_CONTROL,
+      "X-Cache": "MISS",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, OPTIONS",
-      Vary: "Accept-Encoding",
+      Vary: PUBLIC_VARY,
     },
   });
 }
 
-function resolveRequestParams(url: URL, nowMs: number): {
+/**
+ * Build the HTTP client response with split cache-control headers:
+ * - autoResolved=true (language or location inferred from headers / cf geo):
+ *   `Cache-Control: private, max-age=60` and explicit `Vary` so shared proxies never poison across locales.
+ * - autoResolved=false (explicit query params):
+ *   `Cache-Control: public, s-maxage=60, stale-while-revalidate=300` and `Vary: Accept-Encoding`.
+ */
+function buildClientResponse(
+  body: BodyInit | null,
+  cacheStatus: "HIT" | "MISS" | "FALLBACK",
+  autoResolved: boolean
+): Response {
+  const cacheControl =
+    cacheStatus === "FALLBACK"
+      ? autoResolved
+        ? "private, max-age=15"
+        : "public, s-maxage=15"
+      : autoResolved
+        ? PRIVATE_CACHE_CONTROL
+        : PUBLIC_CACHE_CONTROL;
+
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": cacheControl,
+      "X-Cache": cacheStatus,
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      Vary: autoResolved ? PRIVATE_VARY : PUBLIC_VARY,
+    },
+  });
+}
+
+const EVENHUB_LANG_HEADERS = [
+  "X-EvenHub-Language",
+  "X-EvenHub-Locale",
+  "X-App-Language",
+] as const;
+
+/**
+ * Strict 5-step language resolution priority:
+ * 1) Explicit non-auto `?lang=` query param (never override explicit `?lang=en` even in Japan)
+ * 2) Host-injected EvenHub headers (`X-EvenHub-Language`, `X-EvenHub-Locale`, `X-App-Language`)
+ * 3) `Accept-Language` RFC 4647 / RFC 9110 weighted list
+ * 4) Cloudflare `request.cf?.country` ISO 3166-1 alpha-2 geo fallback
+ * 5) Final fallback `"en"`
+ */
+export function resolveWidgetLang(
+  request: Request,
+  url: URL
+): { lang: WidgetLang; langSource: WidgetLangSource; evenHubLang: string | null } {
+  const fromQuery = normalizeExplicitWidgetLang(url.searchParams.get("lang"));
+  if (fromQuery) {
+    return { lang: fromQuery, langSource: "query", evenHubLang: null };
+  }
+
+  let matchedHeaderRaw: string | null = null;
+  for (const headerName of EVENHUB_LANG_HEADERS) {
+    const val = request.headers.get(headerName);
+    if (val && !matchedHeaderRaw) matchedHeaderRaw = val.trim();
+    const fromHdr = normalizeExplicitWidgetLang(val);
+    if (fromHdr) {
+      return { lang: fromHdr, langSource: "header", evenHubLang: val!.trim() };
+    }
+  }
+
+  const fromAccept = parseAcceptLanguage(request.headers.get("Accept-Language"));
+  if (fromAccept) {
+    return { lang: fromAccept, langSource: "accept-language", evenHubLang: matchedHeaderRaw };
+  }
+
+  const cf = (request as Request & { cf?: CfRequestGeo }).cf;
+  const fromCountry = mapCountryToWidgetLang(cf?.country);
+  if (fromCountry) {
+    return { lang: fromCountry, langSource: "cf-country", evenHubLang: matchedHeaderRaw };
+  }
+
+  return { lang: "en", langSource: "default", evenHubLang: matchedHeaderRaw };
+}
+
+const AUTO_CITY_SENTINELS = new Set(["", "auto", "default", "null", "undefined"]);
+
+export interface ResolvedWidgetParams {
   lang: WidgetLang;
+  langSource: WidgetLangSource;
+  locationSource: WidgetLocationSource;
+  autoResolved: boolean;
   lat: number;
   lon: number;
   cityLabel: string;
   tzParam: string;
   utcOffsetFallbackSec: number;
   cacheKeyUrl: string;
-} {
-  const lang = normalizeWidgetLang(url.searchParams.get("lang"));
+  evenHubLang: string | null;
+  cfCountry: string | null;
+}
+
+export function resolveRequestParams(
+  request: Request,
+  url: URL,
+  nowMs: number
+): ResolvedWidgetParams {
+  const { lang, langSource, evenHubLang } = resolveWidgetLang(request, url);
+  const cf = (request as Request & { cf?: CfRequestGeo }).cf;
+  const cfCountry = typeof cf?.country === "string" && cf.country.trim() ? cf.country.trim().toUpperCase() : null;
+
   const rawCity = url.searchParams.get("city");
-  const preset = resolveCityPreset(rawCity);
+  const normalizedCityToken = (rawCity ?? "").trim().toLowerCase();
+  const isAutoCity = AUTO_CITY_SENTINELS.has(normalizedCityToken);
 
   const customLat = parseQuantizedCoord(url.searchParams.get("lat"), -90, 90);
   const customLon = parseQuantizedCoord(url.searchParams.get("lon"), -180, 180);
   const customTz = sanitizeIanaTimeZone(url.searchParams.get("tz"));
-
   const hasCustomCoords = customLat !== null && customLon !== null;
-  const lat = hasCustomCoords ? customLat : Math.round(preset.latitude * 10) / 10;
-  const lon = hasCustomCoords ? customLon : Math.round(preset.longitude * 10) / 10;
 
+  let lat: number;
+  let lon: number;
   let cityLabel: string;
+  let locationSource: WidgetLocationSource;
   let matchedPresetOffsetSec: number | null = null;
   let matchedPresetTz: string | null = null;
 
   if (hasCustomCoords) {
+    lat = customLat;
+    lon = customLon;
+    locationSource = "query-coords";
     const nearPreset = WIDGET_CITY_PRESETS.find(
-      (p) => Math.abs(lat - p.latitude) < 0.25 && Math.abs(lon - p.longitude) < 0.25
+      (p) => Math.hypot(lat - p.latitude, lon - p.longitude) <= 0.25
     );
     if (nearPreset) {
       cityLabel = getWidgetCityLabel(nearPreset, lang);
       matchedPresetOffsetSec = nearPreset.utcOffsetFallbackSec;
       matchedPresetTz = nearPreset.timeZone;
-    } else if (rawCity && rawCity.trim() && rawCity.trim().toLowerCase() !== "gps") {
+    } else if (!isAutoCity && normalizedCityToken !== "gps") {
+      const requestedPreset = resolveCityPreset(rawCity);
       const nearRequested =
-        Math.abs(lat - preset.latitude) < 0.25 && Math.abs(lon - preset.longitude) < 0.25;
+        Math.hypot(lat - requestedPreset.latitude, lon - requestedPreset.longitude) <= 0.25;
       if (nearRequested) {
-        cityLabel = getWidgetCityLabel(preset, lang);
-        matchedPresetOffsetSec = preset.utcOffsetFallbackSec;
-        matchedPresetTz = preset.timeZone;
+        cityLabel = getWidgetCityLabel(requestedPreset, lang);
+        matchedPresetOffsetSec = requestedPreset.utcOffsetFallbackSec;
+        matchedPresetTz = requestedPreset.timeZone;
       } else {
         cityLabel = getWidgetLocalLabel(lang);
       }
     } else {
       cityLabel = getWidgetLocalLabel(lang);
     }
-  } else {
+  } else if (!isAutoCity) {
+    const preset = resolveCityPreset(rawCity);
+    lat = Math.round(preset.latitude * 10) / 10;
+    lon = Math.round(preset.longitude * 10) / 10;
     cityLabel = getWidgetCityLabel(preset, lang);
+    locationSource = "query-city";
     matchedPresetOffsetSec = preset.utcOffsetFallbackSec;
     matchedPresetTz = preset.timeZone;
+  } else {
+    // Auto-location: infer from request.cf coordinates or country when unconfigured
+    const cfLat = parseQuantizedCoord(cf?.latitude, -90, 90);
+    const cfLon = parseQuantizedCoord(cf?.longitude, -180, 180);
+    if (cfLat !== null && cfLon !== null) {
+      lat = cfLat;
+      lon = cfLon;
+      locationSource = "cf";
+      const nearPreset = WIDGET_CITY_PRESETS.find(
+        (p) => Math.hypot(lat - p.latitude, lon - p.longitude) <= 0.25
+      );
+      if (nearPreset) {
+        cityLabel = getWidgetCityLabel(nearPreset, lang);
+        matchedPresetOffsetSec = nearPreset.utcOffsetFallbackSec;
+        matchedPresetTz = nearPreset.timeZone;
+      } else {
+        cityLabel = getWidgetLocalLabel(lang);
+        matchedPresetTz = sanitizeIanaTimeZone(cf?.timezone ?? null) ?? "auto";
+      }
+    } else if (cfCountry) {
+      const preset = resolveCityPreset(mapCountryToCityPresetId(cfCountry));
+      lat = Math.round(preset.latitude * 10) / 10;
+      lon = Math.round(preset.longitude * 10) / 10;
+      cityLabel = getWidgetCityLabel(preset, lang);
+      locationSource = "cf";
+      matchedPresetOffsetSec = preset.utcOffsetFallbackSec;
+      matchedPresetTz = preset.timeZone;
+    } else {
+      const preset = WIDGET_CITY_PRESETS[0];
+      lat = Math.round(preset.latitude * 10) / 10;
+      lon = Math.round(preset.longitude * 10) / 10;
+      cityLabel = getWidgetCityLabel(preset, lang);
+      locationSource = "default";
+      matchedPresetOffsetSec = preset.utcOffsetFallbackSec;
+      matchedPresetTz = preset.timeZone;
+    }
   }
 
-  const tzParam = customTz ?? (hasCustomCoords ? (matchedPresetTz ?? "auto") : preset.timeZone);
+  const tzParam = customTz ?? (matchedPresetTz ?? "auto");
 
-  // Never borrow Tokyo GMT+9 for non-Tokyo custom GPS coordinates when offline
+  // Never borrow Tokyo GMT+9 for non-Tokyo custom/CF coordinates when offline
   let utcOffsetFallbackSec: number;
   if (customTz && customTz !== "auto") {
     utcOffsetFallbackSec = computeIanaOffsetSec(customTz, nowMs) ?? Math.round(lon / 15) * 3600;
   } else if (matchedPresetOffsetSec !== null) {
     utcOffsetFallbackSec = matchedPresetOffsetSec;
+  } else if (tzParam !== "auto") {
+    utcOffsetFallbackSec = computeIanaOffsetSec(tzParam, nowMs) ?? Math.round(lon / 15) * 3600;
   } else {
     utcOffsetFallbackSec = Math.round(lon / 15) * 3600;
   }
 
-  const cacheKeyUrl = `https://daylight-cue-widget-proxy.cache/api/widget?v=0.6.0p2&lang=${lang}&lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}&city=${encodeURIComponent(cityLabel)}&tz=${encodeURIComponent(tzParam)}`;
+  const autoResolved = langSource !== "query" || locationSource === "cf";
+
+  const cacheKeyUrl = `https://daylight-cue-widget-proxy.cache/api/widget?v=${WORKER_VERSION}&lang=${lang}&lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}&city=${encodeURIComponent(cityLabel)}&tz=${encodeURIComponent(tzParam)}`;
 
   return {
     lang,
+    langSource,
+    locationSource,
+    autoResolved,
     lat,
     lon,
     cityLabel,
     tzParam,
     utcOffsetFallbackSec,
     cacheKeyUrl,
+    evenHubLang,
+    cfCountry,
   };
+}
+
+function logNonPiiWidgetTelemetry(
+  request: Request,
+  url: URL,
+  params: ResolvedWidgetParams,
+  cacheStatus: "HIT" | "MISS" | "FALLBACK" | "RATELIMIT"
+): void {
+  const acceptLang = request.headers.get("Accept-Language");
+  const acceptLangPrimary = acceptLang ? acceptLang.split(",")[0]?.split(";")[0]?.trim() ?? null : null;
+  console.log(
+    JSON.stringify({
+      event: "widget_request",
+      langParam: url.searchParams.get("lang"),
+      hasAcceptLang: Boolean(acceptLang && acceptLang.trim()),
+      acceptLangPrimary,
+      evenHubLang: params.evenHubLang,
+      cfCountry: params.cfCountry,
+      resolvedLang: params.lang,
+      langSource: params.langSource,
+      cityParam: url.searchParams.get("city"),
+      locationSource: params.locationSource,
+      autoResolved: params.autoResolved,
+      cacheStatus,
+    })
+  );
 }
 
 export default {
@@ -286,7 +483,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       return new Response(
-        JSON.stringify({ ok: true, service: "daylight-cue-widget-proxy", version: "0.6.0" }),
+        JSON.stringify({ ok: true, service: "daylight-cue-widget-proxy", version: WORKER_VERSION }),
         {
           status: 200,
           headers: {
@@ -306,18 +503,16 @@ export default {
     }
 
     const nowMs = Date.now();
-    const params = resolveRequestParams(url, nowMs);
+    const params = resolveRequestParams(request, url, nowMs);
     const cache = typeof caches !== "undefined" ? (caches as unknown as CfCacheStorage).default : undefined;
     const cacheReq = new Request(params.cacheKeyUrl, { method: "GET" });
 
-    // Cache HITs never consume origin cache-miss quota
+    // Cache HITs strictly precede all rate-limiting logic so cached responses never consume origin quota
     if (cache) {
       const cached = await cache.match(cacheReq);
       if (cached) {
-        const hitHeaders = new Headers(cached.headers);
-        hitHeaders.set("X-Cache", "HIT");
-        hitHeaders.set("Cache-Control", CACHE_CONTROL_HEADER);
-        return new Response(cached.body, { status: 200, headers: hitHeaders });
+        logNonPiiWidgetTelemetry(request, url, params, "HIT");
+        return buildClientResponse(cached.body, "HIT", params.autoResolved);
       }
     }
 
@@ -334,6 +529,7 @@ export default {
       try {
         const ipOutcome = await env.ORIGIN_MISS_IP_LIMITER.limit({ key: `ip:${clientIp}` });
         if (!ipOutcome.success) {
+          logNonPiiWidgetTelemetry(request, url, params, "RATELIMIT");
           return buildRateLimitResponse();
         }
       } catch {
@@ -345,6 +541,7 @@ export default {
       try {
         const popOutcome = await env.ORIGIN_MISS_POP_LIMITER.limit({ key: "origin-miss-pop" });
         if (!popOutcome.success) {
+          logNonPiiWidgetTelemetry(request, url, params, "RATELIMIT");
           return buildRateLimitResponse();
         }
       } catch {
@@ -353,6 +550,7 @@ export default {
     }
 
     if (!checkAndConsumeOriginMissQuota(clientIp, nowMs)) {
+      logNonPiiWidgetTelemetry(request, url, params, "RATELIMIT");
       return buildRateLimitResponse();
     }
 
@@ -390,6 +588,8 @@ export default {
     const offline = forecastRes === null;
     const payload = buildWidgetPayload({
       lang: params.lang,
+      langSource: params.langSource,
+      locationSource: params.locationSource,
       cityLabel: params.cityLabel,
       lat: params.lat,
       lon: params.lon,
@@ -401,10 +601,10 @@ export default {
     });
 
     const body = JSON.stringify(payload);
-    const res = buildJsonResponse(body, offline ? "FALLBACK" : "MISS");
+    const cacheStatus = offline ? "FALLBACK" : "MISS";
 
     if (cache && !offline) {
-      const toCache = buildJsonResponse(body, "MISS");
+      const toCache = buildCacheableResponse(body);
       if (ctx && typeof ctx.waitUntil === "function") {
         ctx.waitUntil(cache.put(cacheReq, toCache));
       } else {
@@ -412,6 +612,7 @@ export default {
       }
     }
 
-    return res;
+    logNonPiiWidgetTelemetry(request, url, params, cacheStatus);
+    return buildClientResponse(body, cacheStatus, params.autoResolved);
   },
 };

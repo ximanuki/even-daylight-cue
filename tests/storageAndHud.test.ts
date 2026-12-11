@@ -16,15 +16,18 @@ import {
   startOrResumeTimer,
 } from "../src/focusCheckin";
 import { buildHudRenderFrame, sanitizeForGlasses } from "../src/hudFormatter";
+import { detectInitialLanguage } from "../src/i18n";
 import { buildAirQualityUrl, buildForecastUrl, fetchEnvironmentData } from "../src/openMeteo";
 import { createInitialPostureCueState } from "../src/postureCue";
 import { computeAirQualitySnapshot, computeBarometricSnapshot } from "../src/pressureAir";
 import {
+  defaultPreferences,
   loadCheckInStore,
   loadEnvironmentCache,
   loadFocusTimer,
   loadLocation,
   loadPreferences,
+  resolveWidgetBridgeLanguage,
   saveCheckInStore,
   saveEnvironmentCache,
   saveFocusTimer,
@@ -307,5 +310,38 @@ describe("Even G2 Optical HUD & SDK 0.0.16 validation across all v0.4.0 modes", 
     }
 
     expect(sanitizeForGlasses("12.4 µg/m³ `test` — ok")).toBe("12.4 ug/m3 test - ok");
+  });
+
+  it("v0.6.1: detects initial language via navigator.languages -> navigator.language -> Intl and bridges auto vs manual cleanly", () => {
+    // Ordered navigator.languages priority
+    expect(detectInitialLanguage(["pt-BR", "ja-JP", "en-US"], "en-US", "en-US")).toBe("ja");
+    expect(detectInitialLanguage(["zh-Hant-TW", "en-US"], "en-US", "en-US")).toBe("zh");
+    expect(detectInitialLanguage(["es-419"], "en-US", "en-US")).toBe("es");
+    // Falls through to navLanguage when navLanguages has no supported entries
+    expect(detectInitialLanguage(["pt-BR", "sv-SE"], "de-AT", "en-US")).toBe("de");
+    // Falls through to Intl locale when both navigator hints are unsupported
+    expect(detectInitialLanguage(["pt-BR"], "nl-NL", "ko-KR")).toBe("ko");
+    // Falls back to "en" when nothing matches
+    expect(detectInitialLanguage(["pt-BR"], "nl-NL", "sv-SE")).toBe("en");
+
+    // Bridge language resolution protects iOS WKWebView from locking "en"
+    expect(resolveWidgetBridgeLanguage({ language: "en", languageMode: "auto" })).toBe("auto");
+    expect(resolveWidgetBridgeLanguage({ language: "en", languageMode: undefined })).toBe("auto");
+    expect(resolveWidgetBridgeLanguage({ language: "en", languageMode: "manual" })).toBe("en");
+    expect(resolveWidgetBridgeLanguage({ language: "ja", languageMode: "auto" })).toBe("ja");
+    expect(resolveWidgetBridgeLanguage({ language: "fr", languageMode: "manual" })).toBe("fr");
+
+    // Storage round-trip: "auto" in edc_language never corrupts companion UI language
+    const storage = new MemoryStorage();
+    storage.setItem(STORAGE_KEYS.language, "auto");
+    const loadedFromAuto = loadPreferences(storage);
+    expect(["en", "ja", "zh", "ko", "de", "fr", "es", "it"]).toContain(loadedFromAuto.language);
+    expect(loadedFromAuto.languageMode).toBe("auto");
+
+    savePreferences({ ...defaultPreferences(), language: "en", languageMode: "manual" }, storage);
+    const loadedManualEn = loadPreferences(storage);
+    expect(loadedManualEn.language).toBe("en");
+    expect(loadedManualEn.languageMode).toBe("manual");
+    expect(resolveWidgetBridgeLanguage(loadedManualEn)).toBe("en");
   });
 });

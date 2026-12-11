@@ -2,7 +2,7 @@
   "layout": "layout.json",
   "icon": "icon.png",
   "interval": {
-    "seconds": 300
+    "seconds": 120
   },
   "config": {
     "lang": {
@@ -40,7 +40,7 @@
   },
   "data": {
     "endpoint": "https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget",
-    "interval": 300,
+    "interval": 120,
     "request": {
       "method": "GET",
       "url": "https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget",
@@ -80,15 +80,15 @@
   },
   "defaultData": {
     "config": {
-      "lang": "en",
-      "city": "tokyo",
-      "lat": "35.6762",
-      "lon": "139.6503"
+      "lang": "auto",
+      "city": "auto"
     },
     "response": {
       "meta": {
-        "version": "0.6.0",
+        "version": "0.6.1",
         "lang": "en",
+        "langSource": "default",
+        "locationSource": "default",
         "city": "Tokyo",
         "lat": 35.7,
         "lon": 139.7,

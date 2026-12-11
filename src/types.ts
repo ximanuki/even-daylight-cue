@@ -1,6 +1,7 @@
 export type LocationSource = "preset" | "geolocation" | "bridge";
 
 export type LanguageCode = "en" | "ja" | "zh" | "ko" | "de" | "fr" | "es" | "it";
+export type LanguageMode = "auto" | "manual";
 
 export interface CityPreset {
   id: string;
@@ -27,6 +28,8 @@ export type HudOverlayMode = "none" | "baroDetail" | "card" | "eyeRest";
 
 export interface AppPreferences {
   language: LanguageCode;
+  /** Tracks whether language was auto-detected or manually picked by the user (default "auto"). */
+  languageMode?: LanguageMode;
   caffeineAnchorMode: CaffeineAnchorMode;
   /** Minutes before sunset when caffeineAnchorMode === "sunset" (default 180 = 3h). */
   caffeineBeforeSunsetMinutes: number;

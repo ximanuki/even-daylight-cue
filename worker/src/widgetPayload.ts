@@ -6,6 +6,8 @@ import {
 } from "./png";
 
 export type WidgetLang = "en" | "ja" | "zh" | "ko" | "de" | "fr" | "es" | "it";
+export type WidgetLangSource = "query" | "header" | "accept-language" | "cf-country" | "default";
+export type WidgetLocationSource = "query-coords" | "query-city" | "cf" | "default";
 
 export const SUPPORTED_WIDGET_LANGS: readonly WidgetLang[] = [
   "en",
@@ -103,12 +105,123 @@ export const WIDGET_CITY_PRESETS: readonly CityPresetDef[] = [
   },
 ] as const;
 
+const AUTO_LANG_SENTINELS = new Set(["", "auto", "default", "null", "undefined"]);
+
+/**
+ * Normalize an explicit language token (e.g. "ja", "ja-JP", "zh-Hant-TW", "es-419")
+ * to one of the 8 supported WidgetLang values, or return null if unset/auto/unsupported.
+ */
+export function normalizeExplicitWidgetLang(raw: string | null | undefined): WidgetLang | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (AUTO_LANG_SENTINELS.has(trimmed)) return null;
+  const primary = trimmed.split(/[-_]/)[0];
+  return (SUPPORTED_WIDGET_LANGS as readonly string[]).includes(primary)
+    ? (primary as WidgetLang)
+    : null;
+}
+
 export function normalizeWidgetLang(raw: string | null | undefined): WidgetLang {
-  if (!raw) return "en";
-  const cleaned = raw.trim().toLowerCase().slice(0, 2);
-  return (SUPPORTED_WIDGET_LANGS as readonly string[]).includes(cleaned)
-    ? (cleaned as WidgetLang)
-    : "en";
+  return normalizeExplicitWidgetLang(raw) ?? "en";
+}
+
+/**
+ * RFC 4647 / RFC 9110 weighted Accept-Language parser.
+ * Parses comma-separated tags with optional `;q=<weight>`, discards `q=0` / invalid weights / `*`,
+ * clamps weights to `(0, 1]`, sorts stably descending by `q`, and returns the first supported WidgetLang.
+ */
+export function parseAcceptLanguage(header: string | null | undefined): WidgetLang | null {
+  if (!header || !header.trim()) return null;
+  const candidates: Array<{ lang: WidgetLang; q: number; idx: number }> = [];
+  const parts = header.split(",");
+  for (let idx = 0; idx < parts.length; idx++) {
+    const rawPart = parts[idx].trim();
+    if (!rawPart) continue;
+    const segments = rawPart.split(";");
+    const tag = segments[0]?.trim() ?? "";
+    if (!tag || tag === "*") continue;
+
+    let q = 1;
+    let validWeight = true;
+    for (let s = 1; s < segments.length; s++) {
+      const param = segments[s].trim();
+      if (!param.toLowerCase().startsWith("q=")) continue;
+      const parsed = Number(param.slice(2).trim());
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        validWeight = false;
+        break;
+      }
+      q = Math.min(1, parsed);
+    }
+    if (!validWeight || q <= 0) continue;
+
+    const lang = normalizeExplicitWidgetLang(tag);
+    if (lang) {
+      candidates.push({ lang, q, idx });
+    }
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => (b.q !== a.q ? b.q - a.q : a.idx - b.idx));
+  return candidates[0].lang;
+}
+
+const COUNTRY_TO_WIDGET_LANG: Record<string, WidgetLang> = {
+  JP: "ja",
+  KR: "ko",
+  CN: "zh",
+  TW: "zh",
+  HK: "zh",
+  MO: "zh",
+  DE: "de",
+  AT: "de",
+  LI: "de",
+  FR: "fr",
+  MC: "fr",
+  ES: "es",
+  MX: "es",
+  AR: "es",
+  CO: "es",
+  CL: "es",
+  PE: "es",
+  VE: "es",
+  EC: "es",
+  GT: "es",
+  CU: "es",
+  BO: "es",
+  DO: "es",
+  HN: "es",
+  PY: "es",
+  SV: "es",
+  NI: "es",
+  CR: "es",
+  PA: "es",
+  UY: "es",
+  PR: "es",
+  IT: "it",
+  SM: "it",
+  VA: "it",
+};
+
+/** Map an ISO 3166-1 alpha-2 country code to a supported WidgetLang (null for multilingual/other). */
+export function mapCountryToWidgetLang(country: string | null | undefined): WidgetLang | null {
+  if (!country) return null;
+  const code = country.trim().toUpperCase();
+  return COUNTRY_TO_WIDGET_LANG[code] ?? null;
+}
+
+const COUNTRY_TO_PRESET_ID: Record<string, string> = {
+  KR: "seoul",
+  SG: "singapore",
+  AU: "sydney",
+  GB: "london",
+  DE: "berlin",
+  US: "new-york",
+};
+
+/** Map an ISO 3166-1 alpha-2 country code to the nearest built-in city preset when coords are absent. */
+export function mapCountryToCityPresetId(country: string | null | undefined): string {
+  if (!country) return "tokyo";
+  return COUNTRY_TO_PRESET_ID[country.trim().toUpperCase()] ?? "tokyo";
 }
 
 export function resolveCityPreset(rawCity: string | null | undefined): CityPresetDef {
@@ -691,6 +804,8 @@ export interface WidgetResponsePayload {
   meta: {
     version: string;
     lang: WidgetLang;
+    langSource?: WidgetLangSource;
+    locationSource?: WidgetLocationSource;
     city: string;
     lat: number;
     lon: number;
@@ -845,6 +960,8 @@ function formatTzOffsetFallback(utcOffsetSec: number): string {
 
 export interface BuildWidgetPayloadInput {
   lang: WidgetLang;
+  langSource?: WidgetLangSource;
+  locationSource?: WidgetLocationSource;
   cityLabel: string;
   lat: number;
   lon: number;
@@ -1095,8 +1212,10 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
 
   return {
     meta: {
-      version: "0.6.0",
+      version: "0.6.1",
       lang,
+      ...(input.langSource ? { langSource: input.langSource } : {}),
+      ...(input.locationSource ? { locationSource: input.locationSource } : {}),
       city: cityLabel,
       lat: Math.round(lat * 10) / 10,
       lon: Math.round(lon * 10) / 10,

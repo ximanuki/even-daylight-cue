@@ -1,6 +1,6 @@
-# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.6.0`)
+# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.6.1`)
 
-Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language release notes, privacy policy summary, store asset manifest, and verified checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.6.0`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language release notes, privacy policy summary, store asset manifest, and verified checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.6.1`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -11,7 +11,7 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Display Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Daylight, pressure, focus & daily log on Even G2` (`48` chars)
-- **Version:** `0.6.0`
+- **Version:** `0.6.1`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for Official Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
@@ -21,7 +21,7 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Privacy Policy File / Public URL:** `PRIVACY.md` (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
 
 ### Release Notes (English — <= 500 chars)
-Daylight & Focus Cue v0.6.0 upgrades the Official Glasses Widget with live solar-arc and 12-hour barometric pressure graphics, crisp column alignment across Card and Expanded views, and instant zero-setup updates in all 8 languages—alongside your 4-page daylight, focus timer, 60s breathing, and daily habit log on Even G2.
+Daylight & Focus Cue v0.6.1 brings automatic device-language localization across all 8 languages to the Official Glasses Widget right out of the box—matching your local language and region immediately even before opening the companion app, with faster 2-minute sync whenever you switch language or city, alongside live solar-arc and 12-hour pressure graphics on Even G2.
 
 ### Short Description
 Zero-setup 8-language daily rhythm companion & live Glasses Widget for Even G2: daylight & pressure cues, focus/break timer, 60s breathing, and daily log.
@@ -72,7 +72,7 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 ※本アプリは日常の生活リズムを助ける参考情報であり、医療的な診断や助言を目的としたものではありません。データ提供：Open-Meteo / CAMS（CC BY 4.0）。
 
 ### リリースノート（日本語・一般公開向け）
-公式グラスウィジェットを大幅に刷新し、太陽軌道アークと12時間気圧グラフ、空気質、集中の目安をホーム画面のカード表示・展開表示の両方で設定不要のまま一目で確認できるようになりました。8言語対応の4画面アプリとあわせて、日々の光リズムと集中を静かに整えられます。
+公式グラスウィジェットが端末の言語と地域に自動で対応するようになりました。アプリを開く前から日本語を含む全8言語で太陽軌道アーク・12時間気圧グラフ・空気質・集中リズムをすぐ表示でき、アプリ側で言語や都市を変更した際のウィジェット反映もより速くなります。
 
 ---
 
@@ -80,14 +80,14 @@ Daylight & Focus Cueは、日々の生活リズムと集中をEven Realities G2�
 
 > Each entry is 1–3 concise lines explaining what the app does and what value it brings to users, with zero developer jargon or commit-log phrasing.
 
-- **en**: Upgraded the Official Glasses Widget with live solar-arc and 12-hour barometric pressure graphics, crisp column alignment in both Card and Expanded views, and instant zero-setup updates in all 8 languages—paired with 4-page daylight, focus timer, 60s breathing, and daily habit tracking on Even G2.
-- **ja**: 公式グラスウィジェットを刷新し、太陽軌道アークと12時間気圧グラフ、空気質、集中の目安をカード表示・展開表示の両方で設定不要のまま確認できるようになりました。8言語対応の4画面アプリ（光と気圧・集中タイマー・60秒呼吸・今日の記録）とともに日々のリズムを整えられます。
-- **zh**: 全面升级官方眼镜小组件，在卡片与展开视图中即时呈现太阳轨迹弧线、12 小时气压走势图、空气质量与专注节律，无需配置即可在 8 种语言下开箱使用；搭配 Even G2 四屏应用轻松管理日照、专注计时、60 秒呼吸与每日习惯。
-- **ko**: 공식 글래스 위젯을 새롭게 개선해 카드 및 확장 보기에서 실시간 태양 궤적, 12시간 기압 추이 그래프, 대기질, 집중 리듬을 별도 설정 없이 바로 확인할 수 있습니다. 8개 언어 4화면 앱과 함께 빛 리듬, 집중 타이머, 60초 호흡, 일일 습관을 간편하게 관리하세요.
-- **de**: Das offizielle Brillen-Widget zeigt jetzt live Sonnenbogen, 12-Stunden-Luftdruckverlauf, Luftqualität und Fokusfenster klar gegliedert in Karten- und Detailansicht—sofort einsatzbereit in 8 Sprachen ohne Einrichtung, ergänzt durch Fokus-Timer, 60-Sekunden-Atemübung und Tagesprotokoll.
-- **fr**: Le widget officiel pour lunettes affiche désormais en direct la courbe solaire, l'évolution de la pression sur 12 h, la qualité de l'air et vos repères de concentration en vue carte et étendue, prêt à l'emploi en 8 langues sans configuration, en plus des 4 pages Even G2.
-- **es**: El widget oficial de gafas ahora muestra en vivo el arco solar, la tendencia barométrica de 12 horas, la calidad del aire y tu ventana de enfoque en vista tarjeta y ampliada, listo al instante en 8 idiomas sin configuración, junto con las 4 pantallas diarias de Even G2.
-- **it**: Il widget ufficiale per occhiali mostra ora dal vivo l'arco solare, l'andamento barometrico su 12 ore, la qualità dell'aria e la fascia di focus nelle viste scheda ed espansa, pronto subito in 8 lingue senza configurazione insieme alle 4 schermate quotidiane su Even G2.
+- **en**: The Official Glasses Widget now automatically displays in your device's language across all 8 supported languages right out of the box, with faster updates when you change language or city—featuring live solar-arc and 12-hour pressure graphics alongside your 4-page Even G2 daily rhythm companion.
+- **ja**: 公式グラスウィジェットが端末の言語と地域に自動で対応し、アプリを開く前から日本語を含む全8言語ですぐ表示されるようになりました。言語や都市を変えた際の反映もより速くなり、太陽軌道アーク・12時間気圧グラフ・空気質をホーム画面で快適に確認できます。
+- **zh**: 官方眼镜小组件现已开箱自动匹配您的设备语言与地区（全面支持 8 种语言），无需提前打开主应用即可显示中文界面，并在切换语言或城市后更快同步太阳轨迹弧线、12 小时气压走势与空气质量。
+- **ko**: 공식 글래스 위젯이 이제 기기의 언어와 지역에 맞춰 8개 언어로 자동 표시되어, 메인 앱을 열기 전에도 바로 한국어로 실시간 태양 궤적, 12시간 기압 추이, 대기질, 집중 리듬을 확인할 수 있으며 설정 변경도 더 빠르게 반영됩니다.
+- **de**: Das offizielle Brillen-Widget erkennt nun automatisch die Sprache und Region deines Geräts in allen 8 Sprachen—sofort einsatzbereit noch vor dem ersten App-Start, mit schnellerer Aktualisierung bei Sprach- oder Stadtwechsel sowie Live-Sonnenbogen und 12-Stunden-Luftdruckverlauf.
+- **fr**: Le widget officiel pour lunettes s'adapte désormais automatiquement à la langue et à la région de votre appareil dans les 8 langues dès l'ajout, avec une mise à jour plus rapide lors d'un changement de langue ou de ville, et toujours la courbe solaire et la pression sur 12 h en direct.
+- **es**: El widget oficial de gafas ahora detecta automáticamente el idioma y la región de tu dispositivo en los 8 idiomas desde el primer instante, con actualización más rápida al cambiar idioma o ciudad, junto con el arco solar y la tendencia barométrica de 12 horas en vivo.
+- **it**: Il widget ufficiale per occhiali ora si adatta automaticamente alla lingua e alla regione del dispositivo in tutte le 8 lingue fin dal primo avvio, con aggiornamento più rapido al cambio di lingua o città, insieme ad arco solare e andamento barometrico su 12 ore dal vivo.
 
 ---
 

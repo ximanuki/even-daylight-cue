@@ -122,6 +122,7 @@ export function syncWidgetLanguageKeys(lang: LanguageCode, storage?: StorageLike
 export function defaultPreferences(): AppPreferences {
   return {
     language: detectInitialLanguage(),
+    languageMode: "auto",
     caffeineAnchorMode: "sunset",
     caffeineBeforeSunsetMinutes: 180,
     targetBedtimeHour: 23,
@@ -133,6 +134,21 @@ export function defaultPreferences(): AppPreferences {
   };
 }
 
+/**
+ * Resolve the value written to Even App native `edc_language` for the Official Glasses Widget:
+ * - Explicit user selection (`languageMode === "manual"`): always send exact `prefs.language`
+ * - Auto-detected non-English locale (`ja/zh/ko/de/fr/es/it`): send exact detected code
+ * - Unconfirmed auto-detected `"en"` (ambiguous on iOS WKWebView): send `"auto"` so the
+ *   Worker's `Accept-Language` + `cf.country` chain can localize the Widget accurately.
+ */
+export function resolveWidgetBridgeLanguage(
+  prefs: Pick<AppPreferences, "language" | "languageMode">
+): string {
+  if (prefs.languageMode === "manual") return prefs.language;
+  if (prefs.language !== "en") return prefs.language;
+  return "auto";
+}
+
 export function loadPreferences(storage?: StorageLike | null): AppPreferences {
   const saved = readJson<Partial<AppPreferences>>(STORAGE_KEYS.prefs, storage);
   const base = defaultPreferences();
@@ -140,7 +156,9 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
   let langFromKey: LanguageCode | null = null;
   try {
     const rawLang = s?.getItem(STORAGE_KEYS.language);
-    if (isSupportedLanguage(rawLang)) langFromKey = rawLang;
+    if (rawLang && rawLang !== "auto" && isSupportedLanguage(rawLang)) {
+      langFromKey = rawLang;
+    }
   } catch {
     // ignore
   }
@@ -149,6 +167,7 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
     return {
       ...base,
       language: langFromKey ?? base.language,
+      languageMode: langFromKey && langFromKey !== "en" ? "manual" : "auto",
     };
   }
   const waterGoal =
@@ -159,9 +178,16 @@ export function loadPreferences(storage?: StorageLike | null): AppPreferences {
       ? Math.round(saved.waterGoalCups)
       : base.waterGoalCups;
 
+  const resolvedLang =
+    langFromKey ?? (isSupportedLanguage(saved.language) ? saved.language : base.language);
+  const resolvedMode =
+    saved.languageMode === "manual" || saved.languageMode === "auto"
+      ? saved.languageMode
+      : "auto";
+
   return {
-    language:
-      langFromKey ?? (isSupportedLanguage(saved.language) ? saved.language : base.language),
+    language: resolvedLang,
+    languageMode: resolvedMode,
     caffeineAnchorMode: saved.caffeineAnchorMode === "bedtime" ? "bedtime" : "sunset",
     caffeineBeforeSunsetMinutes:
       typeof saved.caffeineBeforeSunsetMinutes === "number" &&

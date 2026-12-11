@@ -6,12 +6,18 @@ import { utf8ByteLength } from "@evenrealities/even_hub_sdk";
 import { EvenHudController } from "../src/hudController";
 import workerHandler, {
   resetOriginRateLimitForTests,
+  resolveRequestParams,
+  resolveWidgetLang,
   sanitizeIanaTimeZone,
+  type CfRequestGeo,
 } from "../worker/src/index";
 import {
   buildWidgetPayload,
   estimateLvglWidthPx,
   getWidgetCityLabel,
+  mapCountryToWidgetLang,
+  normalizeExplicitWidgetLang,
+  parseAcceptLanguage,
   selectSolarDay,
   SUPPORTED_WIDGET_LANGS,
   WIDGET_CITY_PRESETS,
@@ -819,5 +825,252 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     expect(setLocalStorage).toHaveBeenCalledTimes(4);
     expect(stored.get("edc_language")).toBe("ja");
     expect(stored.get("edc_widget_city_id")).toBe("tokyo");
+  });
+
+  it("v0.6.1: enforces defaultData.config={lang:auto,city:auto}, interval=120, observability in wrangler.toml, and zero Worker URLs in src/", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8"));
+    const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/fixture.json"), "utf8"));
+    expect(manifest.defaultData.config).toEqual({ lang: "auto", city: "auto" });
+    expect(fixture.config).toEqual({ lang: "auto", city: "auto" });
+    expect(manifest.data.interval).toBe(120);
+    expect(manifest.interval.seconds).toBe(120);
+    expect(manifest.defaultData.response.meta.version).toBe("0.6.1");
+    expect(fixture.response.meta.version).toBe("0.6.1");
+
+    const toml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");
+    expect(toml).toContain("[observability]");
+    expect(toml).toContain("[observability.logs]");
+
+    // Main app stays 100% zero-backend (zero Worker references in src/)
+    for (const file of fs.readdirSync(path.join(ROOT, "src"))) {
+      const content = fs.readFileSync(path.join(ROOT, "src", file), "utf8");
+      expect(content, `src/${file} must not reference Worker proxy`).not.toContain(
+        "daylight-cue-widget-proxy"
+      );
+    }
+  });
+
+  it("v0.6.1: parses RFC 4647 Accept-Language q-values and ISO 3166-1 alpha-2 country mappings accurately", () => {
+    expect(normalizeExplicitWidgetLang("auto")).toBeNull();
+    expect(normalizeExplicitWidgetLang("default")).toBeNull();
+    expect(normalizeExplicitWidgetLang("null")).toBeNull();
+    expect(normalizeExplicitWidgetLang("undefined")).toBeNull();
+    expect(normalizeExplicitWidgetLang("")).toBeNull();
+    expect(normalizeExplicitWidgetLang("ja-JP")).toBe("ja");
+    expect(normalizeExplicitWidgetLang("zh-Hant-TW")).toBe("zh");
+    expect(normalizeExplicitWidgetLang("es-419")).toBe("es");
+    expect(normalizeExplicitWidgetLang("pt-BR")).toBeNull();
+
+    // Weighted ordering, q=0 rejection, * ignoring, invalid weight ignoring
+    expect(parseAcceptLanguage("en-US;q=0.7, ja-JP;q=0.9, de-AT;q=0.5")).toBe("ja");
+    expect(parseAcceptLanguage("ja-JP;q=0, de-DE;q=0.8, en-US;q=0.5")).toBe("de");
+    expect(parseAcceptLanguage("*;q=1.0, fr-CA;q=0.6")).toBe("fr");
+    expect(parseAcceptLanguage("ja;q=abc, ko-KR;q=0.4")).toBe("ko");
+    expect(parseAcceptLanguage("zh-Hant-TW, zh-Hans-CN;q=0.9")).toBe("zh");
+    expect(parseAcceptLanguage("es-419, es-MX;q=0.8")).toBe("es");
+    expect(parseAcceptLanguage("it-CH;q=0.95")).toBe("it");
+    expect(parseAcceptLanguage("en-GB;q=0.9, en;q=0.8")).toBe("en");
+    expect(parseAcceptLanguage("pt-BR, sv-SE;q=0.8, *;q=0.1")).toBeNull();
+    expect(parseAcceptLanguage(null)).toBeNull();
+
+    // Country fallback map
+    expect(mapCountryToWidgetLang("JP")).toBe("ja");
+    expect(mapCountryToWidgetLang("jp")).toBe("ja");
+    expect(mapCountryToWidgetLang("KR")).toBe("ko");
+    for (const c of ["CN", "TW", "HK", "MO"]) expect(mapCountryToWidgetLang(c)).toBe("zh");
+    for (const c of ["DE", "AT", "LI"]) expect(mapCountryToWidgetLang(c)).toBe("de");
+    for (const c of ["FR", "MC"]) expect(mapCountryToWidgetLang(c)).toBe("fr");
+    for (const c of ["ES", "MX", "AR", "CO", "CL", "PE"]) expect(mapCountryToWidgetLang(c)).toBe("es");
+    for (const c of ["IT", "SM", "VA"]) expect(mapCountryToWidgetLang(c)).toBe("it");
+    for (const c of ["US", "GB", "AU", "CA", "SG", "CH", "BE"]) expect(mapCountryToWidgetLang(c)).toBeNull();
+  });
+
+  it("v0.6.1: enforces strict 5-step language priority and request.cf auto-location", () => {
+    const mkReq = (urlStr: string, headers: Record<string, string> = {}, cf?: CfRequestGeo) => {
+      const req = new Request(urlStr, { headers });
+      if (cf) {
+        Object.defineProperty(req, "cf", { value: cf, configurable: true });
+      }
+      return req;
+    };
+
+    // 1. Explicit ?lang=en NEVER overridden by headers or cf.country=JP
+    const rExplicit = mkReq(
+      `${WORKER_URL}?lang=en&city=tokyo`,
+      { "X-EvenHub-Language": "ja", "Accept-Language": "ja-JP,ja;q=0.9" },
+      { country: "JP" }
+    );
+    expect(resolveWidgetLang(rExplicit, new URL(rExplicit.url))).toMatchObject({
+      lang: "en",
+      langSource: "query",
+    });
+
+    // 2. X-EvenHub-Language overrides Accept-Language and cf.country when lang=auto
+    const rHeader = mkReq(
+      `${WORKER_URL}?lang=auto`,
+      { "X-EvenHub-Language": "ko-KR", "Accept-Language": "ja-JP" },
+      { country: "JP" }
+    );
+    expect(resolveWidgetLang(rHeader, new URL(rHeader.url))).toMatchObject({
+      lang: "ko",
+      langSource: "header",
+    });
+
+    // 3. Accept-Language overrides cf.country when lang=auto
+    const rAccept = mkReq(
+      `${WORKER_URL}?lang=auto`,
+      { "Accept-Language": "de-DE,de;q=0.9,en;q=0.5" },
+      { country: "JP" }
+    );
+    expect(resolveWidgetLang(rAccept, new URL(rAccept.url))).toMatchObject({
+      lang: "de",
+      langSource: "accept-language",
+    });
+
+    // 4. cf.country resolves when lang=auto and no headers match
+    const rCountry = mkReq(`${WORKER_URL}?lang=auto`, {}, { country: "JP" });
+    expect(resolveWidgetLang(rCountry, new URL(rCountry.url))).toMatchObject({
+      lang: "ja",
+      langSource: "cf-country",
+    });
+
+    // 5. Default "en" when nothing matches
+    const rDefault = mkReq(`${WORKER_URL}`, {}, { country: "US" });
+    expect(resolveWidgetLang(rDefault, new URL(rDefault.url))).toMatchObject({
+      lang: "en",
+      langSource: "default",
+    });
+
+    // Auto-location: Tokyo cf coords snap to localized Tokyo preset
+    const rTokyoCf = mkReq(
+      `${WORKER_URL}?lang=auto&city=auto`,
+      { "Accept-Language": "ja-JP" },
+      { country: "JP", latitude: "35.6812", longitude: "139.7671", timezone: "Asia/Tokyo" }
+    );
+    const pTokyoCf = resolveRequestParams(rTokyoCf, new URL(rTokyoCf.url), Date.now());
+    expect(pTokyoCf.cityLabel).toBe("東京");
+    expect(pTokyoCf.locationSource).toBe("cf");
+    expect(pTokyoCf.autoResolved).toBe(true);
+
+    // Auto-location: Arbitrary non-preset coords (Osaka) quantize to 0.1 deg + localized Local label
+    const rOsakaCf = mkReq(
+      `${WORKER_URL}?lang=auto&city=auto`,
+      {},
+      { country: "JP", latitude: 34.6937, longitude: 135.5023, timezone: "Asia/Tokyo" }
+    );
+    const pOsakaCf = resolveRequestParams(rOsakaCf, new URL(rOsakaCf.url), Date.now());
+    expect(pOsakaCf.lat).toBe(34.7);
+    expect(pOsakaCf.lon).toBe(135.5);
+    expect(pOsakaCf.cityLabel).toBe("現在地");
+    expect(pOsakaCf.tzParam).toBe("Asia/Tokyo");
+    expect(pOsakaCf.locationSource).toBe("cf");
+    expect(pOsakaCf.autoResolved).toBe(true);
+  });
+
+  it("v0.6.1: splits caches.default vs client headers and isolates ja-JP vs en-US under /api/widget?lang=auto", async () => {
+    const origCaches = (globalThis as unknown as { caches?: unknown }).caches;
+    const origFetch = globalThis.fetch;
+
+    const store = new Map<string, { body: string; headers: Headers }>();
+    const cacheMock = {
+      match: vi.fn(async (req: Request) => {
+        const hit = store.get(req.url);
+        if (!hit) return undefined;
+        return new Response(hit.body, { status: 200, headers: new Headers(hit.headers) });
+      }),
+      put: vi.fn(async (req: Request, res: Response) => {
+        const body = await res.clone().text();
+        store.set(req.url, { body, headers: new Headers(res.headers) });
+      }),
+    };
+    (globalThis as unknown as { caches: unknown }).caches = { default: cacheMock };
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes("air-quality")) {
+        return new Response(JSON.stringify({ current: { time: nowSec, us_aqi: 42, pm2_5: 9.1 } }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          utc_offset_seconds: 9 * 3600,
+          timezone_abbreviation: "GMT+9",
+          current: { time: nowSec, cloud_cover: 35, uv_index: 1.5, surface_pressure: 1014.0 },
+          hourly: { time: [nowSec - 3600, nowSec], surface_pressure: [1013.8, 1014.0] },
+          daily: { sunrise: [nowSec - 7200], sunset: [nowSec + 14400] },
+        }),
+        { status: 200 }
+      );
+    }) as unknown as typeof fetch;
+
+    try {
+      // 1. Auto JA MISS -> private client headers, public caches.default entry
+      const resJa1 = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=auto&city=tokyo`, {
+          headers: { "Accept-Language": "ja-JP,ja;q=0.9" },
+        }),
+        {}
+      );
+      expect(resJa1.status).toBe(200);
+      expect(resJa1.headers.get("X-Cache")).toBe("MISS");
+      expect(resJa1.headers.get("Cache-Control")).toBe("private, max-age=60");
+      expect(resJa1.headers.get("Vary")).toContain("Accept-Language");
+      expect(resJa1.headers.get("Vary")).toContain("X-EvenHub-Language");
+      const jJa1 = (await resJa1.json()) as WidgetResponsePayload;
+      expect(jJa1.meta.lang).toBe("ja");
+      expect(jJa1.meta.langSource).toBe("accept-language");
+
+      // 2. Auto EN on SAME URL -> must NOT collide with JA in caches.default
+      const resEn1 = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=auto&city=tokyo`, {
+          headers: { "Accept-Language": "en-US,en;q=0.9" },
+        }),
+        {}
+      );
+      expect(resEn1.status).toBe(200);
+      expect(resEn1.headers.get("X-Cache")).toBe("MISS");
+      expect(resEn1.headers.get("Cache-Control")).toBe("private, max-age=60");
+      const jEn1 = (await resEn1.json()) as WidgetResponsePayload;
+      expect(jEn1.meta.lang).toBe("en");
+      expect(jEn1.meta.langSource).toBe("accept-language");
+
+      // 3. Auto JA second call -> HIT from caches.default, still private + Vary!
+      const resJa2 = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=auto&city=tokyo`, {
+          headers: { "Accept-Language": "ja-JP,ja;q=0.9" },
+        }),
+        {}
+      );
+      expect(resJa2.status).toBe(200);
+      expect(resJa2.headers.get("X-Cache")).toBe("HIT");
+      expect(resJa2.headers.get("Cache-Control")).toBe("private, max-age=60");
+      expect(resJa2.headers.get("Vary")).toContain("Accept-Language");
+      const jJa2 = (await resJa2.json()) as WidgetResponsePayload;
+      expect(jJa2.meta.lang).toBe("ja");
+
+      // Verify internal caches.default entries were stored with public Cache-Control & Vary: Accept-Encoding
+      expect(store.size).toBe(2);
+      for (const entry of store.values()) {
+        expect(entry.headers.get("Cache-Control")).toBe("public, s-maxage=60, stale-while-revalidate=300");
+        expect(entry.headers.get("Vary")).toBe("Accept-Encoding");
+      }
+
+      // 4. Explicit query (?lang=en&city=tokyo) -> public Cache-Control & Vary: Accept-Encoding
+      const resExp = await workerHandler.fetch(
+        new Request(`${WORKER_URL}?lang=en&city=tokyo`, {
+          headers: { "Accept-Language": "ja-JP" },
+        }),
+        {}
+      );
+      expect(resExp.status).toBe(200);
+      expect(resExp.headers.get("Cache-Control")).toBe("public, s-maxage=60, stale-while-revalidate=300");
+      expect(resExp.headers.get("Vary")).toBe("Accept-Encoding");
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origCaches === undefined) {
+        delete (globalThis as unknown as { caches?: unknown }).caches;
+      } else {
+        (globalThis as unknown as { caches: unknown }).caches = origCaches;
+      }
+    }
   });
 });

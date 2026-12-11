@@ -1,10 +1,16 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.6.0
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.6.1
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track daily rhythm HUD & Official Dashboard Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** (`en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`) daily rhythm companion with **no API keys** and a **zero-backend main app**.
 
-## What's New in `v0.6.0`
+## What's New in `v0.6.1`
+- **Automatic Device-Language & Locale Widget Localization (All 8 Languages)**:
+  - Removed hardcoded English/Tokyo defaults from `public/widget/manifest.json` (`defaultData.config: { lang: "auto", city: "auto" }`) and tightened Widget polling interval from `300s` to `120s` for faster sync after main-app language or city updates.
+  - Upgraded the stateless Cloudflare Worker proxy (`worker/src/index.ts`, `worker/src/widgetPayload.ts`) with a strict 5-step language resolution priority (`?lang=` explicit query → EvenHub headers → RFC 4647 `Accept-Language` q-value parser → Cloudflare `request.cf.country` fallback → `"en"`), `request.cf` auto-location when unconfigured, split `caches.default` vs client `Cache-Control: private` + `Vary` anti-poisoning headers, and non-PII Cloudflare Workers observability logs.
+  - Upgraded main-app language detection (`src/i18n.ts` `navigator.languages` → `navigator.language` → `Intl.DateTimeFormat` locale) and added `languageMode: "auto" | "manual"` (`src/storage.ts`, `src/main.ts`) so unconfirmed iOS WKWebView `"en"` writes `"auto"` to native Widget storage instead of overriding automatic localization, while any detected non-English locale or explicit user choice syncs immediately on boot, foreground resume, and setting changes.
+
+## Previous Highlights (`v0.6.0`)
 - **Real-Device 100%-Compliant Official Dashboard Widget (`public/widget/` + `worker/`)**:
   - Upgraded the Even G2 Card (`352×288`) and Expanded (`576×288`) Dashboard Widget to a live, zero-setup dynamic layout backed by a dedicated stateless Cloudflare Edge caching proxy (`https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget`).
   - Generates crisp **8-bit pure monochrome dynamic PNG graphics** (`R === G === B`, transparent background) on the fly:
