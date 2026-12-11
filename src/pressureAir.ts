@@ -325,7 +325,7 @@ export function computeEverydayWeatherSnapshot(
       ? forecast.precipitationProbPct
       : findSeriesNear(hTimes, hPrecip, refSec);
   const rawUv =
-    Number.isFinite(forecast.uvIndex)
+    forecast.uvIndex !== null && Number.isFinite(forecast.uvIndex)
       ? forecast.uvIndex
       : findSeriesNear(hTimes, hUv, refSec);
 

@@ -518,7 +518,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       height: 64,
       zOrderIndex: 4,
       content: truncateUtf8(
-        `${hiLoStr} · ${sunPair} · [${statusBadge}]\n${t.hudBaroDeltaLabel} ${d3Str} / ${d6Str} · ${t.airVerdict[airVerdict]}`,
+        `${hiLoStr} · ${sunPair} · [${statusBadge}]\n${t.hudBaroDeltaLabel} ${d3Str} / ${d6Str} · ${t.hudAirLabel} ${t.airVerdict[airVerdict]}`,
         260,
         true
       ),
@@ -588,9 +588,15 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       )
     );
 
+    const cardPrecipPct =
+      weather && (weather.precipProbNowPct !== null || weather.precipProbMax12hPct !== null)
+        ? weather.precipProbNowPct !== null && weather.precipProbMax12hPct !== null
+          ? Math.max(weather.precipProbNowPct, weather.precipProbMax12hPct)
+          : weather.precipProbMax12hPct ?? weather.precipProbNowPct
+        : null;
     const weatherLine =
       weather && weather.tempC !== null
-        ? `${weather.tempC}°C (${t.hudFeelsShort(`${weather.feelsLikeC ?? weather.tempC}°`)}) ${t.weatherCondition[weather.condition]} · ${t.hudRainShort(Math.max(weather.precipProbNowPct ?? 0, weather.precipProbMax12hPct ?? 0), weather.umbrellaNeeded)}`
+        ? `${weather.tempC}°C (${t.hudFeelsShort(`${weather.feelsLikeC ?? weather.tempC}°`)}) ${t.weatherCondition[weather.condition]} · ${t.hudRainShort(cardPrecipPct, weather.umbrellaNeeded)}`
         : circadian
           ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
           : t.syncWaiting;
@@ -601,8 +607,8 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     const airVerdict = airQuality?.verdict ?? "UNAVAILABLE";
     const comfortLine =
       weather && weather.humidityPct !== null
-        ? `${t.hudHumidityLine(weather.humidityPct, t.humidityComfort[weather.humidityTier])} · ${t.airVerdict[airVerdict]}`
-        : t.hudAirLine(t.airVerdict[airVerdict], t.airVerdictCue[airVerdict]);
+        ? `${t.hudHumidityLine(weather.humidityPct, t.humidityComfort[weather.humidityTier])} · ${t.hudAirLabel} ${t.airVerdict[airVerdict]}`
+        : t.hudAirLine(airVerdict);
     const modeStr = focusTimer.sessionMode === "break" ? t.hudBreakModeShort : t.hudFocusModeShort;
     const focusLine = `${modeStr} ${timerMMSS} (${formatPresetCycle(focusTimer.presetMinutes, breakMins, language)}) | ${t.hudWaterShort} ${todayEntry.waterCups}/${effectiveWaterGoal}`;
 
@@ -707,8 +713,10 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     let actionTip: string;
     if (weather?.umbrellaNeeded) {
       actionTip = t.hudActionUmbrella(firstRainHh);
-    } else if (airVerdict === "ELEVATED" || airVerdict === "HIGH") {
-      actionTip = t.hudActionAirMask;
+    } else if (airVerdict === "HIGH") {
+      actionTip = t.hudActionAirHigh;
+    } else if (airVerdict === "ELEVATED") {
+      actionTip = t.hudActionAirElevated;
     } else if (barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH") {
       actionTip = t.hudActionBaroDrop;
     } else if (weather?.isDryAir) {
@@ -721,12 +729,18 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       actionTip = t.hudActionComfort;
     }
 
+    const p1PrecipPct =
+      weather && (weather.precipProbNowPct !== null || weather.precipProbMax12hPct !== null)
+        ? weather.precipProbNowPct !== null && weather.precipProbMax12hPct !== null
+          ? Math.max(weather.precipProbNowPct, weather.precipProbMax12hPct)
+          : weather.precipProbMax12hPct ?? weather.precipProbNowPct
+        : null;
     const condLine = weather
       ? `${t.weatherCondition[weather.condition]} · ${
           weather.todayMaxC != null && weather.todayMinC != null
             ? `${weather.todayMaxC}°/${weather.todayMinC}°`
             : "--/--"
-        } · ${t.hudRainShort(Math.max(weather.precipProbNowPct ?? 0, weather.precipProbMax12hPct ?? 0), weather.umbrellaNeeded)}`
+        } · ${t.hudRainShort(p1PrecipPct, weather.umbrellaNeeded)}`
       : circadian
         ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
         : t.syncWaiting;
@@ -750,7 +764,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
           )
         : t.hudBaroSummary("--", "--hPa", "--");
 
-    const airLine = t.hudAirLine(t.airVerdict[airVerdict], t.airVerdictCue[airVerdict]);
+    const airLine = t.hudAirLine(airVerdict);
 
     const rhythmLine = circadian
       ? circadian.isPostSunsetWindDown
@@ -863,9 +877,11 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         ? t.hudFocusEnvBaroCue
         : isDryAir
           ? t.hudFocusEnvDryCue
-          : airQuality?.verdict === "ELEVATED" || airQuality?.verdict === "HIGH"
-            ? t.hudFocusEnvAirCue
-            : t.hudFocusEnvCalmCue;
+          : airQuality?.verdict === "HIGH"
+            ? t.hudFocusEnvAirHigh
+            : airQuality?.verdict === "ELEVATED"
+              ? t.hudFocusEnvAirElevated
+              : t.hudFocusEnvCalmCue;
 
     const waterLine = isDryAir
       ? `${t.hudWaterShort} ${todayEntry.waterCups}/${effectiveWaterGoal} (${t.hudDryBadgeShort})`
@@ -887,7 +903,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             ? t.hudWearingOff
             : imuActive
               ? `${t.hudImuActive} · ${waterLine}`
-              : `${waterLine} · ${t.hudP2LogLabel} ${checkedCount}/3`,
+              : `${waterLine} · ${t.hudBreatheShortCount(breatheCountToday)}`,
           envWellnessCue,
         ];
 
@@ -1134,7 +1150,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
           waterLabel: sanitizeForGlasses(t.hudWaterShort),
           waterCups: todayEntry.waterCups,
           waterGoal: effectiveWaterGoal,
-          dryBadge: isDryAir ? sanitizeForGlasses(t.hudDryBadgeShort) : undefined,
+          dryBadge: isDryAir ? "+1" : undefined,
         }
       )
     );

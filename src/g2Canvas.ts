@@ -1,7 +1,6 @@
 import { formatLocalClock } from "./circadian";
 import { formatSignedDelta } from "./pressureAir";
 import type {
-  AirQualitySnapshot,
   BarometricSnapshot,
   Breathe60Phase,
   Breathe60Status,
@@ -121,16 +120,6 @@ export type OpticalGraphicSpec =
       accentLevel: number;
     }
   | {
-      kind: "compactBaroAqiPill";
-      width: number;
-      height: number;
-      baro: BarometricSnapshot | null;
-      air: AirQualitySnapshot | null;
-      baroBadgeText: string;
-      aqiTierText: string;
-      cueText: string;
-    }
-  | {
       kind: "baroSparkline";
       width: number;
       height: number;
@@ -140,13 +129,6 @@ export type OpticalGraphicSpec =
       spanLabel?: (min: string, max: string) => string;
       nowLabel?: string;
       syncingLabel?: string;
-    }
-  | {
-      kind: "aqiGauge";
-      width: number;
-      height: number;
-      air: AirQualitySnapshot | null;
-      tierText: string;
     }
   | {
       kind: "focusRing";
@@ -275,18 +257,6 @@ export function drawOpticalGraphic(
     case "heroCountdown":
       drawHeroCountdown(ctx, w, h, spec.topLabel, spec.bigText, spec.subText, spec.accentLevel);
       break;
-    case "compactBaroAqiPill":
-      drawCompactBaroAqiPill(
-        ctx,
-        w,
-        h,
-        spec.baro,
-        spec.air,
-        spec.baroBadgeText,
-        spec.aqiTierText,
-        spec.cueText
-      );
-      break;
     case "baroSparkline":
       drawBaroSparkline(
         ctx,
@@ -299,9 +269,6 @@ export function drawOpticalGraphic(
         spec.nowLabel ?? "NOW",
         spec.syncingLabel ?? "12h trend syncing..."
       );
-      break;
-    case "aqiGauge":
-      drawAqiRadialMeter(ctx, w, h, spec.air, spec.tierText);
       break;
     case "focusRing":
       drawFocusProgressRing(
@@ -598,100 +565,6 @@ function drawHeroCountdown(
   ctx.textBaseline = "alphabetic";
 }
 
-function drawCompactBaroAqiPill(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  baro: BarometricSnapshot | null,
-  air: AirQualitySnapshot | null,
-  baroBadgeText: string,
-  aqiTierText: string,
-  cueText: string
-): void {
-  const isAlert = baro?.status === "DROP_ALERT";
-  const isWatch = baro?.status === "WATCH";
-  if (isAlert || isWatch) {
-    drawTopHairline(ctx, w, isAlert ? 8 : 5, 1.5);
-    ctx.fillStyle = gray(isAlert ? 14 : 10);
-    ctx.fillRect(0, 2, 3, h - 4);
-  } else {
-    drawTopHairline(ctx, w, 4, 1);
-  }
-
-  // Row 1: Pressure + 3h delta on left, high-contrast status badge (alert/watch) or borderless label (normal) on right
-  const hpaStr = baro?.currentHpa != null ? `${baro.currentHpa.toFixed(1)} hPa` : "-- hPa";
-  const deltaArrow =
-    baro?.delta3h == null
-      ? ""
-      : baro.delta3h <= -0.5
-        ? ` ↓${formatSignedDelta(baro.delta3h)}`
-        : baro.delta3h >= 0.5
-          ? ` ↑${formatSignedDelta(baro.delta3h)}`
-          : ` ${formatSignedDelta(baro.delta3h)}`;
-
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  ctx.fillStyle = gray(15);
-  ctx.font = "bold 16px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(hpaStr, 10, 21, 108);
-
-  if (deltaArrow) {
-    ctx.fillStyle = isAlert ? gray(15) : gray(11);
-    ctx.font = "bold 12.5px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(deltaArrow.trim(), 114, 21, 66);
-  }
-
-  const badgeText = baroBadgeText.slice(0, 12);
-  ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
-
-  if (isAlert || isWatch) {
-    const measured = Math.min(88, Math.max(54, Math.ceil(ctx.measureText(badgeText).width) + 14));
-    const bx = w - measured - 6;
-    const by = 9;
-    const bh = 23;
-    ctx.fillStyle = gray(isAlert ? 14 : 11);
-    ctx.beginPath();
-    ctx.roundRect(bx, by, measured, bh, 5);
-    ctx.fill();
-    ctx.fillStyle = "#000000";
-    ctx.textAlign = "center";
-    ctx.fillText(badgeText, bx + measured / 2, by + bh / 2 + 0.5, measured - 8);
-  } else {
-    ctx.fillStyle = gray(11);
-    ctx.textAlign = "right";
-    ctx.fillText(badgeText, w - 8, 21, 92);
-  }
-
-  // Subtle horizontal divider
-  ctx.strokeStyle = gray(3);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(10, 41);
-  ctx.lineTo(w - 8, 41);
-  ctx.stroke();
-
-  // Row 2: AQI & PM2.5
-  const aqiStr = air?.usAqi != null ? `AQI ${air.usAqi} ${aqiTierText}` : "AQI --";
-  const pmStr = air?.pm25 != null ? `PM2.5 ${air.pm25.toFixed(1)}` : "PM2.5 --";
-
-  ctx.textAlign = "left";
-  ctx.fillStyle = gray(13);
-  ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(aqiStr, 10, 61, 162);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = gray(10);
-  ctx.font = "12px monospace";
-  ctx.fillText(pmStr, w - 8, 61, 92);
-
-  // Row 3: Compact non-medical wellness cue
-  ctx.textAlign = "left";
-  ctx.fillStyle = gray(8);
-  fitCanvasFontSize(ctx, cueText, w - 18, 11.5, 9.5, "600");
-  ctx.fillText(cueText, 10, h - 15, w - 18);
-  ctx.textBaseline = "alphabetic";
-}
-
 function drawBaroSparkline(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -794,65 +667,6 @@ function drawBaroSparkline(
   ctx.fillText(nowLabel, w - 12, h - 8, 56);
 }
 
-function drawAqiRadialMeter(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  air: AirQualitySnapshot | null,
-  tierText: string
-): void {
-  const cx = w / 2;
-  const cy = h - 38;
-  const r = 68;
-
-  ctx.strokeStyle = gray(3);
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
-  ctx.stroke();
-
-  for (let i = 0; i <= 6; i++) {
-    const ang = Math.PI + (Math.PI * i) / 6;
-    ctx.strokeStyle = gray(6);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(ang) * (r - 6), cy + Math.sin(ang) * (r - 6));
-    ctx.lineTo(cx + Math.cos(ang) * (r + 8), cy + Math.sin(ang) * (r + 8));
-    ctx.stroke();
-  }
-
-  const aqi = air?.usAqi ?? null;
-  const frac = aqi !== null ? Math.max(0, Math.min(1, aqi / 300)) : 0;
-
-  if (aqi !== null) {
-    ctx.strokeStyle = gray(aqi > 150 ? 15 : aqi > 100 ? 13 : 11);
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * frac);
-    ctx.stroke();
-
-    const nAng = Math.PI + Math.PI * frac;
-    ctx.fillStyle = gray(15);
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(nAng) * r, cy + Math.sin(nAng) * r, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = gray(15);
-  ctx.font = "bold 32px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(aqi !== null ? String(aqi) : "--", cx, cy - 8);
-
-  ctx.fillStyle = gray(10);
-  ctx.font = "bold 12px monospace";
-  ctx.fillText(`AQI ${tierText}`, cx, cy + 14);
-
-  ctx.fillStyle = gray(8);
-  ctx.font = "11px monospace";
-  const pmStr = air?.pm25 != null ? `PM2.5 ${air.pm25.toFixed(1)} ug/m3` : "PM2.5 --";
-  ctx.fillText(pmStr, cx, h - 8);
-}
-
 function drawFocusProgressRing(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -921,14 +735,14 @@ function drawFocusProgressRing(
   }
 
   ctx.fillStyle = gray(15);
-  ctx.font = "bold 23px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.font = `bold 23px ${CJK_SANS_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(centerLabel, cx, cy - 6, r * 1.65);
+  ctx.fillText(centerLabel, cx, cy - 10, r * 1.65);
 
-  ctx.fillStyle = isBreak ? gray(13) : offHead ? gray(12) : gray(8);
-  ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(subLabel, cx, cy + 16, r * 1.7);
+  ctx.fillStyle = isBreak ? gray(13) : offHead ? gray(12) : gray(10);
+  fitCanvasFontSize(ctx, subLabel, r * 1.75, 14, 14, "bold");
+  ctx.fillText(subLabel, cx, cy + 16, r * 1.75);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -1056,8 +870,8 @@ function drawVerticalConstellationWater(
   ctx.font = `bold 14px ${CJK_SANS_FONT}`;
   ctx.textAlign = "left";
   const leftText = dryBadge ? `${waterLabel} ${dryBadge}` : waterLabel;
-  fitCanvasFontSize(ctx, leftText, w - 62, 14, 12, "bold");
-  ctx.fillText(leftText, 8, 114, w - 62);
+  fitCanvasFontSize(ctx, leftText, w - 58, 14, 14, "bold");
+  ctx.fillText(leftText, 8, 114, w - 58);
 
   ctx.fillStyle = waterCups >= safeGoal ? gray(15) : gray(12);
   ctx.font = "bold 14px monospace";
@@ -1496,25 +1310,25 @@ function drawMiniSummaryDial(
   ctx.fill();
 
   ctx.strokeStyle = gray(3);
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 35, 0, Math.PI * 2);
   ctx.stroke();
 
   if (focusProgress01 > 0.01) {
     ctx.strokeStyle = focusRunning ? gray(15) : gray(10);
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(cx, cy, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * focusProgress01);
+    ctx.arc(cx, cy, 35, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * focusProgress01);
     ctx.stroke();
   }
 
-  const label = centerText ?? (dropAlert ? "DROP!" : focusRunning ? "RUN" : "CUE");
+  const label = centerText ?? (dropAlert ? "DROP" : focusRunning ? "RUN" : "CUE");
   ctx.fillStyle = gray(14);
-  fitCanvasFontSize(ctx, label, 54, 13.5, 9.5, "bold");
+  fitCanvasFontSize(ctx, label, 58, 14, 14, "bold");
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, cx, cy, 54);
+  ctx.fillText(label, cx, cy, 58);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -1808,40 +1622,40 @@ function drawEyeRestTarget(
   secText?: string
 ): void {
   const cx = w / 2;
-  const cy = h / 2 - 4;
+  const cy = h / 2 - 8;
 
   ctx.strokeStyle = gray(3);
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
   ctx.stroke();
 
   const p = Math.max(0, Math.min(1, progress01));
   ctx.strokeStyle = gray(14);
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(cx, cy, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+  ctx.arc(cx, cy, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
   ctx.stroke();
 
   ctx.strokeStyle = gray(13);
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(cx - 34, cy);
-  ctx.quadraticCurveTo(cx, cy - 24, cx + 34, cy);
-  ctx.quadraticCurveTo(cx, cy + 24, cx - 34, cy);
+  ctx.moveTo(cx - 32, cy);
+  ctx.quadraticCurveTo(cx, cy - 22, cx + 32, cy);
+  ctx.quadraticCurveTo(cx, cy + 22, cx - 32, cy);
   ctx.stroke();
 
   const label = secText ?? `${secondsLeft}s`;
   ctx.fillStyle = gray(15);
-  fitCanvasFontSize(ctx, label, 56, 17, 12, "bold");
+  fitCanvasFontSize(ctx, label, 58, 18, 14, "bold");
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, cx, cy, 56);
+  ctx.fillText(label, cx, cy, 58);
   ctx.textBaseline = "alphabetic";
 
-  ctx.fillStyle = gray(9);
-  ctx.font = "11px monospace";
-  ctx.fillText("20-20-20", cx, h - 8);
+  ctx.fillStyle = gray(10);
+  ctx.font = "bold 14px monospace";
+  ctx.fillText("20-20-20", cx, h - 6);
 }
 
 /** Render an optical graphic to 4-bit quantized PNG bytes (`number[]`) for `updateImageRawData`. */

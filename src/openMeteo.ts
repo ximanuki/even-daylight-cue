@@ -141,7 +141,7 @@ export function parseForecastResponse(raw: RawForecastResponse): ForecastPayload
     : [];
 
   const uvFromHourly = findHourlyValueNear(hourlyTimeSec, hourlyUvIndex, currentTimeSec);
-  const uvIndex = finiteOrNull(raw.current?.uv_index) ?? uvFromHourly ?? 0;
+  const uvIndex = finiteOrNull(raw.current?.uv_index) ?? uvFromHourly;
 
   const precipFromHourly = findHourlyValueNear(hourlyTimeSec, hourlyPrecipProbPct, currentTimeSec);
   const precipitationProbPct =

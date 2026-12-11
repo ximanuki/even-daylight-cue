@@ -137,7 +137,7 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     });
     const ring = p2.imageBoxes.find((b) => b.containerName === "p2_ring")?.graphic;
     if (ring?.kind === "focusRing") {
-      expect(ring.subLabel).toBe("集中タイム");
+      expect(ring.subLabel).toBe("集中");
     }
     const p2Body = p2.textBoxes.find((b) => b.containerName === "p2_body")?.content ?? "";
     const p2Meta = p2.textBoxes.find((b) => b.containerName === "p2_meta")?.content ?? "";
@@ -246,7 +246,7 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     expect(cardFrame.textBoxes.find((b) => b.containerName === "card_body")?.content).not.toContain("Syncing...");
     const dialSpec = cardFrame.imageBoxes.find((b) => b.containerName === "card_dial")!.graphic;
     const dialTexts = captureTexts(dialSpec);
-    expect(dialTexts).toContain("状態");
+    expect(dialTexts).toContain("光");
     expect(dialTexts).not.toContain("CUE");
 
     // 2. Source checks for zero English leaks in main.ts & hudFormatter.ts

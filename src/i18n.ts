@@ -344,17 +344,19 @@ export interface I18nStrings {
   uvTierLabel: Record<UvTier, string>;
   windTierLabel: Record<WindTier, string>;
   hudFeelsShort: (tempStr: string) => string;
-  hudRainShort: (pct: number, umbrella: boolean) => string;
+  hudRainShort: (pct: number | null, umbrella: boolean) => string;
   hudHumidityLine: (pct: number, tier: string) => string;
   hudUvWindShort: (uvLbl: string, windLbl: string) => string;
-  hudAirLine: (verdict: string, cue: string) => string;
+  hudAirLabel: string;
+  hudAirLine: (verdict: AirQualityVerdict) => string;
   hudBaroSummary: (status: string, hpa: string, d3: string) => string;
   hudBaroDeltaLabel: string;
   hudHiLoShort: (maxC: string, minC: string) => string;
   hudForecastNow: string;
   hudForecastHourLabel: (hh: string) => string;
   hudActionUmbrella: (hh: string | null) => string;
-  hudActionAirMask: string;
+  hudActionAirElevated: string;
+  hudActionAirHigh: string;
   hudActionBaroDrop: string;
   hudActionDryAir: string;
   hudActionHighUv: string;
@@ -364,7 +366,8 @@ export interface I18nStrings {
   hudFocusTodayGoal: (done: number, target: number, mins: number, streak: number) => string;
   hudFocusEnvBaroCue: string;
   hudFocusEnvDryCue: string;
-  hudFocusEnvAirCue: string;
+  hudFocusEnvAirElevated: string;
+  hudFocusEnvAirHigh: string;
   hudFocusEnvCalmCue: string;
   hudBreathePhaseLine: (phaseName: string, secText: string, cur: number, total: number) => string;
   hudBreatheLeftOnly: (mmss: string) => string;
@@ -386,7 +389,7 @@ export interface I18nStrings {
 
 const EN: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "Daylight, pressure, focus timer & daily log synced to Even G2",
+  appSubtitle: "Weather, comfort, focus timer & daily log synced to Even G2",
   bridgeConnecting: "Connecting...",
   bridgeConnected: "G2 Connected",
   bridgePreview: "Browser Preview",
@@ -394,7 +397,7 @@ const EN: I18nStrings = {
   btnExpandedView: "Standard",
   hudMirrorLabel: "G2 Screen Preview",
   hudModeExpanded: (p) => `Page ${p}/4`,
-  hudModeBaroDetail: "12h Pressure & Air",
+  hudModeBaroDetail: "12h Forecast & Pressure",
   hudModeCard: "Summary View",
   hudModeBreathe60: "60s Breathing",
   hudModeEyeRest: "Eye Rest (20-20-20)",
@@ -446,7 +449,7 @@ const EN: I18nStrings = {
     paused: "Paused",
     completed: "Done",
   },
-  tabCondition: "1. Light",
+  tabCondition: "1. Today",
   tabFocusBreak: "2. Focus",
   tabBreathe: "3. Breathe",
   tabActions: "4. Log",
@@ -463,7 +466,7 @@ const EN: I18nStrings = {
   metricCaffeine: "Limit Caffeine",
   metricSunset: "Sunset",
   metricNextSunrise: "Next Sunrise",
-  companionCafAfter: (clock) => `After ${clock} (avoid)`,
+  companionCafAfter: (clock) => `After ${clock}`,
   caffeineAnchorLabel: "Caffeine Cutoff Rule",
   caffeineAnchorNote: "For better sleep, avoid caffeine after this time.",
   caffeineOptSunset3: "3h before sunset (default)",
@@ -549,11 +552,11 @@ const EN: I18nStrings = {
   hudCachedTag: "[CACHED]",
   hudSolarSyncing: "Solar data syncing...",
   hudArcCafLabel: (c) => `Caf ${c}`,
-  hudDialDrop: "DROP!",
+  hudDialDrop: "DROP",
   hudDialRun: "RUN",
   hudDialCue: "CUE",
   hudFooterP1: "[Scroll] Page [Tap] 12h [Hold] Sync [2x] Exit",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Back to Light & Baro (1/4)",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Back to Today (1/4)",
   hudFooterP2: "[Tap] Start [Hold] Cycle [Scroll] Pg [2x] Exit",
   hudFooterP2Idle: "[Tap] Start [Hold] Cycle [Scroll] Pg [2x] Exit",
   hudFooterP2Running: "[Tap] Pause [Hold] Reset [Scroll] Pg [2x] Exit",
@@ -578,7 +581,7 @@ const EN: I18nStrings = {
   hudPeakShort: "Focus peak",
   hudEveningCueLine1: "Wind down for sleep",
   hudEveningCueLine2: (riseClock) => `Next sunrise ${riseClock}`,
-  hudPreDawnCueLine1: "Plan outdoor light after sunrise",
+  hudPreDawnCueLine1: "Morning light after sunrise",
   hudPreDawnCueLine2: (riseClock, min) => `Sunrise ${riseClock} | Light ~${min}m`,
   hudRiseShort: "Rise",
   hudSetShort: "Set",
@@ -588,10 +591,10 @@ const EN: I18nStrings = {
   hudHeroCafBefore: (clock, dur) => `Caffeine until ${clock} (${dur})`,
   hudHeroCafAfter: "Avoid caffeine now",
   hudPressureStatus: {
-    DROP_ALERT: "DROP",
-    WATCH: "WATCH",
-    STABLE: "STABLE",
-    RISING: "RISING",
+    DROP_ALERT: "Drop",
+    WATCH: "Watch",
+    STABLE: "Stable",
+    RISING: "Rising",
     UNAVAILABLE: "--",
   },
   hudPressureCue: {
@@ -629,9 +632,9 @@ const EN: I18nStrings = {
   hudFocusModeShort: "FOCUS",
   hudBreakModeShort: "BREAK",
   hudRingFocusLabel: () => "FOCUS",
-  hudRingBreakLabel: (m) => `BREAK ${m}m`,
-  hudRingPausedLabel: "PAUSED",
-  hudRingBreakPausedLabel: "PAUSED",
+  hudRingBreakLabel: () => "BREAK",
+  hudRingPausedLabel: "PAUSE",
+  hudRingBreakPausedLabel: "PAUSE",
   hudAutoBreakLabel: (m) => `Auto Break (${m}m)`,
   hudBreakDoneBanner: () => "Break done - Focus ready",
   hudBreakCueLine1: "Look 6m away to rest eyes",
@@ -667,7 +670,7 @@ const EN: I18nStrings = {
   listRowCaffeine: (d, clk) =>
     `${d ? "[x]" : "[ ]"} ${clk ? `No caffeine after ${clk}` : "Skip late caffeine"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 1 Focus session`,
-  listRowWater: (c, g, dry) => (dry ? `Water ${c}/${g} (Dry +1)` : `Water ${c}/${g} cups [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `Water ${c}/${g} [+1·Dry]` : `Water ${c}/${g} cups [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `Coffee ${c} [+1 · late]`
@@ -700,7 +703,7 @@ const EN: I18nStrings = {
   widgetFoot: "Open-Meteo",
   weatherCondition: {
     CLEAR: "Clear",
-    PARTLY_CLOUDY: "Partly Cloudy",
+    PARTLY_CLOUDY: "Pt Cloudy",
     CLOUDY: "Cloudy",
     FOG: "Fog",
     DRIZZLE: "Drizzle",
@@ -709,7 +712,7 @@ const EN: I18nStrings = {
     STORM: "Storm",
     UNKNOWN: "--",
   },
-  humidityComfort: { DRY: "Dry", COMFORT: "Comfort", HUMID: "Humid", UNAVAILABLE: "--" },
+  humidityComfort: { DRY: "Dry", COMFORT: "Comfy", HUMID: "Humid", UNAVAILABLE: "--" },
   airVerdict: {
     CLEAN: "Clean",
     FAIR: "Fair",
@@ -727,17 +730,35 @@ const EN: I18nStrings = {
   uvTierLabel: { LOW: "Low", MODERATE: "Mod.", HIGH: "High", VERY_HIGH: "V.High", UNAVAILABLE: "--" },
   windTierLabel: { CALM: "Calm", BREEZY: "Breezy", WINDY: "Windy", STRONG: "Strong", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `Feels ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `Rain ${pct}% (Umb.)` : `Rain ${pct}% (Dry)`),
-  hudHumidityLine: (pct, tier) => `Humid ${pct}% (${tier})`,
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "Rain (Umb.)"
+        : "Rain --"
+      : umb
+        ? `Rain ${pct}% (Umb.)`
+        : `Rain ${pct}% (No umb.)`,
+  hudHumidityLine: (pct, tier) => `Hum. ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `Air ${verdict} (${cue})`,
+  hudAirLabel: "Air",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "Air Clean · Fresh outdoors"
+      : v === "FAIR"
+        ? "Air Fair · Comfortable"
+        : v === "ELEVATED"
+          ? "Air Elevated · Mask advised"
+          : v === "HIGH"
+            ? "Air High · Mask & limit outdoors"
+            : "Air -- · Syncing",
   hudBaroSummary: (st, hpa, d3) => `Press ${st} ${hpa} (3h ${d3})`,
   hudBaroDeltaLabel: "Press. chg",
   hudHiLoShort: (hi, lo) => `Hi ${hi} / Lo ${lo}`,
   hudForecastNow: "Now",
   hudForecastHourLabel: (hh) => `${hh}:00`,
   hudActionUmbrella: (hh) => (hh ? `Rain around ${hh}:00 - pack umbrella` : "Rain ahead - pack an umbrella"),
-  hudActionAirMask: "Air elevated - mask advised outdoors",
+  hudActionAirElevated: "Air elevated - mask advised outdoors",
+  hudActionAirHigh: "Air poor - mask & limit outdoor time",
   hudActionBaroDrop: "Pressure dropping - hydrate & pace",
   hudActionDryAir: "Dry air - sip +1 extra cup of water",
   hudActionHighUv: "Strong UV - sunglasses & shade",
@@ -747,7 +768,8 @@ const EN: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `Today ${done}/${target} (${mins}m) · Streak ${streak}d`,
   hudFocusEnvBaroCue: "Pressure falling - keep pace gentle",
   hudFocusEnvDryCue: "Dry air - sip water before starting",
-  hudFocusEnvAirCue: "Hazy outdoors - stay calm indoors",
+  hudFocusEnvAirElevated: "Air elevated outside - steady focus inside",
+  hudFocusEnvAirHigh: "Air poor outside - stay calm indoors",
   hudFocusEnvCalmCue: "Relax shoulders & settle into focus",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · Cycle ${cur}/${total}`,
   hudBreatheLeftOnly: (mmss) => `Left ${mmss}`,
@@ -769,7 +791,7 @@ const EN: I18nStrings = {
 
 const JA: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "光と気圧・集中タイマー・日々の記録をメガネと連携",
+  appSubtitle: "天気・体調・集中タイマー・日々の記録をメガネと連携",
   bridgeConnecting: "接続確認中...",
   bridgeConnected: "G2 接続済み",
   bridgePreview: "プレビュー表示",
@@ -777,7 +799,7 @@ const JA: I18nStrings = {
   btnExpandedView: "通常表示",
   hudMirrorLabel: "G2 画面プレビュー",
   hudModeExpanded: (p) => `ページ ${p}/4`,
-  hudModeBaroDetail: "12時間 気圧推移・空気質",
+  hudModeBaroDetail: "12時間予報・気圧",
   hudModeCard: "サマリー表示",
   hudModeBreathe60: "60秒呼吸",
   hudModeEyeRest: "目の休息 (20-20-20)",
@@ -829,7 +851,7 @@ const JA: I18nStrings = {
     paused: "一時停止",
     completed: "完了",
   },
-  tabCondition: "1. 光・気圧",
+  tabCondition: "1. 今日の環境",
   tabFocusBreak: "2. 集中",
   tabBreathe: "3. 呼吸",
   tabActions: "4. 記録",
@@ -846,7 +868,7 @@ const JA: I18nStrings = {
   metricCaffeine: "カフェイン控えめ",
   metricSunset: "日の入り",
   metricNextSunrise: "明日の日の出",
-  companionCafAfter: (clock) => `${clock}以降 控えめ`,
+  companionCafAfter: (clock) => `${clock}以降`,
   caffeineAnchorLabel: "カフェイン控えめ基準",
   caffeineAnchorNote: "睡眠の質を保つため、この時刻以降はカフェインを控える目安です。",
   caffeineOptSunset3: "日没3時間前 (標準)",
@@ -932,11 +954,11 @@ const JA: I18nStrings = {
   hudCachedTag: "[保存済]",
   hudSolarSyncing: "太陽データ同期中...",
   hudArcCafLabel: (c) => `${c}まで`,
-  hudDialDrop: "低下!",
+  hudDialDrop: "低下",
   hudDialRun: "集中",
-  hudDialCue: "状態",
+  hudDialCue: "光",
   hudFooterP1: "[上下]ページ [タップ]12時間 [長押し]更新 [2回]終了",
-  hudFooterBaroDetail: "[タップ/2回/上下] 光・気圧(1/4)へ戻る",
+  hudFooterBaroDetail: "[タップ/2回/上下] 今日の環境(1/4)へ戻る",
   hudFooterP2: "[タップ]開始 [長押し]長さ変更 [上下]ページ [2回]終了",
   hudFooterP2Idle: "[タップ]開始 [長押し]長さ変更 [上下]ページ [2回]終了",
   hudFooterP2Running: "[タップ]一時停止 [長押し]戻す [上下]ページ [2回]終了",
@@ -961,9 +983,9 @@ const JA: I18nStrings = {
   hudPeakShort: "集中ピーク",
   hudEveningCueLine1: "照明を落として睡眠準備",
   hudEveningCueLine2: (riseClock) => `明日の日の出 ${riseClock}`,
-  hudPreDawnCueLine1: "日の出後に朝の光を浴びる",
+  hudPreDawnCueLine1: "起きて朝の光を浴びる",
   hudPreDawnCueLine2: (riseClock, min) => `日の出 ${riseClock} | 光 約${min}分`,
-  hudRiseShort: "日出",
+  hudRiseShort: "日の出",
   hudSetShort: "日没",
   hudCafShort: "カフェイン",
   hudCafPast: "今は控えめ",
@@ -1011,10 +1033,10 @@ const JA: I18nStrings = {
   hudImuActive: "目の休息 20-20-20 ON",
   hudFocusModeShort: "集中",
   hudBreakModeShort: "休憩",
-  hudRingFocusLabel: () => "集中タイム",
-  hudRingBreakLabel: (m) => `休憩 ${m}分`,
-  hudRingPausedLabel: "一時停止",
-  hudRingBreakPausedLabel: "休憩停止",
+  hudRingFocusLabel: () => "集中",
+  hudRingBreakLabel: () => "休憩",
+  hudRingPausedLabel: "停止",
+  hudRingBreakPausedLabel: "停止",
   hudAutoBreakLabel: (m) => `自動休憩 (${m}分)`,
   hudBreakDoneBanner: () => "休憩完了 · 次の集中へ",
   hudBreakCueLine1: "6m先を見て目を休める",
@@ -1050,7 +1072,7 @@ const JA: I18nStrings = {
   listRowCaffeine: (d, clk) =>
     `${d ? "[x]" : "[ ]"} ${clk ? `${clk}以降カフェイン控えめ` : "午後カフェイン控えめ"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 集中タイマー 1回完了`,
-  listRowWater: (c, g, dry) => (dry ? `水 ${c}/${g}杯 (乾燥+1)` : `水 ${c}/${g}杯 [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `水 ${c}/${g}杯 [+1·乾燥]` : `水 ${c}/${g}杯 [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `コーヒー ${c}杯 [+1·控えめ時間]`
@@ -1111,17 +1133,35 @@ const JA: I18nStrings = {
   uvTierLabel: { LOW: "弱", MODERATE: "中", HIGH: "強", VERY_HIGH: "極強", UNAVAILABLE: "--" },
   windTierLabel: { CALM: "風弱", BREEZY: "やや強", WINDY: "風強", STRONG: "強風", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `体感 ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `降水 ${pct}% (傘)` : `降水 ${pct}% (傘不要)`),
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "降水 (傘)"
+        : "降水 --"
+      : umb
+        ? `降水 ${pct}% (傘)`
+        : `降水 ${pct}% (傘不要)`,
   hudHumidityLine: (pct, tier) => `湿度 ${pct}%(${tier})`,
   hudUvWindShort: (uv, wind) => `紫外線${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `空気 ${verdict} (${cue})`,
+  hudAirLabel: "空気",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "空気 きれい · 外出しやすい"
+      : v === "FAIR"
+        ? "空気 ふつう · 普段どおり快適"
+        : v === "ELEVATED"
+          ? "空気 やや多め · 外出時はマスク推奨"
+          : v === "HIGH"
+            ? "空気 注意 · マスク着用・外出控えめ"
+            : "空気 -- · 同期中",
   hudBaroSummary: (st, hpa, d3) => `気圧 ${st} ${hpa} (3時間 ${d3})`,
   hudBaroDeltaLabel: "気圧変化",
   hudHiLoShort: (hi, lo) => `最高 ${hi} / 最低 ${lo}`,
   hudForecastNow: "今",
   hudForecastHourLabel: (hh) => `${Number(hh)}時`,
-  hudActionUmbrella: (hh) => (hh ? `${Number(hh)}時頃から雨予報 · 傘をお持ちください` : "雨予報あり · 傘をお持ちください"),
-  hudActionAirMask: "空気の微粒子が多め · 外出はマスク推奨",
+  hudActionUmbrella: (hh) => (hh ? `${Number(hh)}時頃から雨予報 · 傘を持参` : "雨予報あり · 傘を持参"),
+  hudActionAirElevated: "空気やや多め · 外出時はマスク推奨",
+  hudActionAirHigh: "空気注意 · 長時間の外出は控えめに",
   hudActionBaroDrop: "気圧低下中 · 水分補給と休憩を多めに",
   hudActionDryAir: "空気乾燥中 · 水をもう1杯多めに",
   hudActionHighUv: "紫外線が強め · 日差し対策を忘れずに",
@@ -1131,7 +1171,8 @@ const JA: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `今日 ${done}/${target}回 (${mins}分) · 連続 ${streak}日`,
   hudFocusEnvBaroCue: "気圧低下中 · 短め集中と休憩を優先",
   hudFocusEnvDryCue: "空気乾燥中 · 作業前にひと口水分補給",
-  hudFocusEnvAirCue: "外気やや多め · 室内で落ち着いて集中",
+  hudFocusEnvAirElevated: "外気やや多め · 室内で落ち着いて集中",
+  hudFocusEnvAirHigh: "外気注意 · 室内で無理なく集中",
   hudFocusEnvCalmCue: "背筋を伸ばし、肩の力を抜いて集中",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · ${cur}/${total}周`,
   hudBreatheLeftOnly: (mmss) => `残り ${mmss}`,
@@ -1153,7 +1194,7 @@ const JA: I18nStrings = {
 
 const ZH: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "日光气压、专注计时与每日记录同步至 Even G2 眼镜",
+  appSubtitle: "天气体感、专注计时与每日记录同步至 Even G2 眼镜",
   bridgeConnecting: "连接确认中...",
   bridgeConnected: "G2 已连接",
   bridgePreview: "浏览器预览",
@@ -1161,7 +1202,7 @@ const ZH: I18nStrings = {
   btnExpandedView: "标准视图",
   hudMirrorLabel: "G2 画面预览",
   hudModeExpanded: (p) => `第 ${p}/4 页`,
-  hudModeBaroDetail: "12小时 气压与空气质量",
+  hudModeBaroDetail: "12小时预报·气压",
   hudModeCard: "摘要视图",
   hudModeBreathe60: "60秒呼吸",
   hudModeEyeRest: "护眼休息 (20-20-20)",
@@ -1213,7 +1254,7 @@ const ZH: I18nStrings = {
     paused: "已暂停",
     completed: "已完成",
   },
-  tabCondition: "1. 光照",
+  tabCondition: "1. 今日环境",
   tabFocusBreak: "2. 专注",
   tabBreathe: "3. 呼吸",
   tabActions: "4. 记录",
@@ -1230,7 +1271,7 @@ const ZH: I18nStrings = {
   metricCaffeine: "咖啡因控量",
   metricSunset: "日落",
   metricNextSunrise: "明日日出",
-  companionCafAfter: (clock) => `${clock}后 少喝`,
+  companionCafAfter: (clock) => `${clock}后`,
   caffeineAnchorLabel: "睡眠友好咖啡因参考",
   caffeineAnchorNote: "为保障睡眠质量，建议此时间之后减少或避免咖啡因。",
   caffeineOptSunset3: "日落前3小时 (默认)",
@@ -1316,11 +1357,11 @@ const ZH: I18nStrings = {
   hudCachedTag: "[已缓存]",
   hudSolarSyncing: "太阳数据同步中...",
   hudArcCafLabel: (c) => `至 ${c}`,
-  hudDialDrop: "骤降!",
+  hudDialDrop: "骤降",
   hudDialRun: "专注",
-  hudDialCue: "状态",
+  hudDialCue: "光",
   hudFooterP1: "[滚]切页 [点]详情 [长按]刷新 [2x]退出",
-  hudFooterBaroDetail: "[点/2x/滚] 返回光照·气压(1/4)",
+  hudFooterBaroDetail: "[点/2x/滚] 返回今日环境(1/4)",
   hudFooterP2: "[点]开始 [长按]切时长 [滚]切页 [2x]退出",
   hudFooterP2Idle: "[点]开始 [长按]切时长 [滚]切页 [2x]退出",
   hudFooterP2Running: "[点]暂停 [长按]重置 [滚]切页 [2x]退出",
@@ -1347,7 +1388,7 @@ const ZH: I18nStrings = {
   hudEveningCueLine2: (riseClock) => `明日日出 ${riseClock}`,
   hudPreDawnCueLine1: "日出后到户外采光",
   hudPreDawnCueLine2: (riseClock, min) => `日出 ${riseClock} | 约${min}分`,
-  hudRiseShort: "日出",
+  hudRiseShort: "日の出",
   hudSetShort: "日落",
   hudCafShort: "咖啡因",
   hudCafPast: "此时宜少喝",
@@ -1395,10 +1436,10 @@ const ZH: I18nStrings = {
   hudImuActive: "护眼 20-20-20 已开启",
   hudFocusModeShort: "专注",
   hudBreakModeShort: "休息",
-  hudRingFocusLabel: () => "专注时段",
-  hudRingBreakLabel: (m) => `休息 ${m}分`,
-  hudRingPausedLabel: "已暂停",
-  hudRingBreakPausedLabel: "休息暂停",
+  hudRingFocusLabel: () => "专注",
+  hudRingBreakLabel: () => "休息",
+  hudRingPausedLabel: "暂停",
+  hudRingBreakPausedLabel: "暂停",
   hudAutoBreakLabel: (m) => `自动休息 (${m}分)`,
   hudBreakDoneBanner: () => "休息结束 · 准备专注",
   hudBreakCueLine1: "远眺6米放松双眼",
@@ -1433,7 +1474,7 @@ const ZH: I18nStrings = {
   listRowCaffeine: (d, clk) =>
     `${d ? "[x]" : "[ ]"} ${clk ? `${clk}后少喝咖啡因` : "午后少喝咖啡因"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 完成1次专注计时`,
-  listRowWater: (c, g, dry) => (dry ? `饮水 ${c}/${g}杯 (干燥+1)` : `饮水 ${c}/${g}杯 [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `饮水 ${c}/${g}杯 [+1·干燥]` : `饮水 ${c}/${g}杯 [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `咖啡 ${c}杯 [+1·晚间]`
@@ -1491,19 +1532,37 @@ const ZH: I18nStrings = {
     UNAVAILABLE: "同步中",
   },
   uvTierLabel: { LOW: "弱", MODERATE: "中", HIGH: "强", VERY_HIGH: "极强", UNAVAILABLE: "--" },
-  windTierLabel: { CALM: "微风", BREEZY: "轻风", WINDY: "大风", STRONG: "强风", UNAVAILABLE: "--" },
+  windTierLabel: { CALM: "微风", BREEZY: "和风", WINDY: "较大风", STRONG: "强风", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `体感 ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `降水 ${pct}% (带伞)` : `降水 ${pct}% (免伞)`),
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "降水 (带伞)"
+        : "降水 --"
+      : umb
+        ? `降水 ${pct}% (带伞)`
+        : `降水 ${pct}% (免伞)`,
   hudHumidityLine: (pct, tier) => `湿度 ${pct}%(${tier})`,
   hudUvWindShort: (uv, wind) => `紫外线${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `空气 ${verdict} (${cue})`,
+  hudAirLabel: "空气",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "空气 清新 · 适合户外活动"
+      : v === "FAIR"
+        ? "空气 一般 · 日常外出舒适"
+        : v === "ELEVATED"
+          ? "空气 偏多 · 外出建议戴口罩"
+          : v === "HIGH"
+            ? "空气 注意 · 戴口罩减少外出"
+            : "空气 -- · 同步中",
   hudBaroSummary: (st, hpa, d3) => `气压 ${st} ${hpa} (3小时 ${d3})`,
   hudBaroDeltaLabel: "气压变化",
   hudHiLoShort: (hi, lo) => `最高 ${hi} / 最低 ${lo}`,
   hudForecastNow: "现在",
   hudForecastHourLabel: (hh) => `${Number(hh)}时`,
   hudActionUmbrella: (hh) => (hh ? `${Number(hh)}时前后有雨 · 请带伞` : "预计有雨 · 请带伞"),
-  hudActionAirMask: "空气颗粒偏多 · 外出建议戴口罩",
+  hudActionAirElevated: "空气颗粒偏多 · 外出建议戴口罩",
+  hudActionAirHigh: "空气较差 · 减少长时间户外活动",
   hudActionBaroDrop: "气压下降 · 注意补水与休息",
   hudActionDryAir: "空气干燥 · 建议多喝1杯水",
   hudActionHighUv: "紫外线强 · 注意遮阳防晒",
@@ -1513,7 +1572,8 @@ const ZH: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `今日 ${done}/${target}次 (${mins}分) · 连续 ${streak}天`,
   hudFocusEnvBaroCue: "气压偏低 · 缩短专注并多休息",
   hudFocusEnvDryCue: "空气干燥 · 开始前先喝一口水",
-  hudFocusEnvAirCue: "室外偏浑浊 · 室内安心专注",
+  hudFocusEnvAirElevated: "室外偏浑浊 · 室内安心专注",
+  hudFocusEnvAirHigh: "室外空气较差 · 优先室内专注",
   hudFocusEnvCalmCue: "放松双肩 · 专注当下任务",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · 第${cur}/${total}轮`,
   hudBreatheLeftOnly: (mmss) => `剩余 ${mmss}`,
@@ -1535,7 +1595,7 @@ const ZH: I18nStrings = {
 
 const KO: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "햇빛·기압, 집중 타이머, 일일 기록을 Even G2와 연동",
+  appSubtitle: "날씨·컨디션, 집중 타이머, 일일 기록을 Even G2와 연동",
   bridgeConnecting: "연결 확인 중...",
   bridgeConnected: "G2 연결됨",
   bridgePreview: "브라우저 미리보기",
@@ -1543,7 +1603,7 @@ const KO: I18nStrings = {
   btnExpandedView: "기본 보기",
   hudMirrorLabel: "G2 화면 미리보기",
   hudModeExpanded: (p) => `페이지 ${p}/4`,
-  hudModeBaroDetail: "12시간 기압·대기질",
+  hudModeBaroDetail: "12시간 예보·기압",
   hudModeCard: "요약 보기",
   hudModeBreathe60: "60초 호흡",
   hudModeEyeRest: "눈 휴식 (20-20-20)",
@@ -1595,7 +1655,7 @@ const KO: I18nStrings = {
     paused: "일시정지",
     completed: "완료",
   },
-  tabCondition: "1. 햇빛",
+  tabCondition: "1. 오늘 환경",
   tabFocusBreak: "2. 집중",
   tabBreathe: "3. 호흡",
   tabActions: "4. 기록",
@@ -1612,7 +1672,7 @@ const KO: I18nStrings = {
   metricCaffeine: "카페인 자제",
   metricSunset: "일몰",
   metricNextSunrise: "내일 일출",
-  companionCafAfter: (clock) => `${clock} 이후 자제`,
+  companionCafAfter: (clock) => `${clock} 이후`,
   caffeineAnchorLabel: "수면용 카페인 기준",
   caffeineAnchorNote: "숙면을 위해 이 시각 이후에는 카페인을 줄이는 기준입니다.",
   caffeineOptSunset3: "일몰 3시간 전 (기본)",
@@ -1698,11 +1758,11 @@ const KO: I18nStrings = {
   hudCachedTag: "[저장됨]",
   hudSolarSyncing: "태양 데이터 동기화 중...",
   hudArcCafLabel: (c) => `${c}까지`,
-  hudDialDrop: "하락!",
+  hudDialDrop: "하락",
   hudDialRun: "집중",
-  hudDialCue: "상태",
+  hudDialCue: "빛",
   hudFooterP1: "[스크롤]페이지 [탭]상세 [길게]갱신 [2x]종료",
-  hudFooterBaroDetail: "[탭/2x/스크롤] 햇빛·기압(1/4) 복귀",
+  hudFooterBaroDetail: "[탭/2x/스크롤] 오늘 환경(1/4) 복귀",
   hudFooterP2: "[탭]시작 [길게]시간 [스크롤]페이지 [2x]종료",
   hudFooterP2Idle: "[탭]시작 [길게]시간 [스크롤]페이지 [2x]종료",
   hudFooterP2Running: "[탭]일시정지 [길게]초기화 [스크롤]페이지 [2x]종료",
@@ -1777,10 +1837,10 @@ const KO: I18nStrings = {
   hudImuActive: "눈 휴식 20-20-20 켜짐",
   hudFocusModeShort: "집중",
   hudBreakModeShort: "휴식",
-  hudRingFocusLabel: () => "집중 시간",
-  hudRingBreakLabel: (m) => `휴식 ${m}분`,
-  hudRingPausedLabel: "일시정지",
-  hudRingBreakPausedLabel: "휴식정지",
+  hudRingFocusLabel: () => "집중",
+  hudRingBreakLabel: () => "휴식",
+  hudRingPausedLabel: "정지",
+  hudRingBreakPausedLabel: "정지",
   hudAutoBreakLabel: (m) => `자동 휴식 (${m}분)`,
   hudBreakDoneBanner: () => "휴식 완료 · 집중 준비",
   hudBreakCueLine1: "6m 먼 곳을 보며 눈 휴식",
@@ -1815,7 +1875,7 @@ const KO: I18nStrings = {
   listRowCaffeine: (d, clk) =>
     `${d ? "[x]" : "[ ]"} ${clk ? `${clk} 이후 카페인 자제` : "오후 카페인 자제"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 집중 타이머 1회 완료`,
-  listRowWater: (c, g, dry) => (dry ? `물 ${c}/${g}잔 (건조+1)` : `물 ${c}/${g}잔 [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `물 ${c}/${g}잔 [+1·건조]` : `물 ${c}/${g}잔 [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `커피 ${c}잔 [+1·자제시간]`
@@ -1859,10 +1919,10 @@ const KO: I18nStrings = {
   },
   humidityComfort: { DRY: "건조", COMFORT: "쾌적", HUMID: "다습", UNAVAILABLE: "--" },
   airVerdict: {
-    CLEAN: "맑음",
+    CLEAN: "좋음",
     FAIR: "보통",
-    ELEVATED: "나쁨 (마스크)",
-    HIGH: "주의 (마스크)",
+    ELEVATED: "주의 (마스크)",
+    HIGH: "나쁨 (마스크)",
     UNAVAILABLE: "--",
   },
   airVerdictCue: {
@@ -1875,17 +1935,35 @@ const KO: I18nStrings = {
   uvTierLabel: { LOW: "약함", MODERATE: "보통", HIGH: "강함", VERY_HIGH: "매우강", UNAVAILABLE: "--" },
   windTierLabel: { CALM: "바람약", BREEZY: "보통", WINDY: "바람강", STRONG: "강풍", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `체감 ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `강수 ${pct}% (우산)` : `강수 ${pct}% (우산불필요)`),
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "강수 (우산)"
+        : "강수 --"
+      : umb
+        ? `강수 ${pct}% (우산)`
+        : `강수 ${pct}% (비 없음)`,
   hudHumidityLine: (pct, tier) => `습도 ${pct}%(${tier})`,
   hudUvWindShort: (uv, wind) => `자외선 ${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `공기 ${verdict} (${cue})`,
+  hudAirLabel: "공기",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "공기 좋음 · 야외 활동 쾌적"
+      : v === "FAIR"
+        ? "공기 보통 · 평소대로 무난"
+        : v === "ELEVATED"
+          ? "공기 주의 · 외출 시 마스크 권장"
+          : v === "HIGH"
+            ? "공기 나쁨 · 마스크·외출 자제"
+            : "공기 -- · 동기화 중",
   hudBaroSummary: (st, hpa, d3) => `기압 ${st} ${hpa} (3시간 ${d3})`,
   hudBaroDeltaLabel: "기압변화",
   hudHiLoShort: (hi, lo) => `최고 ${hi} / 최저 ${lo}`,
   hudForecastNow: "지금",
   hudForecastHourLabel: (hh) => `${Number(hh)}시`,
   hudActionUmbrella: (hh) => (hh ? `${Number(hh)}시경 비 예보 · 우산을 챙기세요` : "비 예보 있음 · 우산을 챙기세요"),
-  hudActionAirMask: "공기 먼지 많음 · 외출 시 마스크 권장",
+  hudActionAirElevated: "공기 주의 · 외출 시 마스크 권장",
+  hudActionAirHigh: "공기 나쁨 · 장시간 외출 자제",
   hudActionBaroDrop: "기압 하강 중 · 수분 보충과 휴식 권장",
   hudActionDryAir: "건조한 공기 · 물 한 잔 더 챙기세요",
   hudActionHighUv: "자외선 강함 · 선글라스·차단 권장",
@@ -1895,7 +1973,8 @@ const KO: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `오늘 ${done}/${target}회 (${mins}분) · 연속 ${streak}일`,
   hudFocusEnvBaroCue: "기압 하강 중 · 짧게 집중하고 쉬기",
   hudFocusEnvDryCue: "건조한 공기 · 시작 전 물 한 모금",
-  hudFocusEnvAirCue: "야외 공기 탁함 · 실내에서 차분히 집중",
+  hudFocusEnvAirElevated: "야외 공기 주의 · 실내에서 차분히 집중",
+  hudFocusEnvAirHigh: "야외 공기 나쁨 · 실내에서 무리 없이 집중",
   hudFocusEnvCalmCue: "어깨 힘을 빼고 편안하게 집중하세요",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · ${cur}/${total}회`,
   hudBreatheLeftOnly: (mmss) => `남은 ${mmss}`,
@@ -1917,7 +1996,7 @@ const KO: I18nStrings = {
 
 const DE: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "Tageslicht, Luftdruck, Fokus-Timer & Tageslog für Even G2",
+  appSubtitle: "Wetter, Komfort, Fokus-Timer & Tageslog für Even G2",
   bridgeConnecting: "Verbindung wird geprüft...",
   bridgeConnected: "G2 Verbunden",
   bridgePreview: "Browser-Vorschau",
@@ -1925,7 +2004,7 @@ const DE: I18nStrings = {
   btnExpandedView: "Standard",
   hudMirrorLabel: "G2 Bildschirm-Vorschau",
   hudModeExpanded: (p) => `Seite ${p}/4`,
-  hudModeBaroDetail: "12h Druck & Luftqualität",
+  hudModeBaroDetail: "12h Prognose & Druck",
   hudModeCard: "Kurzansicht",
   hudModeBreathe60: "60s Atemübung",
   hudModeEyeRest: "Augenpause (20-20-20)",
@@ -1977,7 +2056,7 @@ const DE: I18nStrings = {
     paused: "Pausiert",
     completed: "Fertig",
   },
-  tabCondition: "1. Licht",
+  tabCondition: "1. Heute",
   tabFocusBreak: "2. Fokus",
   tabBreathe: "3. Atem",
   tabActions: "4. Log",
@@ -1994,7 +2073,7 @@ const DE: I18nStrings = {
   metricCaffeine: "Koffein meiden",
   metricSunset: "Sonnenuntergang",
   metricNextSunrise: "Nächster Aufgang",
-  companionCafAfter: (clock) => `Ab ${clock} meiden`,
+  companionCafAfter: (clock) => `Ab ${clock}`,
   caffeineAnchorLabel: "Koffein-Richtzeit",
   caffeineAnchorNote: "Für besseren Schlaf nach dieser Zeit auf Koffein verzichten.",
   caffeineOptSunset3: "3h vor Sonnenuntergang (Standard)",
@@ -2080,11 +2159,11 @@ const DE: I18nStrings = {
   hudCachedTag: "[CACHE]",
   hudSolarSyncing: "Sonnendaten laden...",
   hudArcCafLabel: (c) => `Bis ${c}`,
-  hudDialDrop: "ABFALL",
+  hudDialDrop: "ABFL",
   hudDialRun: "FOKUS",
-  hudDialCue: "STATUS",
-  hudFooterP1: "[Scroll] S. [Tap] Druck [Hold] Sync [2x] Exit",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Zurueck zu Licht & Druck (1/4)",
+  hudDialCue: "INFO",
+  hudFooterP1: "[Scroll] S. [Tap] 12h [Hold] Sync [2x] Exit",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Zurück zu Heute (1/4)",
   hudFooterP2: "[Tap] Start [Hold] Takt [Scroll] S. [2x] Exit",
   hudFooterP2Idle: "[Tap] Start [Hold] Takt [Scroll] S. [2x] Exit",
   hudFooterP2Running: "[Tap] Pause [Hold] Reset [Scroll] S. [2x] Exit",
@@ -2094,7 +2173,7 @@ const DE: I18nStrings = {
   hudFooterBreatheRunning: "[Tap] Pause [Hold] Reset [Scroll] S. [2x] Exit",
   hudFooterBreathePaused: "[Tap] Weiter [Hold] Reset [Scroll] S. [2x] Exit",
   hudFooterP3: "[Scroll] Wahl [Tap] Log [Hold] Undo [2x] Exit",
-  hudFooterCard: "[Tap/2x] Zurueck [Hold] Fokus [Scroll] S.",
+  hudFooterCard: "[Tap/2x] Zurück [Hold] Fokus [Scroll] S.",
   hudFooterEyeRest: "[Tap/2x] Weiter · 6m fernsehen",
   hudPhase: {
     MORNING_LIGHT: "MORGENLICHT",
@@ -2107,9 +2186,9 @@ const DE: I18nStrings = {
   hudCloudLabel: "Wolken",
   hudOutLight: (m) => `Morgenlicht ~${m}m`,
   hudPeakShort: "Fokus-Hoch",
-  hudEveningCueLine1: "Licht dimmen fuer guten Schlaf",
+  hudEveningCueLine1: "Licht dimmen für Schlaf",
   hudEveningCueLine2: (riseClock) => `Sonnenaufgang ${riseClock}`,
-  hudPreDawnCueLine1: "Morgenlicht nach Aufgang planen",
+  hudPreDawnCueLine1: "Morgenlicht nach Aufgang",
   hudPreDawnCueLine2: (riseClock, min) => `Aufgang ${riseClock} | ~${min}m`,
   hudRiseShort: "Aufg",
   hudSetShort: "Untg",
@@ -2119,10 +2198,10 @@ const DE: I18nStrings = {
   hudHeroCafBefore: (clock, dur) => `Koffein bis ${clock} (${dur})`,
   hudHeroCafAfter: "Jetzt besser koffeinfrei",
   hudPressureStatus: {
-    DROP_ALERT: "ABFALL",
-    WATCH: "SINKEND",
-    STABLE: "STABIL",
-    RISING: "STEIGEND",
+    DROP_ALERT: "Abfall",
+    WATCH: "Sinkend",
+    STABLE: "Stabil",
+    RISING: "Steigend",
     UNAVAILABLE: "--",
   },
   hudPressureCue: {
@@ -2145,13 +2224,13 @@ const DE: I18nStrings = {
     UNAVAILABLE: "--",
   },
   hudAqiCue: {
-    GOOD: "Gute Luft fuer kurze Pausen draussen",
-    MODERATE: "Akzeptable Aussenluft",
+    GOOD: "Gute Luft für kurze Pausen draußen",
+    MODERATE: "Akzeptable Außenluft",
     USG: "Leichte Belastung · Pausen kurz halten",
     UNHEALTHY: "Schlechte Luft · besser drinnen bleiben",
     VERY_UNHEALTHY: "Sehr schlechte Luft · drinnen bleiben",
     HAZARDOUS: "Gefahr · bitte drinnen bleiben",
-    UNAVAILABLE: "Luftqualitaet wird geladen",
+    UNAVAILABLE: "Luftqualität wird geladen",
   },
   hudInfoOnlyShort: "Nur Hinweis - kein Arzt-Rat",
   hudWearingOn: "Getragen",
@@ -2160,12 +2239,12 @@ const DE: I18nStrings = {
   hudFocusModeShort: "FOKUS",
   hudBreakModeShort: "PAUSE",
   hudRingFocusLabel: () => "FOKUS",
-  hudRingBreakLabel: (m) => `PAUSE ${m}m`,
+  hudRingBreakLabel: () => "PAUSE",
   hudRingPausedLabel: "PAUSE",
   hudRingBreakPausedLabel: "PAUSE",
   hudAutoBreakLabel: (m) => `Auto-Pause (${m}m)`,
   hudBreakDoneBanner: () => "Pause fertig - Fokus bereit",
-  hudBreakCueLine1: "6m weit blicken fuer Augen",
+  hudBreakCueLine1: "6m weit blicken für Augen",
   hudBreakCueLine2: "Ein Glas Wasser trinken",
   hudFocusAutoBreakHint: (b) => `Danach ${b}m Auto-Pause`,
   hudDoneSummary: (b, m) => `Heute: ${b} (${m}m)`,
@@ -2195,9 +2274,9 @@ const DE: I18nStrings = {
   hudConstNode3: "Fokus",
   listRowDaylight: (d) => `${d ? "[x]" : "[ ]"} Morgenlicht (10m+)`,
   listRowCaffeine: (d, clk) =>
-    `${d ? "[x]" : "[ ]"} ${clk ? `Kein Koffein ab ${clk}` : "Spaet kein Koffein"}`,
+    `${d ? "[x]" : "[ ]"} ${clk ? `Kein Koffein ab ${clk}` : "Spät kein Koffein"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 1 Fokus-Einheit`,
-  listRowWater: (c, g, dry) => (dry ? `Wasser ${c}/${g} (Tr. +1)` : `Wasser ${c}/${g} [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `Wasser ${c}/${g} [+1·Tr.]` : `Wasser ${c}/${g} [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `Kaffee ${c} [+1 · spät]`
@@ -2239,7 +2318,7 @@ const DE: I18nStrings = {
     STORM: "Gewitter",
     UNKNOWN: "--",
   },
-  humidityComfort: { DRY: "Trocken", COMFORT: "Angenehm", HUMID: "Schwül", UNAVAILABLE: "--" },
+  humidityComfort: { DRY: "Trock.", COMFORT: "Angen.", HUMID: "Schwül", UNAVAILABLE: "--" },
   airVerdict: {
     CLEAN: "Sauber",
     FAIR: "Mäßig",
@@ -2254,20 +2333,38 @@ const DE: I18nStrings = {
     HIGH: "Draußen kurz bleiben",
     UNAVAILABLE: "Daten laden",
   },
-  uvTierLabel: { LOW: "Niedr.", MODERATE: "Mäßig", HIGH: "Hoch", VERY_HIGH: "S.Hoch", UNAVAILABLE: "--" },
+  uvTierLabel: { LOW: "Niedr.", MODERATE: "Mäßig", HIGH: "Hoch", VERY_HIGH: "Max", UNAVAILABLE: "--" },
   windTierLabel: { CALM: "Ruhig", BREEZY: "Brise", WINDY: "Windig", STRONG: "Stark", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `Gef. ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `Regen ${pct}% (Schirm)` : `Regen ${pct}% (Trocken)`),
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "Regen (Schirm)"
+        : "Regen --"
+      : umb
+        ? `Regen ${pct}% (Schirm)`
+        : `Regen ${pct}% (o. Schirm)`,
   hudHumidityLine: (pct, tier) => `Feuchte ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `Luft ${verdict} (${cue})`,
+  hudAirLabel: "Luft",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "Luft Sauber · Frisch draußen"
+      : v === "FAIR"
+        ? "Luft Mäßig · Angenehm draußen"
+        : v === "ELEVATED"
+          ? "Luft Erhöht · Maske ratsam"
+          : v === "HIGH"
+            ? "Luft Hoch · Maske & kurz raus"
+            : "Luft -- · Daten laden",
   hudBaroSummary: (st, hpa, d3) => `Druck ${st} ${hpa} (3h ${d3})`,
   hudBaroDeltaLabel: "Druck ±",
   hudHiLoShort: (hi, lo) => `Max ${hi} / Min ${lo}`,
   hudForecastNow: "Jetzt",
   hudForecastHourLabel: (hh) => `${hh}:00`,
   hudActionUmbrella: (hh) => (hh ? `Regen um ${hh}:00 - Schirm mitnehmen` : "Regen erwartet - Schirm mitnehmen"),
-  hudActionAirMask: "Luft belastet - draußen Maske ratsam",
+  hudActionAirElevated: "Luft belastet - Maske ratsam",
+  hudActionAirHigh: "Luft schlecht - draußen kurz bleiben",
   hudActionBaroDrop: "Druckabfall - trinken & pausieren",
   hudActionDryAir: "Trockene Luft - +1 Glas Wasser trinken",
   hudActionHighUv: "Starke UV - Sonnenbrille & Schatten",
@@ -2277,7 +2374,8 @@ const DE: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `Heute ${done}/${target} (${mins}m) · Serie ${streak}T`,
   hudFocusEnvBaroCue: "Druck sinkt - ruhiges Tempo wählen",
   hudFocusEnvDryCue: "Trockene Luft - kurz Wasser trinken",
-  hudFocusEnvAirCue: "Draußen belastet - drinnen fokussieren",
+  hudFocusEnvAirElevated: "Draußen belastet - ruhig drinnen arbeiten",
+  hudFocusEnvAirHigh: "Schlechte Außenluft - drinnen fokussieren",
   hudFocusEnvCalmCue: "Schultern lockern & ruhig starten",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · Zyklus ${cur}/${total}`,
   hudBreatheLeftOnly: (mmss) => `Noch ${mmss}`,
@@ -2299,7 +2397,7 @@ const DE: I18nStrings = {
 
 const FR: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "Lumière, pression, minuteur focus & journal synchronisés sur Even G2",
+  appSubtitle: "Météo, confort, minuteur focus & journal synchronisés sur Even G2",
   bridgeConnecting: "Connexion...",
   bridgeConnected: "G2 Connecté",
   bridgePreview: "Aperçu navigateur",
@@ -2307,7 +2405,7 @@ const FR: I18nStrings = {
   btnExpandedView: "Standard",
   hudMirrorLabel: "Aperçu écran G2",
   hudModeExpanded: (p) => `Page ${p}/4`,
-  hudModeBaroDetail: "Pression 12h & Air",
+  hudModeBaroDetail: "Prévision 12h & Pression",
   hudModeCard: "Vue résumé",
   hudModeBreathe60: "Respiration 60s",
   hudModeEyeRest: "Pause yeux (20-20-20)",
@@ -2359,7 +2457,7 @@ const FR: I18nStrings = {
     paused: "En pause",
     completed: "Terminé",
   },
-  tabCondition: "1. Lumière",
+  tabCondition: "1. Météo",
   tabFocusBreak: "2. Focus",
   tabBreathe: "3. Resp.",
   tabActions: "4. Journal",
@@ -2376,7 +2474,7 @@ const FR: I18nStrings = {
   metricCaffeine: "Limite caféine",
   metricSunset: "Coucher du soleil",
   metricNextSunrise: "Prochain lever",
-  companionCafAfter: (clock) => `Après ${clock} (éviter)`,
+  companionCafAfter: (clock) => `Après ${clock}`,
   caffeineAnchorLabel: "Repère caféine & sommeil",
   caffeineAnchorNote: "Pour préserver le sommeil, évitez la caféine après cette heure.",
   caffeineOptSunset3: "3h avant le coucher (défaut)",
@@ -2457,16 +2555,16 @@ const FR: I18nStrings = {
   hudHeaderP2: (m) => `2/4 FOCUS & PAUSE | ${m}m`,
   hudHeaderBreathe60: "3/4 RESP. 60S | 4-4-6",
   hudHeaderP3: (s) => `4/4 JOURNAL | ${s}j`,
-  hudHeaderCard: "LUMIERE & FOCUS",
+  hudHeaderCard: "LUMIÈRE & FOCUS",
   hudHeaderEyeRest: "PAUSE YEUX (20-20-20)",
   hudCachedTag: "[CACHE]",
   hudSolarSyncing: "Sync solaire...",
   hudArcCafLabel: (c) => `Avant ${c}`,
   hudDialDrop: "CHUTE",
   hudDialRun: "FOCUS",
-  hudDialCue: "ETAT",
-  hudFooterP1: "[Scroll] P. [Tap] Courbe [Hold] Sync [2x] Exit",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Retour Lumiere (1/4)",
+  hudDialCue: "ÉTAT",
+  hudFooterP1: "[Scroll] P. [Tap] 12h [Hold] Sync [2x] Exit",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Retour Lumière (1/4)",
   hudFooterP2: "[Tap] Start [Hold] Cycle [Scroll] P. [2x] Exit",
   hudFooterP2Idle: "[Tap] Start [Hold] Cycle [Scroll] P. [2x] Exit",
   hudFooterP2Running: "[Tap] Pause [Hold] Reset [Scroll] P. [2x] Exit",
@@ -2479,37 +2577,37 @@ const FR: I18nStrings = {
   hudFooterCard: "[Tap/2x] Retour [Hold] Focus [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Fermer · Regard 6m",
   hudPhase: {
-    MORNING_LIGHT: "LUMIERE MATIN",
+    MORNING_LIGHT: "LUMIÈRE MATIN",
     DEEP_WORK_PEAK: "PIC FOCUS",
-    CAFFEINE_CUTOFF: "DERNIERE CAFEINE",
+    CAFFEINE_CUTOFF: "DERNIÈRE CAFÉINE",
     SUNSET: "AVANT COUCHER",
   },
   hudPhasePreDawn: "AVANT LEVER",
-  hudPhasePostSunset: "SOIREE CALME",
+  hudPhasePostSunset: "SOIRÉE CALME",
   hudCloudLabel: "Nuages",
-  hudOutLight: (m) => `Lumiere matin ~${m}m`,
+  hudOutLight: (m) => `Lumière matin ~${m}m`,
   hudPeakShort: "Pic focus",
-  hudEveningCueLine1: "Baisser lumiere pour dormir",
+  hudEveningCueLine1: "Baisser lumière pour dormir",
   hudEveningCueLine2: (riseClock) => `Prochain lever ${riseClock}`,
-  hudPreDawnCueLine1: "Prevoir lumiere apres lever",
+  hudPreDawnCueLine1: "Prévoir lumière après lever",
   hudPreDawnCueLine2: (riseClock, min) => `Lever ${riseClock} | ~${min}m`,
   hudRiseShort: "Lev",
   hudSetShort: "Cou",
-  hudCafShort: "Cafeine",
-  hudCafPast: "A eviter",
+  hudCafShort: "Caféine",
+  hudCafPast: "À éviter",
   hudCafIn: (d) => `dans ${d}`,
-  hudHeroCafBefore: (clock, dur) => `Cafeine jusqu'a ${clock} (${dur})`,
-  hudHeroCafAfter: "Eviter la cafeine",
+  hudHeroCafBefore: (clock, dur) => `Caféine jusqu'à ${clock} (${dur})`,
+  hudHeroCafAfter: "Éviter la caféine",
   hudPressureStatus: {
-    DROP_ALERT: "CHUTE",
-    WATCH: "BAISSE",
-    STABLE: "STABLE",
-    RISING: "HAUSSE",
+    DROP_ALERT: "Chute",
+    WATCH: "Baisse",
+    STABLE: "Stable",
+    RISING: "Hausse",
     UNAVAILABLE: "--",
   },
   hudPressureCue: {
     DROP_ALERT: "Chute pression · eau & pauses",
-    WATCH: "Baisse moderee · garder le rythme",
+    WATCH: "Baisse modérée · garder le rythme",
     STABLE: "Pression stable · rythme normal",
     RISING: "Pression en hausse · temps calme",
     UNAVAILABLE: "Pression indisponible",
@@ -2528,28 +2626,28 @@ const FR: I18nStrings = {
   },
   hudAqiCue: {
     GOOD: "Air pur pour vos pauses dehors",
-    MODERATE: "Qualite d'air acceptable",
-    USG: "Air charge · pauses courtes dehors",
-    UNHEALTHY: "Air mediocre · pause en interieur",
-    VERY_UNHEALTHY: "Tres mauvais air · restez dedans",
-    HAZARDOUS: "Air dangereux · restez a l'interieur",
-    UNAVAILABLE: "Qualite d'air en cours",
+    MODERATE: "Qualité d'air acceptable",
+    USG: "Air chargé · pauses courtes dehors",
+    UNHEALTHY: "Air médiocre · pause en intérieur",
+    VERY_UNHEALTHY: "Très mauvais air · restez dedans",
+    HAZARDOUS: "Air dangereux · restez à l'intérieur",
+    UNAVAILABLE: "Qualité d'air en cours",
   },
-  hudInfoOnlyShort: "Info seulement - non medical",
-  hudWearingOn: "Portees",
-  hudWearingOff: "RETIREES",
+  hudInfoOnlyShort: "Info seulement - non médical",
+  hudWearingOn: "Portées",
+  hudWearingOff: "RETIRÉES",
   hudImuActive: "20-20-20 ACTIF",
   hudFocusModeShort: "FOCUS",
   hudBreakModeShort: "PAUSE",
   hudRingFocusLabel: () => "FOCUS",
-  hudRingBreakLabel: (m) => `PAUSE ${m}m`,
+  hudRingBreakLabel: () => "PAUSE",
   hudRingPausedLabel: "PAUSE",
   hudRingBreakPausedLabel: "PAUSE",
   hudAutoBreakLabel: (m) => `Pause auto (${m}m)`,
-  hudBreakDoneBanner: () => "Pause finie - Pret au focus",
-  hudBreakCueLine1: "Regardez a 6m pour les yeux",
+  hudBreakDoneBanner: () => "Pause finie - Prêt au focus",
+  hudBreakCueLine1: "Regardez à 6m pour les yeux",
   hudBreakCueLine2: "Buvez un verre d'eau",
-  hudFocusAutoBreakHint: (b) => `Pause auto ${b}m a la fin`,
+  hudFocusAutoBreakHint: (b) => `Pause auto ${b}m à la fin`,
   hudDoneSummary: (b, m) => `Fait: ${b} (${m}m)`,
   hudP2LogLabel: "Bilan",
   hudBreatheInhaleShort: "Insp",
@@ -2563,23 +2661,23 @@ const FR: I18nStrings = {
     return `${icon} ${w} ${secText}`;
   },
   hudBreatheCalmCue: "Prenez une minute pour souffler",
-  hudBreatheDone: "60s termine · Tap relancer",
-  hudEyeRestHeadline: "REGARDER A 6M",
-  hudEyeRestSub: "Detendez les yeux et la nuque",
+  hudBreatheDone: "60s terminé · Tap relancer",
+  hudEyeRestHeadline: "REGARDER À 6M",
+  hudEyeRestSub: "Détendez les yeux et la nuque",
   hudEyeRestSec: (s) => `${s}s rest.`,
 
   hudConstellationLabel: "Fait",
-  hudStreakShort: (d) => `Serie ${d}j`,
+  hudStreakShort: (d) => `Série ${d}j`,
   hudWaterShort: "Eau",
-  hudCoffeeShort: "Cafe",
+  hudCoffeeShort: "Café",
   hudConstNode1: "Matin",
-  hudConstNode2: "Cafeine",
+  hudConstNode2: "Caféine",
   hudConstNode3: "Focus",
-  listRowDaylight: (d) => `${d ? "[x]" : "[ ]"} Lumiere matin (10m+)`,
+  listRowDaylight: (d) => `${d ? "[x]" : "[ ]"} Lumière matin (10m+)`,
   listRowCaffeine: (d, clk) =>
-    `${d ? "[x]" : "[ ]"} ${clk ? `Sans cafeine apres ${clk}` : "Sans cafeine tard"}`,
+    `${d ? "[x]" : "[ ]"} ${clk ? `Sans caféine après ${clk}` : "Sans caféine tard"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 1 session focus`,
-  listRowWater: (c, g, dry) => (dry ? `Eau ${c}/${g} (Sec +1)` : `Eau ${c}/${g} verres [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `Eau ${c}/${g} [+1·Sec]` : `Eau ${c}/${g} verres [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `Café ${c} [+1 · tardif]`
@@ -2639,17 +2737,35 @@ const FR: I18nStrings = {
   uvTierLabel: { LOW: "Faible", MODERATE: "Modéré", HIGH: "Élevé", VERY_HIGH: "T.Fort", UNAVAILABLE: "--" },
   windTierLabel: { CALM: "Calme", BREEZY: "Brise", WINDY: "Venté", STRONG: "Fort", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `Ress. ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `Pluie ${pct}% (Parap.)` : `Pluie ${pct}% (Sec)`),
-  hudHumidityLine: (pct, tier) => `Humidité ${pct}% (${tier})`,
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "Pluie (Parap.)"
+        : "Pluie --"
+      : umb
+        ? `Pluie ${pct}% (Parap.)`
+        : `Pluie ${pct}% (Sans par.)`,
+  hudHumidityLine: (pct, tier) => `Humid. ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `Air ${verdict} (${cue})`,
+  hudAirLabel: "Air",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "Air Propre · Air frais dehors"
+      : v === "FAIR"
+        ? "Air Correct · Agréable dehors"
+        : v === "ELEVATED"
+          ? "Air Élevé · Masque conseillé"
+          : v === "HIGH"
+            ? "Air Fort · Masque & sorties courtes"
+            : "Air -- · Sync",
   hudBaroSummary: (st, hpa, d3) => `Press ${st} ${hpa} (3h ${d3})`,
   hudBaroDeltaLabel: "Press. ±",
   hudHiLoShort: (hi, lo) => `Max ${hi} / Min ${lo}`,
   hudForecastNow: "Maint.",
   hudForecastHourLabel: (hh) => `${hh}h`,
   hudActionUmbrella: (hh) => (hh ? `Pluie vers ${hh}h - prenez un parapluie` : "Pluie prévue - prenez un parapluie"),
-  hudActionAirMask: "Air chargé - masque conseillé dehors",
+  hudActionAirElevated: "Air chargé - masque conseillé dehors",
+  hudActionAirHigh: "Air médiocre - limiter les sorties",
   hudActionBaroDrop: "Chute de pression - eau & pauses",
   hudActionDryAir: "Air sec - buvez +1 verre d'eau",
   hudActionHighUv: "UV élevé - lunettes & ombre",
@@ -2659,7 +2775,8 @@ const FR: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `Auj. ${done}/${target} (${mins}m) · Série ${streak}j`,
   hudFocusEnvBaroCue: "Pression en baisse - rythme doux",
   hudFocusEnvDryCue: "Air sec - buvez avant de démarrer",
-  hudFocusEnvAirCue: "Air chargé dehors - calme dedans",
+  hudFocusEnvAirElevated: "Air chargé dehors - calme dedans",
+  hudFocusEnvAirHigh: "Air médiocre dehors - restez dedans",
   hudFocusEnvCalmCue: "Détendez les épaules & concentrez-vous",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · Cycle ${cur}/${total}`,
   hudBreatheLeftOnly: (mmss) => `Reste ${mmss}`,
@@ -2681,7 +2798,7 @@ const FR: I18nStrings = {
 
 const ES: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "Luz, presión, temporizador de foco y registro diario en Even G2",
+  appSubtitle: "Clima, confort, temporizador de foco y registro diario en Even G2",
   bridgeConnecting: "Conectando...",
   bridgeConnected: "G2 Conectado",
   bridgePreview: "Vista previa",
@@ -2689,7 +2806,7 @@ const ES: I18nStrings = {
   btnExpandedView: "Estándar",
   hudMirrorLabel: "Vista previa G2",
   hudModeExpanded: (p) => `Página ${p}/4`,
-  hudModeBaroDetail: "Presión 12h y Aire",
+  hudModeBaroDetail: "Pronóstico 12h y Presión",
   hudModeCard: "Vista resumen",
   hudModeBreathe60: "Respiración 60s",
   hudModeEyeRest: "Descanso visual (20-20-20)",
@@ -2741,7 +2858,7 @@ const ES: I18nStrings = {
     paused: "En pausa",
     completed: "Listo",
   },
-  tabCondition: "1. Luz",
+  tabCondition: "1. Hoy",
   tabFocusBreak: "2. Foco",
   tabBreathe: "3. Resp.",
   tabActions: "4. Diario",
@@ -2758,7 +2875,7 @@ const ES: I18nStrings = {
   metricCaffeine: "Límite cafeína",
   metricSunset: "Atardecer",
   metricNextSunrise: "Próximo alba",
-  companionCafAfter: (clock) => `Tras ${clock} (evitar)`,
+  companionCafAfter: (clock) => `Tras ${clock}`,
   caffeineAnchorLabel: "Guía de cafeína y sueño",
   caffeineAnchorNote: "Para cuidar tu sueño, evita cafeína después de esta hora.",
   caffeineOptSunset3: "3h antes del ocaso (estándar)",
@@ -2844,11 +2961,11 @@ const ES: I18nStrings = {
   hudCachedTag: "[CACHE]",
   hudSolarSyncing: "Sincronizando sol...",
   hudArcCafLabel: (c) => `Hasta ${c}`,
-  hudDialDrop: "CAIDA",
+  hudDialDrop: "CAÍDA",
   hudDialRun: "FOCO",
-  hudDialCue: "ESTADO",
-  hudFooterP1: "[Scroll] P. [Tap] Curva [Hold] Sync [2x] Salir",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Volver a Luz (1/4)",
+  hudDialCue: "CLIMA",
+  hudFooterP1: "[Scroll] P. [Tap] 12h [Hold] Sync [2x] Salir",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Volver a Hoy (1/4)",
   hudFooterP2: "[Tap] Inicio [Hold] Ciclo [Scroll] P. [2x] Salir",
   hudFooterP2Idle: "[Tap] Inicio [Hold] Ciclo [Scroll] P. [2x] Salir",
   hudFooterP2Running: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Salir",
@@ -2861,40 +2978,40 @@ const ES: I18nStrings = {
   hudFooterCard: "[Tap/2x] Volver [Hold] Foco [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Cerrar · Mira a 6m",
   hudPhase: {
-    MORNING_LIGHT: "LUZ MANANA",
+    MORNING_LIGHT: "LUZ MAÑANA",
     DEEP_WORK_PEAK: "PICO DE FOCO",
-    CAFFEINE_CUTOFF: "ULTIMA CAFEINA",
+    CAFFEINE_CUTOFF: "ÚLTIMA CAFEÍNA",
     SUNSET: "HASTA OCASO",
   },
   hudPhasePreDawn: "ANTES ALBA",
   hudPhasePostSunset: "CALMA NOCTURNA",
   hudCloudLabel: "Nubes",
-  hudOutLight: (m) => `Luz manana ~${m}m`,
+  hudOutLight: (m) => `Luz mañana ~${m}m`,
   hudPeakShort: "Pico foco",
-  hudEveningCueLine1: "Baja luces y prepara sueno",
-  hudEveningCueLine2: (riseClock) => `Proximo alba ${riseClock}`,
+  hudEveningCueLine1: "Baja luces y prepara sueño",
+  hudEveningCueLine2: (riseClock) => `Próximo alba ${riseClock}`,
   hudPreDawnCueLine1: "Luz exterior tras el alba",
   hudPreDawnCueLine2: (riseClock, min) => `Alba ${riseClock} | ~${min}m`,
   hudRiseShort: "Alba",
   hudSetShort: "Ocaso",
-  hudCafShort: "Cafeina",
+  hudCafShort: "Cafeína",
   hudCafPast: "Evitar ahora",
   hudCafIn: (d) => `en ${d}`,
-  hudHeroCafBefore: (clock, dur) => `Cafeina hasta ${clock} (${dur})`,
-  hudHeroCafAfter: "Mejor sin cafeina ahora",
+  hudHeroCafBefore: (clock, dur) => `Cafeína hasta ${clock} (${dur})`,
+  hudHeroCafAfter: "Mejor sin cafeína ahora",
   hudPressureStatus: {
-    DROP_ALERT: "CAIDA",
-    WATCH: "BAJANDO",
-    STABLE: "ESTABLE",
-    RISING: "SUBIENDO",
+    DROP_ALERT: "Caída",
+    WATCH: "Bajando",
+    STABLE: "Estable",
+    RISING: "Subiendo",
     UNAVAILABLE: "--",
   },
   hudPressureCue: {
-    DROP_ALERT: "Caida fuerte · agua y pausas",
+    DROP_ALERT: "Caída fuerte · agua y pausas",
     WATCH: "Baja moderada · regula ritmo",
-    STABLE: "Presion estable · ritmo normal",
-    RISING: "Presion en alza · tiempo estable",
-    UNAVAILABLE: "Sin datos de presion",
+    STABLE: "Presión estable · ritmo normal",
+    RISING: "Presión en alza · tiempo estable",
+    UNAVAILABLE: "Sin datos de presión",
   },
   hudSparkSpanLabel: (min, max) => `-12h (${min}-${max})`,
   hudSparkNowLabel: "AHORA",
@@ -2913,18 +3030,18 @@ const ES: I18nStrings = {
     MODERATE: "Aire exterior aceptable",
     USG: "Bruma leve · pausas breves fuera",
     UNHEALTHY: "Aire pobre · descansa en interior",
-    VERY_UNHEALTHY: "Aire muy malo · quedate dentro",
+    VERY_UNHEALTHY: "Aire muy malo · quédate dentro",
     HAZARDOUS: "Aire peligroso · evita salir",
     UNAVAILABLE: "Sincronizando aire",
   },
-  hudInfoOnlyShort: "Solo guia - no es consejo medico",
+  hudInfoOnlyShort: "Solo guía - no es consejo médico",
   hudWearingOn: "Puestas",
   hudWearingOff: "QUITADAS",
   hudImuActive: "20-20-20 ACTIVO",
   hudFocusModeShort: "FOCO",
   hudBreakModeShort: "PAUSA",
   hudRingFocusLabel: () => "FOCO",
-  hudRingBreakLabel: (m) => `PAUSA ${m}m`,
+  hudRingBreakLabel: () => "PAUSA",
   hudRingPausedLabel: "PAUSA",
   hudRingBreakPausedLabel: "PAUSA",
   hudAutoBreakLabel: (m) => `Pausa auto (${m}m)`,
@@ -2953,15 +3070,15 @@ const ES: I18nStrings = {
   hudConstellationLabel: "Hecho",
   hudStreakShort: (d) => `Racha ${d}d`,
   hudWaterShort: "Agua",
-  hudCoffeeShort: "Cafe",
+  hudCoffeeShort: "Café",
   hudConstNode1: "Luz",
-  hudConstNode2: "Cafeina",
+  hudConstNode2: "Cafeína",
   hudConstNode3: "Foco",
-  listRowDaylight: (d) => `${d ? "[x]" : "[ ]"} Luz manana (10m+)`,
+  listRowDaylight: (d) => `${d ? "[x]" : "[ ]"} Luz mañana (10m+)`,
   listRowCaffeine: (d, clk) =>
-    `${d ? "[x]" : "[ ]"} ${clk ? `Sin cafeina tras ${clk}` : "Sin cafeina tarde"}`,
-  listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 1 sesion de foco`,
-  listRowWater: (c, g, dry) => (dry ? `Agua ${c}/${g} (Seco +1)` : `Agua ${c}/${g} vasos [+1]`),
+    `${d ? "[x]" : "[ ]"} ${clk ? `Sin cafeína tras ${clk}` : "Sin cafeína tarde"}`,
+  listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 1 sesión de foco`,
+  listRowWater: (c, g, dry) => (dry ? `Agua ${c}/${g} [+1·Seco]` : `Agua ${c}/${g} vasos [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `Café ${c} [+1 · tarde]`
@@ -3007,8 +3124,8 @@ const ES: I18nStrings = {
   airVerdict: {
     CLEAN: "Limpio",
     FAIR: "Aceptable",
-    ELEVATED: "Alto (Masc.)",
-    HIGH: "Alerta (Masc.)",
+    ELEVATED: "Alto (Mascar.)",
+    HIGH: "Malo (Mascar.)",
     UNAVAILABLE: "--",
   },
   airVerdictCue: {
@@ -3021,17 +3138,35 @@ const ES: I18nStrings = {
   uvTierLabel: { LOW: "Bajo", MODERATE: "Mod.", HIGH: "Alto", VERY_HIGH: "M.Alto", UNAVAILABLE: "--" },
   windTierLabel: { CALM: "Calma", BREEZY: "Brisa", WINDY: "Viento", STRONG: "Fuerte", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `Sens. ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `Lluvia ${pct}% (Par.)` : `Lluvia ${pct}% (Seco)`),
-  hudHumidityLine: (pct, tier) => `Humedad ${pct}% (${tier})`,
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "Lluvia (Par.)"
+        : "Lluvia --"
+      : umb
+        ? `Lluvia ${pct}% (Par.)`
+        : `Lluvia ${pct}% (Sin par.)`,
+  hudHumidityLine: (pct, tier) => `Hum. ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `Aire ${verdict} (${cue})`,
+  hudAirLabel: "Aire",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "Aire Limpio · Fresco afuera"
+      : v === "FAIR"
+        ? "Aire Acept. · Cómodo afuera"
+        : v === "ELEVATED"
+          ? "Aire Alto · Mascarilla afuera"
+          : v === "HIGH"
+            ? "Aire Malo · Mascarilla y menos calle"
+            : "Aire -- · Sync",
   hudBaroSummary: (st, hpa, d3) => `Pres ${st} ${hpa} (3h ${d3})`,
   hudBaroDeltaLabel: "Pres. ±",
   hudHiLoShort: (hi, lo) => `Máx ${hi} / Mín ${lo}`,
   hudForecastNow: "Ahora",
   hudForecastHourLabel: (hh) => `${hh}:00`,
   hudActionUmbrella: (hh) => (hh ? `Lluvia sobre ${hh}:00 - lleva paraguas` : "Lluvia prevista - lleva paraguas"),
-  hudActionAirMask: "Partículas altas - mascarilla afuera",
+  hudActionAirElevated: "Aire cargado - usar mascarilla afuera",
+  hudActionAirHigh: "Aire malo - limitar salidas largas",
   hudActionBaroDrop: "Baja de presión - agua y pausas",
   hudActionDryAir: "Aire seco - bebe +1 vaso de agua",
   hudActionHighUv: "UV alto - gafas y sombra",
@@ -3041,7 +3176,8 @@ const ES: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `Hoy ${done}/${target} (${mins}m) · Racha ${streak}d`,
   hudFocusEnvBaroCue: "Presión bajando - ritmo pausado",
   hudFocusEnvDryCue: "Aire seco - bebe agua al iniciar",
-  hudFocusEnvAirCue: "Aire denso afuera - calma adentro",
+  hudFocusEnvAirElevated: "Aire cargado afuera - calma adentro",
+  hudFocusEnvAirHigh: "Aire malo afuera - enfócate adentro",
   hudFocusEnvCalmCue: "Relaja hombros y enfócate con calma",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · Ciclo ${cur}/${total}`,
   hudBreatheLeftOnly: (mmss) => `Quedan ${mmss}`,
@@ -3063,7 +3199,7 @@ const ES: I18nStrings = {
 
 const IT: I18nStrings = {
   appTitle: "Daylight & Focus Cue",
-  appSubtitle: "Luce, pressione, timer focus e diario sincronizzati con Even G2",
+  appSubtitle: "Meteo, comfort, timer focus e diario sincronizzati con Even G2",
   bridgeConnecting: "Connessione...",
   bridgeConnected: "G2 Connesso",
   bridgePreview: "Anteprima browser",
@@ -3071,7 +3207,7 @@ const IT: I18nStrings = {
   btnExpandedView: "Standard",
   hudMirrorLabel: "Anteprima schermo G2",
   hudModeExpanded: (p) => `Pagina ${p}/4`,
-  hudModeBaroDetail: "Pressione 12h e Aria",
+  hudModeBaroDetail: "Previsioni 12h e Pressione",
   hudModeCard: "Vista sintesi",
   hudModeBreathe60: "Respiro 60s",
   hudModeEyeRest: "Pausa occhi (20-20-20)",
@@ -3123,7 +3259,7 @@ const IT: I18nStrings = {
     paused: "In pausa",
     completed: "Fatto",
   },
-  tabCondition: "1. Luce",
+  tabCondition: "1. Oggi",
   tabFocusBreak: "2. Focus",
   tabBreathe: "3. Resp.",
   tabActions: "4. Diario",
@@ -3140,7 +3276,7 @@ const IT: I18nStrings = {
   metricCaffeine: "Limite caffeina",
   metricSunset: "Tramonto",
   metricNextSunrise: "Prossima alba",
-  companionCafAfter: (clock) => `Dopo ${clock} (evita)`,
+  companionCafAfter: (clock) => `Dopo ${clock}`,
   caffeineAnchorLabel: "Guida caffeina e sonno",
   caffeineAnchorNote: "Per dormire bene, evita la caffeina dopo questo orario.",
   caffeineOptSunset3: "3h prima del tramonto (predef.)",
@@ -3229,8 +3365,8 @@ const IT: I18nStrings = {
   hudDialDrop: "CALO",
   hudDialRun: "FOCUS",
   hudDialCue: "STATO",
-  hudFooterP1: "[Scroll] P. [Tap] Curva [Hold] Sync [2x] Esci",
-  hudFooterBaroDetail: "[Tap/2x/Scroll] Torna a Luce (1/4)",
+  hudFooterP1: "[Scroll] P. [Tap] 12h [Hold] Sync [2x] Esci",
+  hudFooterBaroDetail: "[Tap/2x/Scroll] Torna a Oggi (1/4)",
   hudFooterP2: "[Tap] Avvia [Hold] Ciclo [Scroll] P. [2x] Esci",
   hudFooterP2Idle: "[Tap] Avvia [Hold] Ciclo [Scroll] P. [2x] Esci",
   hudFooterP2Running: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Esci",
@@ -3253,7 +3389,7 @@ const IT: I18nStrings = {
   hudCloudLabel: "Nuvole",
   hudOutLight: (m) => `Luce mattino ~${m}m`,
   hudPeakShort: "Picco focus",
-  hudEveningCueLine1: "Abbassa luci e prepara sonno",
+  hudEveningCueLine1: "Abbassa luci, riposa",
   hudEveningCueLine2: (riseClock) => `Prossima alba ${riseClock}`,
   hudPreDawnCueLine1: "Luce esterna dopo l'alba",
   hudPreDawnCueLine2: (riseClock, min) => `Alba ${riseClock} | ~${min}m`,
@@ -3265,10 +3401,10 @@ const IT: I18nStrings = {
   hudHeroCafBefore: (clock, dur) => `Caffeina fino ${clock} (${dur})`,
   hudHeroCafAfter: "Meglio senza caffeina",
   hudPressureStatus: {
-    DROP_ALERT: "CALO",
-    WATCH: "IN CALO",
-    STABLE: "STABILE",
-    RISING: "IN SALITA",
+    DROP_ALERT: "Calo",
+    WATCH: "In calo",
+    STABLE: "Stabile",
+    RISING: "In salita",
     UNAVAILABLE: "--",
   },
   hudPressureCue: {
@@ -3306,7 +3442,7 @@ const IT: I18nStrings = {
   hudFocusModeShort: "FOCUS",
   hudBreakModeShort: "PAUSA",
   hudRingFocusLabel: () => "FOCUS",
-  hudRingBreakLabel: (m) => `PAUSA ${m}m`,
+  hudRingBreakLabel: () => "PAUSA",
   hudRingPausedLabel: "PAUSA",
   hudRingBreakPausedLabel: "PAUSA",
   hudAutoBreakLabel: (m) => `Pausa auto (${m}m)`,
@@ -3335,7 +3471,7 @@ const IT: I18nStrings = {
   hudConstellationLabel: "Fatto",
   hudStreakShort: (d) => `Serie ${d}g`,
   hudWaterShort: "Acqua",
-  hudCoffeeShort: "Caffe",
+  hudCoffeeShort: "Caffè",
   hudConstNode1: "Luce",
   hudConstNode2: "Caffeina",
   hudConstNode3: "Focus",
@@ -3343,7 +3479,7 @@ const IT: I18nStrings = {
   listRowCaffeine: (d, clk) =>
     `${d ? "[x]" : "[ ]"} ${clk ? `No caffeina dopo ${clk}` : "Stop caffeina sera"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 1 sessione focus`,
-  listRowWater: (c, g, dry) => (dry ? `Acqua ${c}/${g} (Secco +1)` : `Acqua ${c}/${g} bicch. [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `Acqua ${c}/${g} [+1·Secco]` : `Acqua ${c}/${g} bicch. [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `Caffè ${c} [+1 · tardi]`
@@ -3403,17 +3539,35 @@ const IT: I18nStrings = {
   uvTierLabel: { LOW: "Basso", MODERATE: "Mod.", HIGH: "Alto", VERY_HIGH: "M.Alto", UNAVAILABLE: "--" },
   windTierLabel: { CALM: "Calmo", BREEZY: "Brezza", WINDY: "Ventoso", STRONG: "Forte", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `Perc. ${t}`,
-  hudRainShort: (pct, umb) => (umb ? `Pioggia ${pct}% (Omb.)` : `Pioggia ${pct}% (Asc.)`),
-  hudHumidityLine: (pct, tier) => `Umidità ${pct}% (${tier})`,
+  hudRainShort: (pct, umb) =>
+    pct === null
+      ? umb
+        ? "Pioggia (Omb.)"
+        : "Pioggia --"
+      : umb
+        ? `Pioggia ${pct}% (Omb.)`
+        : `Pioggia ${pct}% (No omb.)`,
+  hudHumidityLine: (pct, tier) => `Umid. ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
-  hudAirLine: (verdict, cue) => `Aria ${verdict} (${cue})`,
+  hudAirLabel: "Aria",
+  hudAirLine: (v) =>
+    v === "CLEAN"
+      ? "Aria Pulita · Fresca fuori"
+      : v === "FAIR"
+        ? "Aria Discreta · Comodo fuori"
+        : v === "ELEVATED"
+          ? "Aria Alta · Mascherina fuori"
+          : v === "HIGH"
+            ? "Aria Scarsa · Mascherina, esci poco"
+            : "Aria -- · Sync",
   hudBaroSummary: (st, hpa, d3) => `Press ${st} ${hpa} (3h ${d3})`,
   hudBaroDeltaLabel: "Press. ±",
   hudHiLoShort: (hi, lo) => `Max ${hi} / Min ${lo}`,
   hudForecastNow: "Ora",
   hudForecastHourLabel: (hh) => `${hh}:00`,
   hudActionUmbrella: (hh) => (hh ? `Pioggia alle ${hh}:00 - porta ombrello` : "Pioggia prevista - porta ombrello"),
-  hudActionAirMask: "Aria densa - mascherina consigliata",
+  hudActionAirElevated: "Aria densa - mascherina consigliata",
+  hudActionAirHigh: "Aria scarsa - limita uscite lunghe",
   hudActionBaroDrop: "Calo pressione - acqua e pause",
   hudActionDryAir: "Aria secca - bevi +1 bicchiere",
   hudActionHighUv: "UV alto - occhiali e ombra",
@@ -3423,7 +3577,8 @@ const IT: I18nStrings = {
   hudFocusTodayGoal: (done, target, mins, streak) => `Oggi ${done}/${target} (${mins}m) · Serie ${streak}g`,
   hudFocusEnvBaroCue: "Pressione in calo - ritmo graduale",
   hudFocusEnvDryCue: "Aria secca - bevi prima di iniziare",
-  hudFocusEnvAirCue: "Aria densa fuori - focus al chiuso",
+  hudFocusEnvAirElevated: "Aria densa fuori - focus al chiuso",
+  hudFocusEnvAirHigh: "Aria scarsa fuori - resta al chiuso",
   hudFocusEnvCalmCue: "Rilassa le spalle e resta concentrato",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · Ciclo ${cur}/${total}`,
   hudBreatheLeftOnly: (mmss) => `Resta ${mmss}`,

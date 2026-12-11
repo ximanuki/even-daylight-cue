@@ -1284,26 +1284,32 @@ function renderAll(): void {
     const isNight = Boolean(circadian && (circadian.isPreSunrise || circadian.isPostSunsetWindDown));
     const everydayTip = weather?.umbrellaNeeded
       ? t.hudActionUmbrella(firstRainHh)
-      : airVerdict === "ELEVATED" || airVerdict === "HIGH"
-        ? t.hudActionAirMask
-        : barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH"
-          ? t.hudActionBaroDrop
-          : weather?.isDryAir
-            ? t.hudActionDryAir
-            : !isNight && (weather?.uvTier === "HIGH" || weather?.uvTier === "VERY_HIGH")
-              ? t.hudActionHighUv
-              : isNight
-                ? t.hudActionEvening
-                : t.hudActionComfort;
+      : airVerdict === "HIGH"
+        ? t.hudActionAirHigh
+        : airVerdict === "ELEVATED"
+          ? t.hudActionAirElevated
+          : barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH"
+            ? t.hudActionBaroDrop
+            : weather?.isDryAir
+              ? t.hudActionDryAir
+              : !isNight && (weather?.uvTier === "HIGH" || weather?.uvTier === "VERY_HIGH")
+                ? t.hudActionHighUv
+                : isNight
+                  ? t.hudActionEvening
+                  : t.hudActionComfort;
     elCircadianGuidance.textContent = everydayTip;
 
     const hiLoPart =
       weather && weather.todayMaxC !== null && weather.todayMinC !== null
         ? `${weather.todayMaxC}° / ${weather.todayMinC}°`
         : "-- / --";
-    const rainPart = weather
-      ? t.hudRainShort(Math.max(weather.precipProbNowPct ?? 0, weather.precipProbMax12hPct ?? 0), weather.umbrellaNeeded)
-      : "--";
+    const mobPrecipPct =
+      weather && (weather.precipProbNowPct !== null || weather.precipProbMax12hPct !== null)
+        ? weather.precipProbNowPct !== null && weather.precipProbMax12hPct !== null
+          ? Math.max(weather.precipProbNowPct, weather.precipProbMax12hPct)
+          : weather.precipProbMax12hPct ?? weather.precipProbNowPct
+        : null;
+    const rainPart = weather ? t.hudRainShort(mobPrecipPct, weather.umbrellaNeeded) : "--";
     elMetricMorningLight.textContent = `${hiLoPart} · ${rainPart}`;
 
     elMetricDeepWork.textContent =
@@ -1445,9 +1451,11 @@ function renderAll(): void {
         ? t.hudFocusEnvBaroCue
         : isDryAir
           ? t.hudFocusEnvDryCue
-          : airVerdict === "ELEVATED" || airVerdict === "HIGH"
-            ? t.hudFocusEnvAirCue
-            : t.hudFocusEnvCalmCue;
+          : airVerdict === "HIGH"
+            ? t.hudFocusEnvAirHigh
+            : airVerdict === "ELEVATED"
+              ? t.hudFocusEnvAirElevated
+              : t.hudFocusEnvCalmCue;
   }
   elFocusModeBadge.textContent =
     focusTimer.sessionMode === "break" ? t.focusModeBreakBadge(brkMin) : t.focusModeFocusBadge;

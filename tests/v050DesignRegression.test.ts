@@ -252,7 +252,7 @@ describe("v0.5.0 Light×Dark Companion Design & G2 Refined Optical Hairline Regr
       expect(t.uiBreatheRhythmTag).toBe("4-4-6");
       expect(t.controlsDetailsSummary.length).toBeLessThanOrEqual(20);
     }
-    expect(getStrings("ja").companionCafAfter("13:28")).toBe("13:28以降 控えめ");
+    expect(getStrings("ja").companionCafAfter("13:28")).toBe("13:28以降");
     expect(getStrings("ja").controlsDetailsSummary).toBe("操作テスト");
   });
 
@@ -302,7 +302,7 @@ describe("v0.5.0 Light×Dark Companion Design & G2 Refined Optical Hairline Regr
     expect(heroOps).toContain("fillRect(0,2,3,80)");
     expect(heroOps.some((op) => op.startsWith("RR(0.5,0.5,"))).toBe(false);
 
-    // Alert baro pill keeps inverted filled badge + left 3px luminous bar
+    // v0.7.0 weatherDaylightCard uses borderless top hairline (zero 4-sided box)
     const dropBaro: BarometricSnapshot = {
       currentHpa: 1004.2,
       delta3h: -3.2,
@@ -312,20 +312,20 @@ describe("v0.5.0 Light×Dark Companion Design & G2 Refined Optical Hairline Regr
       cue: "Pressure dropping fast",
       pressureHistory12h: [1010, 1009, 1008, 1007, 1005.5, 1004.2],
     };
-    const alertPillOps = recordCanvasOps({
-      kind: "compactBaroAqiPill",
-      width: 278,
-      height: 104,
+    const weatherCardOps = recordCanvasOps({
+      kind: "weatherDaylightCard",
+      width: 164,
+      height: 144,
+      weather: null,
+      circadian: null,
       baro: dropBaro,
-      air: { usAqi: 42, pm25: 8.1, tier: "GOOD", verdict: "CLEAN", tierLabel: "Good", cue: "Air quality is good" },
-      baroBadgeText: "低下警戒",
-      aqiTierText: "良好",
-      cueText: "気圧が急低下中",
+      nowMs: Date.UTC(2026, 11, 8, 2, 0, 0),
+      feelsLabel: "体感 12°",
+      syncingLabel: "同期中",
     });
-    expect(alertPillOps).toContain("fillRect(0,2,3,100)");
-    expect(alertPillOps.some((op) => op.startsWith("RR("))).toBe(true); // inverted alert badge retained
+    expect(weatherCardOps).toContain("M(0.0,0.5)");
+    expect(weatherCardOps.some((op) => op.startsWith("RR(0.5,0.5,"))).toBe(false);
 
-    // Normal baro pill uses borderless text (zero roundRect)
     const stableBaro: BarometricSnapshot = {
       currentHpa: 1014.5,
       delta3h: 0.2,
@@ -335,17 +335,6 @@ describe("v0.5.0 Light×Dark Companion Design & G2 Refined Optical Hairline Regr
       cue: "Pressure is steady",
       pressureHistory12h: [1014, 1014.2, 1014.5],
     };
-    const stablePillOps = recordCanvasOps({
-      kind: "compactBaroAqiPill",
-      width: 278,
-      height: 104,
-      baro: stableBaro,
-      air: { usAqi: 30, pm25: 5.0, tier: "GOOD", verdict: "CLEAN", tierLabel: "Good", cue: "Air quality is good" },
-      baroBadgeText: "安定",
-      aqiTierText: "良好",
-      cueText: "気圧は安定しています",
-    });
-    expect(stablePillOps.some((op) => op.startsWith("RR("))).toBe(false);
 
     // hudFormatter contracts: p4_actions borderColor=5 preserved; p2_body / br_text / card_body dimmed to 3
     const loc = presetToLocation(findCityPreset("tokyo"));

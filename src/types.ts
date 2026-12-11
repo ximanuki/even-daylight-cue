@@ -52,7 +52,7 @@ export interface ForecastPayload {
   timezone: string;
   currentTimeSec: number;
   cloudCoverPct: number;
-  uvIndex: number;
+  uvIndex: number | null;
   surfacePressureHpa: number | null;
   temperatureC?: number | null;
   apparentTemperatureC?: number | null;

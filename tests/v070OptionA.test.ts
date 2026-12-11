@@ -15,7 +15,7 @@ import {
   toLocalDateKey,
 } from "../src/focusCheckin";
 import { buildHudRenderFrame } from "../src/hudFormatter";
-import { SUPPORTED_LANGUAGES } from "../src/i18n";
+import { getStrings, SUPPORTED_LANGUAGES } from "../src/i18n";
 import { parseForecastResponse } from "../src/openMeteo";
 import { createInitialPostureCueState } from "../src/postureCue";
 import {
@@ -32,6 +32,8 @@ import {
   buildWidgetPayload,
   classifyWidgetAirVerdict,
   classifyWidgetHumidity,
+  estimateLvglWidthPx,
+  fitSingleLinePx,
   getWidgetCityLabel,
   SUPPORTED_WIDGET_LANGS,
   WIDGET_CITY_PRESETS,
@@ -528,5 +530,469 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
     expect(wranglerToml).toContain("ORIGIN_MISS_IP_LIMITER");
     expect(wranglerToml).toContain("ORIGIN_MISS_POP_LIMITER");
     expect(wranglerToml).toContain("invocation_logs = false");
+  });
+
+  it("Pass 2: guarantees ZERO silent truncations, ZERO precip 'Dry' contradiction, CJK baro units, monotonic zh wind & ko air, and distinct ELEVATED vs HIGH cues across all 8 languages", () => {
+    const nowMs = Date.UTC(2026, 11, 11, 2, 0, 0);
+    const hour0 = Math.floor(nowMs / 1000) - (Math.floor(nowMs / 1000) % 3600);
+    const tokyo = WIDGET_CITY_PRESETS[0];
+
+    const boxLimits: Record<string, number> = {
+      cardHdr: 336,
+      cardHero: 230,
+      cardBaro: 230,
+      cardColLbl: 104,
+      cardColVal: 230,
+      expHdr: 556,
+      expDayHero: 152,
+      expDayLbl: 116,
+      expDayVal: 152,
+      expEnvHero: 154,
+      expEnvLbl: 104,
+      expEnvVal: 154,
+      expCue: 556,
+    };
+
+    const weatherCodes = [0, 2, 3, 45, 53, 63, 73, 95];
+    const extremeCases = [
+      { tempC: -28, feelsC: -39, precip: 0 as number | null, wind: 199, aqi: 80, pm25: 57.7, d6: -12.3 },
+      { tempC: -18, feelsC: -29, precip: 100 as number | null, wind: 115, aqi: 180, pm25: 95, d6: 3.9 },
+      { tempC: 14, feelsC: 12, precip: 12 as number | null, wind: 3, aqi: 20, pm25: 8, d6: -4.2 },
+      { tempC: 38, feelsC: 44, precip: 95 as number | null, wind: 42, aqi: 180, pm25: 95, d6: 12.4 },
+    ];
+
+    for (const lang of SUPPORTED_WIDGET_LANGS) {
+      let elevatedCue = "";
+      let highCue = "";
+
+      for (const wCode of weatherCodes) {
+        for (const c of extremeCases) {
+          const forecast: RawOpenMeteoForecast = {
+            utc_offset_seconds: 9 * 3600,
+            timezone: "Asia/Tokyo",
+            current: {
+              time: hour0,
+              temperature_2m: c.tempC,
+              apparent_temperature: c.feelsC,
+              relative_humidity_2m: 89,
+              weather_code: wCode,
+              cloud_cover: 75,
+              surface_pressure: 1016,
+              wind_speed_10m: c.wind,
+              uv_index: 9,
+              precipitation_probability: c.precip ?? undefined,
+            },
+            hourly: {
+              time: Array.from({ length: 20 }, (_, i) => hour0 + (i - 7) * 3600),
+              surface_pressure: Array.from({ length: 20 }, (_, i) => (i === 1 ? 1016 - c.d6 : 1016)),
+              precipitation_probability: c.precip === null ? [] : Array.from({ length: 20 }, () => c.precip!),
+              uv_index: Array.from({ length: 20 }, () => 9),
+            },
+            daily: {
+              sunrise: [hour0 - 3 * 3600, hour0 + 21 * 3600],
+              sunset: [hour0 + 7 * 3600, hour0 + 31 * 3600],
+              temperature_2m_max: [c.tempC + 4],
+              temperature_2m_min: [c.tempC - 5],
+            },
+          };
+
+          const res = buildWidgetPayload({
+            lang,
+            cityLabel: getWidgetCityLabel(tokyo, lang),
+            lat: tokyo.latitude,
+            lon: tokyo.longitude,
+            nowMs,
+            forecast,
+            air: { current: { us_aqi: c.aqi, pm2_5: c.pm25 } },
+            offline: false,
+          });
+
+          if (wCode === 3 && c.precip === 0 && c.aqi === 80) elevatedCue = res.display.expCue;
+          if (wCode === 3 && c.precip === 0 && c.aqi === 180) highCue = res.display.expCue;
+
+          expect(res.display.expCue.endsWith("· Open-Meteo"), `${lang} expCue missing suffix`).toBe(true);
+
+          for (const [field, val] of Object.entries(res.display)) {
+            const limit = boxLimits[field];
+            for (const line of val.split("\n")) {
+              // Exact fit without silent truncation
+              expect(
+                fitSingleLinePx(line, limit),
+                `${lang}.${field} overflowed ${limit}px: "${line}"`
+              ).toBe(line);
+              expect(estimateLvglWidthPx(line)).toBeLessThanOrEqual(limit);
+              // Balanced parentheses
+              expect((line.match(/\(/g) ?? []).length).toBe((line.match(/\)/g) ?? []).length);
+              // Zero forbidden jargon
+              expect(FORBIDDEN_JARGON_REGEX.test(line)).toBe(false);
+              // Zero precip "Dry" / "Sec" / "Seco" / "Trocken" / "Asc."
+              if (field === "expDayHero" || field === "cardHero") {
+                expect(/\b(Dry|Sec|Seco|Trocken|Asc\.)\b/.test(line)).toBe(false);
+              }
+              // Zero Western 3h/6h in CJK expEnvVal
+              if (field === "expEnvVal" && ["ja", "zh", "ko"].includes(lang)) {
+                expect(/\b[36]h\b/.test(line)).toBe(false);
+              }
+              // Zero clipped degree symbol on feels line
+              if (field === "expDayHero" && line.includes("°C")) {
+                expect(line.endsWith("°")).toBe(true);
+              }
+              // Zero clipped ko/de/es endings
+              if (field === "expDayHero") {
+                expect(line).not.toContain("우산불필");
+                expect(line.endsWith("Sch")).toBe(false);
+                expect(line.endsWith("Par")).toBe(false);
+              }
+            }
+          }
+        }
+      }
+
+      // Check distinct ELEVATED vs HIGH expCue when non-rainy
+      const nonRainForecast: RawOpenMeteoForecast = {
+        utc_offset_seconds: 9 * 3600,
+        timezone: "Asia/Tokyo",
+        current: {
+          time: hour0, temperature_2m: 14, apparent_temperature: 12,
+          relative_humidity_2m: 55, weather_code: 3, cloud_cover: 75,
+          surface_pressure: 1016, wind_speed_10m: 5, uv_index: 1, precipitation_probability: 5,
+        },
+        hourly: {
+          time: Array.from({ length: 20 }, (_, i) => hour0 + (i - 7) * 3600),
+          surface_pressure: Array.from({ length: 20 }, () => 1016),
+          precipitation_probability: Array.from({ length: 20 }, () => 5),
+          uv_index: Array.from({ length: 20 }, () => 1),
+        },
+        daily: {
+          sunrise: [hour0 - 3 * 3600, hour0 + 21 * 3600],
+          sunset: [hour0 + 7 * 3600, hour0 + 31 * 3600],
+          temperature_2m_max: [17], temperature_2m_min: [8],
+        },
+      };
+      const wElev = buildWidgetPayload({
+        lang, cityLabel: getWidgetCityLabel(tokyo, lang), lat: tokyo.latitude, lon: tokyo.longitude,
+        nowMs, forecast: nonRainForecast, air: { current: { us_aqi: 80, pm2_5: 57.7 } }, offline: false,
+      });
+      const wHigh = buildWidgetPayload({
+        lang, cityLabel: getWidgetCityLabel(tokyo, lang), lat: tokyo.latitude, lon: tokyo.longitude,
+        nowMs, forecast: nonRainForecast, air: { current: { us_aqi: 180, pm2_5: 95 } }, offline: false,
+      });
+      expect(wHigh.display.expCue).not.toBe(wElev.display.expCue);
+      expect(wHigh.display.expCue.endsWith("· Open-Meteo")).toBe(true);
+      expect(wElev.display.expCue.endsWith("· Open-Meteo")).toBe(true);
+    }
+
+    // Verify ko air severity order (ELEVATED = 주의, HIGH = 나쁨) & zh monotonic wind (微风 < 和风 < 较大风 < 强风)
+    const koStrings = getStrings("ko");
+    expect(koStrings.airVerdict.CLEAN).toBe("좋음");
+    expect(koStrings.airVerdict.ELEVATED).toContain("주의");
+    expect(koStrings.airVerdict.HIGH).toContain("나쁨");
+    const zhStrings = getStrings("zh");
+    expect([
+      zhStrings.windTierLabel.CALM,
+      zhStrings.windTierLabel.BREEZY,
+      zhStrings.windTierLabel.WINDY,
+      zhStrings.windTierLabel.STRONG,
+    ]).toEqual(["微风", "和风", "较大风", "强风"]);
+  });
+
+  it("Pass 2: enforces every p1_body line <= 376px, zero double parens in hudAirLine, explicit air label in bd_cue, and distinct ELEVATED/HIGH cues across all 8 languages", () => {
+    const loc = presetToLocation(findCityPreset("tokyo"));
+    const times = [
+      Date.UTC(2026, 11, 11, 2, 0, 0),
+      Date.UTC(2026, 11, 11, 13, 0, 0),
+      Date.UTC(2026, 11, 10, 20, 30, 0),
+    ];
+
+    for (const lang of SUPPORTED_LANGUAGES as readonly LanguageCode[]) {
+      const t = getStrings(lang);
+      expect(t.hudActionAirHigh).not.toBe(t.hudActionAirElevated);
+      expect(t.hudFocusEnvAirHigh).not.toBe(t.hudFocusEnvAirElevated);
+
+      // Zero double parentheses in hudAirLine across all verdicts
+      for (const v of ["CLEAN", "FAIR", "ELEVATED", "HIGH", "UNAVAILABLE"] as const) {
+        const line = t.hudAirLine(v);
+        expect(line).not.toContain(") (");
+        expect(line).not.toMatch(/\(.*\(.*\).*\)/);
+      }
+
+      for (const nowMs of times) {
+        const forecast = makeSampleForecast(nowMs, {
+          humidityPct: 89,
+          windSpeedKmh: 55,
+          uvIndex: 9,
+          weatherCode: 2,
+          precipitationProbPct: 12,
+        });
+        const frameP1 = buildHudRenderFrame({
+          nowMs,
+          language: lang,
+          location: loc,
+          circadian: computeCircadianSnapshot(forecast, nowMs),
+          barometric: computeBarometricSnapshot(forecast),
+          airQuality: classifyUsAqi(180, 95),
+          weather: computeEverydayWeatherSnapshot(forecast),
+          focusTimer: createInitialFocusTimer(25),
+          checkInStore: createInitialCheckInStore(),
+          waterGoalCups: 8,
+          breathe60: createInactiveBreathe60(),
+          postureCue: createInitialPostureCueState(),
+          imuActive: false,
+          isWearing: true,
+          fetchedAtMs: nowMs,
+          isOffline: false,
+          statusBanner: "",
+          overlay: "none",
+          page: 0,
+        });
+        const p1Body = frameP1.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
+        for (const line of p1Body.split("\n")) {
+          expect(
+            estimateLvglWidthPx(line),
+            `p1_body wrap risk (${lang}): "${line}"`
+          ).toBeLessThanOrEqual(376);
+        }
+        // Must NEVER say (Dry) / (Sec) / (Seco) / (Trocken) / (Asc.) on precip line
+        expect(p1Body.split("\n")[0]).not.toMatch(/\((Dry|Sec|Seco|Trocken|Asc\.)\)/);
+
+        // Verify explicit air label on 12h Detail bd_cue line 2
+        const frameDetail = buildHudRenderFrame({
+          nowMs,
+          language: lang,
+          location: loc,
+          circadian: computeCircadianSnapshot(forecast, nowMs),
+          barometric: computeBarometricSnapshot(forecast),
+          airQuality: classifyUsAqi(180, 95),
+          weather: computeEverydayWeatherSnapshot(forecast),
+          focusTimer: createInitialFocusTimer(25),
+          checkInStore: createInitialCheckInStore(),
+          waterGoalCups: 8,
+          breathe60: createInactiveBreathe60(),
+          postureCue: createInitialPostureCueState(),
+          imuActive: false,
+          isWearing: true,
+          fetchedAtMs: nowMs,
+          isOffline: false,
+          statusBanner: "",
+          overlay: "baroDetail",
+          page: 0,
+        });
+        const bdCue = frameDetail.textBoxes.find((b) => b.containerName === "bd_cue")?.content ?? "";
+        expect(bdCue.split("\n")[1]).toContain(t.hudAirLabel);
+      }
+    }
+  });
+
+  it("Pass 2: enforces >= 14px bold canvas floor across all active ImageContainer renderers and removes dead AQI canvas helpers", () => {
+    const src = fs.readFileSync(path.join(ROOT, "src/g2Canvas.ts"), "utf8");
+    expect(src).not.toContain("drawCompactBaroAqiPill");
+    expect(src).not.toContain("drawAqiRadialMeter");
+
+    // Extract bodies of all active renderers used by hudFormatter.ts
+    const activeFns = [
+      "drawFocusProgressRing",
+      "drawVerticalConstellationWater",
+      "drawWeatherDaylightCard",
+      "drawForecast12hChart",
+      "drawMiniSummaryDial",
+      "drawEyeRestTarget",
+    ];
+    for (const fn of activeFns) {
+      const start = src.indexOf(`function ${fn}(`);
+      expect(start, `Missing ${fn}`).toBeGreaterThan(-1);
+      const nextFn = src.indexOf("\nfunction ", start + 10);
+      const body = nextFn > -1 ? src.slice(start, nextFn) : src.slice(start);
+
+      // Every direct ctx.font assignment must be >= 14px and bold/600+
+      for (const m of body.matchAll(/ctx\.font\s*=\s*["`']([^"`']+)["`']/g)) {
+        const fontStr = m[1];
+        const pxMatch = /(\d+(?:\.\d+)?)px/.exec(fontStr);
+        expect(pxMatch, `${fn} font missing px: ${fontStr}`).not.toBeNull();
+        expect(Number(pxMatch![1]), `${fn} font < 14px: ${fontStr}`).toBeGreaterThanOrEqual(14);
+        expect(/bold|600|700/.test(fontStr), `${fn} font not bold: ${fontStr}`).toBe(true);
+      }
+      // Every fitCanvasFontSize call must have minPx >= 14
+      for (const m of body.matchAll(/fitCanvasFontSize\([^,]+,[^,]+,[^,]+,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/g)) {
+        expect(Number(m[1]), `${fn} maxPx < 14`).toBeGreaterThanOrEqual(14);
+        expect(Number(m[2]), `${fn} minPx < 14`).toBeGreaterThanOrEqual(14);
+      }
+    }
+  });
+
+  it("Pass 2 (P2): preserves null/unavailable UV & precipitation without fabricating zero or no-rain in both Worker and Main App", () => {
+    const nowSec = Math.floor(Date.UTC(2026, 11, 11, 2, 0, 0) / 1000);
+    const hour0 = nowSec - (nowSec % 3600);
+
+    // 1. Main App: current & hourly uv_index + precipitation_probability all absent/null
+    const parsed = parseForecastResponse({
+      latitude: 35.6762,
+      longitude: 139.6503,
+      utc_offset_seconds: 9 * 3600,
+      timezone: "Asia/Tokyo",
+      current: {
+        time: nowSec,
+        temperature_2m: 15,
+        apparent_temperature: 14,
+        relative_humidity_2m: 50,
+        weather_code: 3,
+        cloud_cover: 70,
+        surface_pressure: 1015,
+        wind_speed_10m: 8,
+        uv_index: null,
+        precipitation_probability: null,
+      },
+      hourly: {
+        time: [hour0 - 3600, hour0, hour0 + 3600],
+        surface_pressure: [1015, 1015, 1015],
+        cloud_cover: [70, 70, 70],
+        uv_index: [null, null, null],
+        precipitation_probability: [null, null, null],
+      },
+      daily: {
+        sunrise: [hour0 - 3 * 3600, hour0 + 21 * 3600],
+        sunset: [hour0 + 7 * 3600, hour0 + 31 * 3600],
+      },
+    });
+    expect(parsed.uvIndex).toBeNull();
+    expect(parsed.precipitationProbPct).toBeNull();
+
+    const snap = computeEverydayWeatherSnapshot(parsed, nowSec);
+    expect(snap.uvIndex).toBeNull();
+    expect(snap.uvTier).toBe("UNAVAILABLE");
+    expect(snap.precipProbNowPct).toBeNull();
+    expect(snap.precipProbMax12hPct).toBeNull();
+    expect(snap.umbrellaNeeded).toBe(false);
+
+    // Main App HUD must NOT fabricate "0%" or "No umb." / "傘不要"
+    const frameEn = buildHudRenderFrame({
+      nowMs: nowSec * 1000,
+      language: "en",
+      location: presetToLocation(findCityPreset("tokyo")),
+      circadian: computeCircadianSnapshot(parsed, nowSec * 1000),
+      barometric: computeBarometricSnapshot(parsed),
+      airQuality: null,
+      weather: snap,
+      focusTimer: createInitialFocusTimer(25),
+      checkInStore: createInitialCheckInStore(),
+      waterGoalCups: 8,
+      breathe60: createInactiveBreathe60(),
+      postureCue: createInitialPostureCueState(),
+      imuActive: false,
+      isWearing: true,
+      fetchedAtMs: nowSec * 1000,
+      isOffline: false,
+      statusBanner: "",
+      overlay: "none",
+      page: 0,
+    });
+    const p1En = frameEn.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
+    expect(p1En).toContain("Rain --");
+    expect(p1En).not.toContain("Rain 0%");
+    expect(p1En).toContain("UV --");
+
+    // 2. Worker: all-null UV & precip -> "--" and does NOT assert "No rain" / "傘不要" / "Low (UV 0)"
+    const tokyo = WIDGET_CITY_PRESETS[0];
+    const wEn = buildWidgetPayload({
+      lang: "en",
+      cityLabel: "Tokyo",
+      lat: tokyo.latitude,
+      lon: tokyo.longitude,
+      nowMs: nowSec * 1000,
+      forecast: {
+        utc_offset_seconds: 9 * 3600,
+        timezone: "Asia/Tokyo",
+        current: {
+          time: nowSec,
+          temperature_2m: 15,
+          apparent_temperature: 14,
+          relative_humidity_2m: 50,
+          weather_code: 3,
+          cloud_cover: 70,
+          surface_pressure: 1015,
+          wind_speed_10m: 8,
+        },
+        hourly: {
+          time: [hour0 - 3600, hour0, hour0 + 3600],
+          surface_pressure: [1015, 1015, 1015],
+          uv_index: [null, null, null],
+          precipitation_probability: [null, null, null],
+        },
+        daily: {
+          sunrise: [hour0 - 3 * 3600, hour0 + 21 * 3600],
+          sunset: [hour0 + 7 * 3600, hour0 + 31 * 3600],
+        },
+      },
+      air: null,
+      offline: false,
+    });
+    expect(wEn.display.expDayHero).toBe("15°C Feels 14°\nCloudy");
+    expect(wEn.display.expDayVal.split("\n")[1]).toBe("--");
+    expect(wEn.display.expDayVal.split("\n")[2]).toBe("--");
+    expect(wEn.display.cardColVal.split("\n")[1]).toContain("--");
+    expect(wEn.display.cardHero).toBe("15°C (Feels 14°)\nCloudy");
+
+    const wJa = buildWidgetPayload({
+      lang: "ja",
+      cityLabel: "東京",
+      lat: tokyo.latitude,
+      lon: tokyo.longitude,
+      nowMs: nowSec * 1000,
+      forecast: {
+        utc_offset_seconds: 9 * 3600,
+        timezone: "Asia/Tokyo",
+        current: { time: nowSec, temperature_2m: 15, weather_code: 3, cloud_cover: 70, surface_pressure: 1015 },
+        hourly: { time: [hour0], surface_pressure: [1015] },
+        daily: { sunrise: [hour0 - 3 * 3600], sunset: [hour0 + 7 * 3600] },
+      },
+      air: null,
+      offline: false,
+    });
+    expect(wJa.display.expDayHero).not.toContain("傘不要");
+    expect(wJa.display.expDayVal.split("\n")[1]).toBe("--");
+    expect(wJa.display.expDayVal.split("\n")[2]).toBe("--");
+  });
+
+  it("Pass 2 (P2): persists daily breathing completion count accurately past 99 through 100+", () => {
+    const map = new Map<string, string>();
+    const storage: StorageLike = {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    };
+    const nowMs = Date.UTC(2026, 11, 11, 2, 0, 0);
+    const todayKey = toLocalDateKey(nowMs);
+    let store = createInitialCheckInStore();
+    for (let i = 0; i < 105; i++) {
+      store = incrementBreatheCount(store, todayKey);
+    }
+    expect(getTodayEntry(store, todayKey).breatheCountToday).toBe(105);
+
+    saveCheckInStore(store, storage);
+    const reloaded = loadCheckInStore(nowMs, storage);
+    expect(getTodayEntry(reloaded, todayKey).breatheCountToday).toBe(105);
+
+    const frame = buildHudRenderFrame({
+      nowMs,
+      language: "ja",
+      location: presetToLocation(findCityPreset("tokyo")),
+      circadian: null,
+      barometric: null,
+      airQuality: null,
+      weather: null,
+      focusTimer: createInitialFocusTimer(25),
+      checkInStore: reloaded,
+      waterGoalCups: 8,
+      breathe60: createInactiveBreathe60(),
+      postureCue: createInitialPostureCueState(),
+      imuActive: false,
+      isWearing: true,
+      fetchedAtMs: nowMs,
+      isOffline: false,
+      statusBanner: "",
+      overlay: "none",
+      page: 2,
+    });
+    const brText = frame.textBoxes.find((b) => b.containerName === "br_text")?.content ?? "";
+    expect(brText).toContain("105");
   });
 });

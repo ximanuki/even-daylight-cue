@@ -393,8 +393,8 @@ interface WidgetDict {
   weatherWord: Record<WidgetWeatherCondition, string>;
   feelsCard: (temp: string, feels: string) => string;
   feelsExp: (temp: string, feels: string) => string;
-  weatherPrecipCard: (weather: string, pct: number, umbrella: boolean) => string;
-  weatherHeroExp: (weather: string, pct: number, umbrella: boolean) => string;
+  weatherPrecipCard: (weather: string, pct: number | null, umbrella: boolean) => string;
+  weatherHeroExp: (weather: string, pct: number | null, umbrella: boolean) => string;
   humidityCard: (pct: number, tier: string) => string;
   humidityExp: (pct: number, tier: string) => string;
   humidityTier: Record<WidgetHumidityTier, string>;
@@ -404,11 +404,12 @@ interface WidgetDict {
   airVerdictCard: Record<WidgetAirVerdict, string>;
   airVerdictExp: Record<WidgetAirVerdict, string>;
   uvTierShort: Record<WidgetUvTier, string>;
-  uvExpVal: (tier: WidgetUvTier, uv: number) => string;
+  uvExpVal: (tier: WidgetUvTier, uv: number | null) => string;
   windCardShort: Record<WidgetWindTier, string>;
   windExpVal: (tier: WidgetWindTier, kmh: number) => string;
-  precipMaxExp: (pct: number) => string;
+  precipMaxExp: (pct: number | null) => string;
   precipAtHourExp: (pct: number, hh: string) => string;
+  baroDeltaRow: (hours: 3 | 6, deltaStr: string) => string;
   solarCardVal: (clock: string, dur: string) => string;
   solarExpVal: (clock: string, dur: string) => string;
   lblAir: string;
@@ -421,7 +422,8 @@ interface WidgetDict {
   lblWind: string;
   lblBaroDelta: string;
   cueUmbrella: (hh: string | null) => string;
-  cueAirMask: string;
+  cueAirElevated: string;
+  cueAirHigh: string;
   cueDropAlert: string;
   cueWatch: string;
   cueDryAir: string;
@@ -430,6 +432,32 @@ interface WidgetDict {
   cueComfortDay: string;
   cueEvening: string;
   cueOffline: string;
+}
+
+function fitFeelsExp(
+  temp: string,
+  feels: string,
+  longLabel: string,
+  shortLabel: string
+): string {
+  const full = `${temp} ${longLabel} ${feels}`;
+  if (estimateLvglWidthPx(full) <= 146) return full;
+  const mid = `${temp} ${shortLabel} ${feels}`;
+  if (estimateLvglWidthPx(mid) <= 146) return mid;
+  return `${temp} ${shortLabel}${feels}`;
+}
+
+function fitWindExp(w: string, kmh: number): string {
+  const full = `${w} (${kmh} km/h)`;
+  if (estimateLvglWidthPx(full) <= 148) return full;
+  const tight = `${w} (${kmh}km/h)`;
+  if (estimateLvglWidthPx(tight) <= 148) return tight;
+  return `${w} ${kmh}km/h`;
+}
+
+function fitBaroDeltaRow(label: string, deltaStr: string): string {
+  const withUnit = `${label} ${deltaStr} hPa`;
+  return estimateLvglWidthPx(withUnit) <= 148 ? withUnit : `${label} ${deltaStr}`;
 }
 
 const DICT: Record<WidgetLang, WidgetDict> = {
@@ -448,10 +476,15 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STORM: "Storm",
     },
     feelsCard: (temp, feels) => `${temp} (Feels ${feels})`,
-    feelsExp: (temp, feels) =>
-      estimateLvglWidthPx(`${temp} Feels ${feels}`) <= 146 ? `${temp} Feels ${feels}` : `${temp} Fls ${feels}`,
-    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · Rain ${pct}%` : `${w} · Rain ${pct}%`),
-    weatherHeroExp: (w, pct, umb) => (umb ? `Rain ${pct}% Umb.` : `${w} · Dry`),
+    feelsExp: (temp, feels) => fitFeelsExp(temp, feels, "Feels", "Fls"),
+    weatherPrecipCard: (w, pct, _umb) => (pct === null ? w : `${w} · Rain ${pct}%`),
+    weatherHeroExp: (w, pct, umb) => {
+      if (umb) return pct === null ? `${w} · Umb.` : `Rain ${pct}% Umb.`;
+      if (pct === null) return w;
+      const full = `${w} · No rain`;
+      if (estimateLvglWidthPx(full) <= 146) return full;
+      return `${w} · ${pct}%`;
+    },
     humidityCard: (pct, tier) => `Humidity ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "Dry", COMFORT: "Comfy", HUMID: "Humid", UNAVAILABLE: "--" },
@@ -479,18 +512,17 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "Low", MODERATE: "Mod.", HIGH: "High", VERY_HIGH: "V.High", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${DICT.en.uvTierShort[tier]} (Shield)`
-        : `${DICT.en.uvTierShort[tier]} (UV ${Math.round(uv)})`,
-    windCardShort: { CALM: "Calm", BREEZY: "Breezy", WINDY: "Windy", STRONG: "Strong", UNAVAILABLE: "--" },
-    windExpVal: (tier, kmh) => {
-      const w = DICT.en.windCardShort[tier];
-      const full = `${w} (${kmh} km/h)`;
-      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+        : `${DICT.en.uvTierShort[tier]} (UV ${Math.round(uv)})`;
     },
-    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    windCardShort: { CALM: "Calm", BREEZY: "Breezy", WINDY: "Windy", STRONG: "Strong", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => fitWindExp(DICT.en.windCardShort[tier], kmh),
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (12h max)`),
     precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}h`, d),
     solarCardVal: (clk, dur) => `${clk} (in ${dur})`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "Air",
@@ -503,10 +535,11 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "Wind",
     lblBaroDelta: "Press. ±",
     cueUmbrella: (hh) => (hh ? `Rain likely around ${hh}:00 · pack umbrella` : "Rain ahead · pack an umbrella"),
-    cueAirMask: "Air elevated · mask advised",
-    cueDropAlert: "Sharp pressure drop · hydrate & pace tasks",
+    cueAirElevated: "Air elevated · mask advised",
+    cueAirHigh: "Air poor · limit outdoor time",
+    cueDropAlert: "Pressure drop · hydrate & pace tasks",
     cueWatch: "Pressure easing · sip water & pace breaks",
-    cueDryAir: "Dry air today · drink +1 extra cup of water",
+    cueDryAir: "Dry air today · drink +1 extra cup",
     cueHighUv: "Strong UV · sunglasses & shade advised",
     cueWindy: "Windy outdoors · secure light layers",
     cueComfortDay: "Comfortable air & sky · great for a walk",
@@ -529,8 +562,10 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     },
     feelsCard: (temp, feels) => `${temp} (体感${feels})`,
     feelsExp: (temp, feels) => `${temp} 体感${feels}`,
-    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · 降水 ${pct}% 傘` : `${w} · 降水 ${pct}%`),
-    weatherHeroExp: (w, pct, umb) => (umb ? `降水 ${pct}% 傘` : `${w} · 傘不要`),
+    weatherPrecipCard: (w, pct, umb) =>
+      pct === null ? (umb ? `${w} · 傘` : w) : umb ? `${w} · 降水 ${pct}% 傘` : `${w} · 降水 ${pct}%`,
+    weatherHeroExp: (w, pct, umb) =>
+      umb ? (pct === null ? `${w} · 傘` : `降水 ${pct}% 傘`) : pct === null ? w : `${w} · 傘不要`,
     humidityCard: (pct, tier) => `湿度 ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "乾燥", COMFORT: "快適", HUMID: "多湿", UNAVAILABLE: "--" },
@@ -558,10 +593,12 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "弱い", MODERATE: "中程度", HIGH: "強い", VERY_HIGH: "非常に強い", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${tier === "VERY_HIGH" ? "極強" : "強い"} (対策を)`
-        : `${tier === "MODERATE" ? "中" : "弱い"} (UV ${Math.round(uv)})`,
+        : `${tier === "MODERATE" ? "中" : "弱い"} (UV ${Math.round(uv)})`;
+    },
     windCardShort: { CALM: "風 弱", BREEZY: "風 やや強", WINDY: "風 強", STRONG: "強風", UNAVAILABLE: "--" },
     windExpVal: (tier, kmh) => {
       const w = tier === "CALM" ? "弱い" : tier === "BREEZY" ? "中程度" : tier === "WINDY" ? "強い" : tier === "STRONG" ? "強風" : "--";
@@ -570,8 +607,9 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       const wShort = tier === "BREEZY" ? "やや強" : w;
       return `${wShort} ${kmh}km/h`;
     },
-    precipMaxExp: (pct) => `${pct}% (今日最大)`,
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (今日最大)`),
     precipAtHourExp: (pct, hh) => `${pct}% (${Number(hh)}時頃)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}時間`, d),
     solarCardVal: (clk, dur) => `${clk} (あと${dur})`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "空気",
@@ -584,7 +622,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "風",
     lblBaroDelta: "気圧変化",
     cueUmbrella: (hh) => (hh ? `${Number(hh)}時頃から雨予報 · 傘をお持ちください` : "雨予報あり · 傘をお持ちください"),
-    cueAirMask: "空気やや多め · 外出時はマスク推奨",
+    cueAirElevated: "空気やや多め · 外出時はマスク推奨",
+    cueAirHigh: "空気注意 · 長時間の外出は控えめに",
     cueDropAlert: "気圧が急低下 · 水分補給と休憩を多めに",
     cueWatch: "気圧が低下傾向 · こまめに水分と休憩を",
     cueDryAir: "空気が乾燥中 · 水をもう1杯多めに",
@@ -610,8 +649,10 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     },
     feelsCard: (temp, feels) => `${temp} (体感${feels})`,
     feelsExp: (temp, feels) => `${temp} 体感${feels}`,
-    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · 降水 ${pct}% 伞` : `${w} · 降水 ${pct}%`),
-    weatherHeroExp: (w, pct, umb) => (umb ? `降水 ${pct}% 带伞` : `${w} · 免带伞`),
+    weatherPrecipCard: (w, pct, umb) =>
+      pct === null ? (umb ? `${w} · 伞` : w) : umb ? `${w} · 降水 ${pct}% 伞` : `${w} · 降水 ${pct}%`,
+    weatherHeroExp: (w, pct, umb) =>
+      umb ? (pct === null ? `${w} · 带伞` : `降水 ${pct}% 带伞`) : pct === null ? w : `${w} · 免带伞`,
     humidityCard: (pct, tier) => `湿度 ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "干燥", COMFORT: "舒适", HUMID: "潮湿", UNAVAILABLE: "--" },
@@ -639,18 +680,17 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "弱", MODERATE: "中等", HIGH: "强", VERY_HIGH: "极强", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${DICT.zh.uvTierShort[tier]} (防晒)`
-        : `${DICT.zh.uvTierShort[tier]} (UV ${Math.round(uv)})`,
-    windCardShort: { CALM: "微风", BREEZY: "轻风", WINDY: "较大风", STRONG: "大风", UNAVAILABLE: "--" },
-    windExpVal: (tier, kmh) => {
-      const w = tier === "WINDY" ? "强风" : DICT.zh.windCardShort[tier];
-      const full = `${w} (${kmh} km/h)`;
-      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+        : `${DICT.zh.uvTierShort[tier]} (UV ${Math.round(uv)})`;
     },
-    precipMaxExp: (pct) => `${pct}% (今日最大)`,
+    windCardShort: { CALM: "微风", BREEZY: "和风", WINDY: "较大风", STRONG: "强风", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => fitWindExp(DICT.zh.windCardShort[tier], kmh),
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (今日最大)`),
     precipAtHourExp: (pct, hh) => `${pct}% (${Number(hh)}时起)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}小时`, d),
     solarCardVal: (clk, dur) => `${clk} (剩${dur})`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "空气",
@@ -663,7 +703,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "风力",
     lblBaroDelta: "气压变化",
     cueUmbrella: (hh) => (hh ? `${Number(hh)}时前后有雨 · 请随身带伞` : "预计有雨 · 外出请带伞"),
-    cueAirMask: "空气颗粒物偏多 · 建议佩戴口罩",
+    cueAirElevated: "空气颗粒偏多 · 外出建议戴口罩",
+    cueAirHigh: "空气较差 · 减少长时间户外活动",
     cueDropAlert: "气压骤降 · 注意补水与调整节奏",
     cueWatch: "气压偏低 · 记得补水与适度休息",
     cueDryAir: "空气干燥 · 建议多喝一杯水",
@@ -689,8 +730,18 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     },
     feelsCard: (temp, feels) => `${temp} (체감${feels})`,
     feelsExp: (temp, feels) => `${temp} 체감${feels}`,
-    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · 강수 ${pct}% 우산` : `${w} · 강수 ${pct}%`),
-    weatherHeroExp: (w, pct, umb) => (umb ? `강수 ${pct}% 우산` : `${w} · 우산불필요`),
+    weatherPrecipCard: (w, pct, umb) => {
+      const shortW = w === "구름조금" ? "구름" : w;
+      if (pct === null) return umb ? `${shortW} · 우산` : w;
+      return umb ? `${shortW} · 비 ${pct}% 우산` : `${w} · 강수 ${pct}%`;
+    },
+    weatherHeroExp: (w, pct, umb) => {
+      const shortW = w === "구름조금" ? "구름" : w;
+      if (umb) return pct === null ? `${shortW} · 우산` : `강수 ${pct}% 우산`;
+      if (pct === null) return w;
+      const candidate = `${shortW} · 비 없음`;
+      return estimateLvglWidthPx(candidate) <= 146 ? candidate : `${shortW} · 비X`;
+    },
     humidityCard: (pct, tier) => `습도 ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "건조", COMFORT: "쾌적", HUMID: "다습", UNAVAILABLE: "--" },
@@ -704,32 +755,34 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     airVerdictCard: {
-      CLEAN: "맑음",
+      CLEAN: "좋음",
       FAIR: "보통",
-      ELEVATED: "나쁨 (마스크)",
-      HIGH: "주의 (마스크)",
+      ELEVATED: "주의 (마스크)",
+      HIGH: "나쁨 (마스크)",
       UNAVAILABLE: "--",
     },
     airVerdictExp: {
-      CLEAN: "맑음",
+      CLEAN: "좋음",
       FAIR: "보통",
-      ELEVATED: "나쁨 (마스크)",
-      HIGH: "주의 (마스크)",
+      ELEVATED: "주의 (마스크)",
+      HIGH: "나쁨 (마스크)",
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "약함", MODERATE: "보통", HIGH: "강함", VERY_HIGH: "매우강", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${DICT.ko.uvTierShort[tier]} (차단)`
-        : `${DICT.ko.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+        : `${DICT.ko.uvTierShort[tier]} (UV ${Math.round(uv)})`;
+    },
     windCardShort: { CALM: "바람 약", BREEZY: "약간강", WINDY: "바람 강", STRONG: "강풍", UNAVAILABLE: "--" },
     windExpVal: (tier, kmh) => {
       const w = tier === "CALM" ? "약함" : tier === "BREEZY" ? "보통" : tier === "WINDY" ? "강함" : tier === "STRONG" ? "강풍" : "--";
-      const full = `${w} (${kmh} km/h)`;
-      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+      return fitWindExp(w, kmh);
     },
-    precipMaxExp: (pct) => `${pct}% (오늘최대)`,
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (최대)`),
     precipAtHourExp: (pct, hh) => `${pct}% (${Number(hh)}시쯤)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}시간`, d),
     solarCardVal: (clk, dur) => `${clk} (${dur} 후)`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "공기",
@@ -742,7 +795,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "바람",
     lblBaroDelta: "기압변화",
     cueUmbrella: (hh) => (hh ? `${Number(hh)}시경 비 예보 · 우산을 챙기세요` : "비 예보 있음 · 우산을 챙기세요"),
-    cueAirMask: "공기 먼지 많음 · 외출 시 마스크 권장",
+    cueAirElevated: "공기 주의 · 외출 시 마스크 권장",
+    cueAirHigh: "공기 나쁨 · 장시간 외출 자제",
     cueDropAlert: "기압 급하강 · 수분 보충과 휴식 권장",
     cueWatch: "기압 하강 추세 · 물 마시며 휴식하기",
     cueDryAir: "건조한 공기 · 물 한 잔 더 챙기세요",
@@ -767,9 +821,12 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STORM: "Gewitter",
     },
     feelsCard: (temp, feels) => `${temp} (Gef. ${feels})`,
-    feelsExp: (temp, feels) => `${temp} Gef. ${feels}`,
-    weatherPrecipCard: (w, pct, _umb) => `${w} · Regen ${pct}%`,
-    weatherHeroExp: (w, pct, umb) => (umb ? `Regen ${pct}% Sch.` : `${w} · OK`),
+    feelsExp: (temp, feels) => fitFeelsExp(temp, feels, "Gef.", "Gef."),
+    weatherPrecipCard: (w, pct, _umb) => (pct === null ? w : `${w} · Regen ${pct}%`),
+    weatherHeroExp: (w, pct, umb) => {
+      if (umb) return pct === null ? `${w} · Sch.` : pct >= 100 ? `Reg. ${pct}% Sch.` : `Regen ${pct}% Sch.`;
+      return pct === null ? w : `${w} · OK`;
+    },
     humidityCard: (pct, tier) => `Feuchte ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "Trocken", COMFORT: "Angen.", HUMID: "Schwül", UNAVAILABLE: "--" },
@@ -797,18 +854,17 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "Niedr.", MODERATE: "Mäßig", HIGH: "Hoch", VERY_HIGH: "S.Hoch", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${DICT.de.uvTierShort[tier]} (Schutz)`
-        : `${DICT.de.uvTierShort[tier]} (UV ${Math.round(uv)})`,
-    windCardShort: { CALM: "Ruhig", BREEZY: "Brise", WINDY: "Windig", STRONG: "Stark", UNAVAILABLE: "--" },
-    windExpVal: (tier, kmh) => {
-      const w = DICT.de.windCardShort[tier];
-      const full = `${w} (${kmh} km/h)`;
-      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+        : `${DICT.de.uvTierShort[tier]} (UV ${Math.round(uv)})`;
     },
-    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    windCardShort: { CALM: "Ruhig", BREEZY: "Brise", WINDY: "Windig", STRONG: "Stark", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => fitWindExp(DICT.de.windCardShort[tier], kmh),
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (12h max)`),
     precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}h`, d),
     solarCardVal: (clk, dur) => `${clk} (in ${dur})`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "Luft",
@@ -821,7 +877,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "Wind",
     lblBaroDelta: "Druck ±",
     cueUmbrella: (hh) => (hh ? `Regen gegen ${hh}:00 · Schirm mitnehmen` : "Regen erwartet · Schirm einpacken"),
-    cueAirMask: "Luft belastet · draußen Maske empfohlen",
+    cueAirElevated: "Luft belastet · Maske empfohlen",
+    cueAirHigh: "Luft schlecht · draußen kurz halten",
     cueDropAlert: "Starker Druckabfall · trinken & pausieren",
     cueWatch: "Druck sinkt leicht · Wasser & Pausen",
     cueDryAir: "Trockene Luft · +1 Glas Wasser trinken",
@@ -846,9 +903,10 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STORM: "Orage",
     },
     feelsCard: (temp, feels) => `${temp} (Ress. ${feels})`,
-    feelsExp: (temp, feels) => `${temp} Ress. ${feels}`,
-    weatherPrecipCard: (w, pct, _umb) => `${w} · Pluie ${pct}%`,
-    weatherHeroExp: (w, pct, umb) => (umb ? `Pluie ${pct}% Par.` : `${w} · Sec`),
+    feelsExp: (temp, feels) => fitFeelsExp(temp, feels, "Ress.", "Res."),
+    weatherPrecipCard: (w, pct, _umb) => (pct === null ? w : `${w} · Pluie ${pct}%`),
+    weatherHeroExp: (w, pct, umb) =>
+      umb ? (pct === null ? `${w} · Par.` : `Pluie ${pct}% Par.`) : pct === null ? w : `${w} · ${pct}%`,
     humidityCard: (pct, tier) => `Humidité ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "Sec", COMFORT: "Confort", HUMID: "Humide", UNAVAILABLE: "--" },
@@ -876,18 +934,17 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "Faible", MODERATE: "Modéré", HIGH: "Élevé", VERY_HIGH: "T.Fort", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${DICT.fr.uvTierShort[tier]} (Prot.)`
-        : `${DICT.fr.uvTierShort[tier]} (UV ${Math.round(uv)})`,
-    windCardShort: { CALM: "Calme", BREEZY: "Brise", WINDY: "Venté", STRONG: "Fort", UNAVAILABLE: "--" },
-    windExpVal: (tier, kmh) => {
-      const w = DICT.fr.windCardShort[tier];
-      const full = `${w} (${kmh} km/h)`;
-      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+        : `${DICT.fr.uvTierShort[tier]} (UV ${Math.round(uv)})`;
     },
-    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    windCardShort: { CALM: "Calme", BREEZY: "Brise", WINDY: "Venté", STRONG: "Fort", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => fitWindExp(DICT.fr.windCardShort[tier], kmh),
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (12h max)`),
     precipAtHourExp: (pct, hh) => `${pct}% (~${hh}h)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}h`, d),
     solarCardVal: (clk, dur) => `${clk} (dans ${dur})`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "Air",
@@ -900,7 +957,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "Vent",
     lblBaroDelta: "Press. ±",
     cueUmbrella: (hh) => (hh ? `Pluie vers ${hh}h · prenez un parapluie` : "Pluie prévue · prenez un parapluie"),
-    cueAirMask: "Air chargé · masque conseillé dehors",
+    cueAirElevated: "Air chargé · masque conseillé",
+    cueAirHigh: "Air médiocre · limiter les sorties",
     cueDropAlert: "Chute de pression · hydrater & ralentir",
     cueWatch: "Pression en baisse · eau & pauses",
     cueDryAir: "Air sec · buvez +1 verre d'eau",
@@ -925,9 +983,12 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STORM: "Torm.",
     },
     feelsCard: (temp, feels) => `${temp} (Sens. ${feels})`,
-    feelsExp: (temp, feels) => `${temp} Sens. ${feels}`,
-    weatherPrecipCard: (w, pct, _umb) => `${w} · Lluvia ${pct}%`,
-    weatherHeroExp: (w, pct, umb) => (umb ? `Lluvia ${pct}% Par.` : `${w} · Seco`),
+    feelsExp: (temp, feels) => fitFeelsExp(temp, feels, "Sens.", "Sen."),
+    weatherPrecipCard: (w, pct, _umb) => (pct === null ? w : `${w} · Lluvia ${pct}%`),
+    weatherHeroExp: (w, pct, umb) => {
+      if (umb) return pct === null ? `${w} · Par.` : pct >= 100 ? `Lluv. ${pct}% Par.` : `Lluvia ${pct}% Par.`;
+      return pct === null ? w : `${w} · ${pct}%`;
+    },
     humidityCard: (pct, tier) => `Humedad ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "Seco", COMFORT: "Cómodo", HUMID: "Húmedo", UNAVAILABLE: "--" },
@@ -943,30 +1004,29 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     airVerdictCard: {
       CLEAN: "Limpio",
       FAIR: "Acept.",
-      ELEVATED: "Alto (Masc.)",
-      HIGH: "Alerta (Masc.)",
+      ELEVATED: "Alto (Mascar.)",
+      HIGH: "Alerta (Mascar.)",
       UNAVAILABLE: "--",
     },
     airVerdictExp: {
       CLEAN: "Limpio",
       FAIR: "Acept.",
-      ELEVATED: "Alto (Masc.)",
-      HIGH: "Alerta (Masc.)",
+      ELEVATED: "Alto (Mascar.)",
+      HIGH: "Malo (Mascar.)",
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "Bajo", MODERATE: "Mod.", HIGH: "Alto", VERY_HIGH: "M.Alto", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${DICT.es.uvTierShort[tier]} (Prot.)`
-        : `${DICT.es.uvTierShort[tier]} (UV ${Math.round(uv)})`,
-    windCardShort: { CALM: "Calma", BREEZY: "Brisa", WINDY: "Viento", STRONG: "Fuerte", UNAVAILABLE: "--" },
-    windExpVal: (tier, kmh) => {
-      const w = DICT.es.windCardShort[tier];
-      const full = `${w} (${kmh} km/h)`;
-      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+        : `${DICT.es.uvTierShort[tier]} (UV ${Math.round(uv)})`;
     },
-    precipMaxExp: (pct) => `${pct}% (12h máx)`,
+    windCardShort: { CALM: "Calma", BREEZY: "Brisa", WINDY: "Viento", STRONG: "Fuerte", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => fitWindExp(DICT.es.windCardShort[tier], kmh),
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (12h máx)`),
     precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}h`, d),
     solarCardVal: (clk, dur) => `${clk} (en ${dur})`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "Aire",
@@ -979,7 +1039,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "Viento",
     lblBaroDelta: "Pres. ±",
     cueUmbrella: (hh) => (hh ? `Lluvia sobre las ${hh}:00 · lleva paraguas` : "Lluvia prevista · lleva paraguas"),
-    cueAirMask: "Partículas altas · mascarilla recomendada",
+    cueAirElevated: "Aire cargado · usar mascarilla",
+    cueAirHigh: "Aire malo · limitar salidas largas",
     cueDropAlert: "Baja de presión · hidratar y pausar",
     cueWatch: "Presión bajando · bebe agua y pausa",
     cueDryAir: "Aire seco · bebe +1 vaso de agua",
@@ -1004,9 +1065,10 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STORM: "Temp.",
     },
     feelsCard: (temp, feels) => `${temp} (Perc. ${feels})`,
-    feelsExp: (temp, feels) => `${temp} Perc. ${feels}`,
-    weatherPrecipCard: (w, pct, _umb) => `${w} · Pioggia ${pct}%`,
-    weatherHeroExp: (w, pct, umb) => (umb ? `Piog. ${pct}% Omb.` : `${w} · OK`),
+    feelsExp: (temp, feels) => fitFeelsExp(temp, feels, "Perc.", "Prc."),
+    weatherPrecipCard: (w, pct, _umb) => (pct === null ? w : `${w} · Pioggia ${pct}%`),
+    weatherHeroExp: (w, pct, umb) =>
+      umb ? (pct === null ? `${w} · Omb.` : `Piog. ${pct}% Omb.`) : pct === null ? w : `${w} · OK`,
     humidityCard: (pct, tier) => `Umidità ${pct}% (${tier})`,
     humidityExp: (pct, tier) => `${pct}% (${tier})`,
     humidityTier: { DRY: "Secco", COMFORT: "Comodo", HUMID: "Umido", UNAVAILABLE: "--" },
@@ -1034,18 +1096,20 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       UNAVAILABLE: "--",
     },
     uvTierShort: { LOW: "Basso", MODERATE: "Mod.", HIGH: "Alto", VERY_HIGH: "M.Alto", UNAVAILABLE: "--" },
-    uvExpVal: (tier, uv) =>
-      tier === "HIGH" || tier === "VERY_HIGH"
+    uvExpVal: (tier, uv) => {
+      if (tier === "UNAVAILABLE" || uv === null) return "--";
+      return tier === "HIGH" || tier === "VERY_HIGH"
         ? `${DICT.it.uvTierShort[tier]} (Prot.)`
-        : `${DICT.it.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+        : `${DICT.it.uvTierShort[tier]} (UV ${Math.round(uv)})`;
+    },
     windCardShort: { CALM: "Calmo", BREEZY: "Brezza", WINDY: "Ventoso", STRONG: "Forte", UNAVAILABLE: "--" },
     windExpVal: (tier, kmh) => {
       const w = tier === "WINDY" ? "Vent." : DICT.it.windCardShort[tier];
-      const full = `${w} (${kmh} km/h)`;
-      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+      return fitWindExp(w, kmh);
     },
-    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    precipMaxExp: (pct) => (pct === null ? "--" : `${pct}% (12h max)`),
     precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    baroDeltaRow: (h, d) => fitBaroDeltaRow(`${h}h`, d),
     solarCardVal: (clk, dur) => `${clk} (tra ${dur})`,
     solarExpVal: (clk, dur) => `${clk} (${dur})`,
     lblAir: "Aria",
@@ -1058,7 +1122,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblWind: "Vento",
     lblBaroDelta: "Press. ±",
     cueUmbrella: (hh) => (hh ? `Pioggia verso le ${hh}:00 · porta ombrello` : "Pioggia prevista · porta un ombrello"),
-    cueAirMask: "Aria densa · mascherina consigliata",
+    cueAirElevated: "Aria densa · mascherina consigliata",
+    cueAirHigh: "Aria scarsa · limita uscite lunghe",
     cueDropAlert: "Calo pressione · idratati e fai pause",
     cueWatch: "Pressione in calo · bevi acqua e pausa",
     cueDryAir: "Aria secca · bevi +1 bicchiere d'acqua",
@@ -1447,24 +1512,28 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   const feelsC = rawFeels !== null ? Math.round(rawFeels) : tempC;
   const humidityPct = rawHum !== null ? Math.max(0, Math.min(100, Math.round(rawHum))) : null;
   const windKmh = rawWind !== null ? Math.max(0, Math.round(rawWind)) : null;
-  const uvVal = rawUv !== null ? Math.max(0, Math.round(rawUv * 10) / 10) : 0;
+  const uvVal = rawUv !== null ? Math.max(0, Math.round(rawUv * 10) / 10) : null;
   const precipNowPct =
-    rawPrecipNow !== null ? Math.max(0, Math.min(100, Math.round(rawPrecipNow))) : 0;
+    rawPrecipNow !== null ? Math.max(0, Math.min(100, Math.round(rawPrecipNow))) : null;
 
   // 12h upcoming precipitation max and first rainy hour (>=40%)
   const baseHourSec = Math.floor(refSec / 3600) * 3600;
-  let precipMax12h = precipNowPct;
+  let precipMax12h: number | null = precipNowPct;
   let firstRainHh: string | null = null;
   for (let h = 0; h <= 11; h++) {
     const p = findSeriesNear(hTimes, hPrecip, baseHourSec + h * 3600, 2400);
     if (p !== null) {
       const rp = Math.max(0, Math.min(100, Math.round(p)));
-      if (rp > precipMax12h) precipMax12h = rp;
+      if (precipMax12h === null || rp > precipMax12h) precipMax12h = rp;
       if (firstRainHh === null && rp >= 40) {
         firstRainHh = formatLocalClock((baseHourSec + h * 3600) * 1000, utcOffsetSec).slice(0, 2);
       }
     }
   }
+  const precipDisplayPct: number | null =
+    precipNowPct !== null && precipMax12h !== null
+      ? Math.max(precipNowPct, precipMax12h)
+      : precipMax12h ?? precipNowPct;
 
   // Daily High / Low matched to local calendar day
   const nowDay = localCalendarDayIndex(nowMs, utcOffsetSec);
@@ -1480,8 +1549,8 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   const weatherCond = classifyWidgetWeather(rawCode, cloudCoverPct);
   const weatherWord = t.weatherWord[weatherCond];
   const umbrellaNeeded =
-    precipNowPct >= 40 ||
-    precipMax12h >= 40 ||
+    (precipNowPct !== null && precipNowPct >= 40) ||
+    (precipMax12h !== null && precipMax12h >= 40) ||
     weatherCond === "RAIN" ||
     weatherCond === "DRIZZLE" ||
     weatherCond === "STORM" ||
@@ -1549,8 +1618,10 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
     cueBody = t.cueOffline;
   } else if (umbrellaNeeded) {
     cueBody = t.cueUmbrella(firstRainHh);
-  } else if (airVerdict === "ELEVATED" || airVerdict === "HIGH") {
-    cueBody = t.cueAirMask;
+  } else if (airVerdict === "HIGH") {
+    cueBody = t.cueAirHigh;
+  } else if (airVerdict === "ELEVATED") {
+    cueBody = t.cueAirElevated;
   } else if (baroStatus === "DROP_ALERT") {
     cueBody = t.cueDropAlert;
   } else if (baroStatus === "WATCH") {
@@ -1584,7 +1655,7 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   const cardHeroL1 = fitSingleLinePx(t.feelsCard(tempStr, feelsStr), 224);
   const rawCardHeroL2 = t.weatherPrecipCard(
     weatherWord,
-    Math.max(precipNowPct, precipMax12h),
+    precipDisplayPct,
     umbrellaNeeded
   );
   const dedupCardHeroL2 =
@@ -1633,7 +1704,7 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
 
   const expDayHeroL1 = fitSingleLinePx(t.feelsExp(tempStr, feelsStr), 146);
   const expDayHeroL2 = fitSingleLinePx(
-    t.weatherHeroExp(weatherWord, Math.max(precipNowPct, precipMax12h), umbrellaNeeded),
+    t.weatherHeroExp(weatherWord, precipDisplayPct, umbrellaNeeded),
     146
   );
   const expDayHero = `${expDayHeroL1}\n${expDayHeroL2}`;
@@ -1647,7 +1718,7 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
 
   const hiLoStr = maxC !== null && minC !== null ? `${maxC}° / ${minC}°` : "-- / --";
   const rainExpStr =
-    firstRainHh !== null
+    firstRainHh !== null && precipMax12h !== null
       ? t.precipAtHourExp(precipMax12h, firstRainHh)
       : t.precipMaxExp(precipMax12h);
   const expDayVal = [
@@ -1671,14 +1742,12 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
     fitSingleLinePx(t.lblBaroDelta, 98),
   ].join("\n");
 
-  const baroDeltaWide = `3h ${formatSignedDelta(d3)} / 6h ${formatSignedDelta(d6)}`;
-  const baroDeltaTight = `3h${formatSignedDelta(d3)}/6h${formatSignedDelta(d6)}`;
   const baroDeltaVal =
-    estimateLvglWidthPx(baroDeltaWide) <= 148
-      ? baroDeltaWide
-      : estimateLvglWidthPx(baroDeltaTight) <= 148
-        ? baroDeltaTight
-        : `${formatSignedDelta(d3)} / ${formatSignedDelta(d6)} hPa`;
+    d6 !== null
+      ? t.baroDeltaRow(6, formatSignedDelta(d6))
+      : d3 !== null
+        ? t.baroDeltaRow(3, formatSignedDelta(d3))
+        : "--";
 
   const expEnvVal = [
     fitSingleLinePx(

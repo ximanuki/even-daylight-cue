@@ -111,7 +111,7 @@ v0.7.0では、4ページのG2画面と公式グラスウィジェットを「�
 | File | Resolution | Purpose |
 | --- | --- | --- |
 | `store-assets/store-background.png` | `1200×630` | Pure monochrome (`R === G === B`, 0 non-gray pixels) Linear Obsidian precision-instrument store hero background |
-| `store-assets/01-g2-daylight-baro.png` | `1248×672` | English (`en`) Even G2 Page 1/4 — Daylight horizon, countdown, barometric pressure & AQI on `#030905` matte lens |
+| `store-assets/01-g2-daylight-baro.png` | `1248×672` | English (`en`) Even G2 Page 1/4 — Today's Weather & Comfort (temperature, feels-like, humidity, rain/umbrella, barometric pressure, air comfort & daylight horizon) on `#030905` matte lens |
 | `store-assets/02-g2-focus-timer.png` | `1248×672` | English (`en`) Even G2 Page 2/4 — Focus & Auto-Break timer (`25/5`, `50/10`, `90/20`) on `#030905` matte lens |
 | `store-assets/03-g2-breathe60.png` | `1248×672` | English (`en`) Even G2 Page 3/4 — 60s 4-4-6 guided breathing (`Inhale`) with side-profile character on `#030905` matte lens |
 | `store-assets/04-g2-daily-log.png` | `1248×672` | English (`en`) Even G2 Page 4/4 — 5-row Daily Log with cursor, check-ins, and hydration progress on `#030905` matte lens |
@@ -124,7 +124,7 @@ v0.7.0では、4ページのG2画面と公式グラスウィジェットを「�
 ## 6. Reviewer Verification Steps
 
 1. **Official Glasses Widget (`Even App >= 2.5.0`):** Add the Daylight & Focus Cue widget without any prior setup and verify immediate live rendering in both Card (`352×288`) and Expanded (`576×288`) views—including the dynamic solar trajectory arc, 12-hour pressure sparkline, aligned multi-column metrics, and single-line bottom cue. Change city or language in the companion app and confirm the widget reflects updated preferences.
-2. **Companion Light & Dark Appearance & Tabbed Layout:** Toggle the top-right appearance button (`Auto` / `Light` / `Dark`) and switch across the 4 tabs (`1. Light` .. `4. Log`) above the glasses preview.
-3. **Daylight, Pressure & Air (1/4) & 12h Trend:** Verify localized city name, cloud cover, caffeine cutoff time, and pressure/AQI cue directly from Open-Meteo. Tap to open `12h Baro & AQI`; tap or double-tap to return cleanly.
+2. **Companion Light & Dark Appearance & Tabbed Layout:** Toggle the top-right appearance button (`Auto` / `Light` / `Dark`) and switch across the 4 tabs (`1. Today` .. `4. Log`) above the glasses preview.
+3. **Today's Weather & Comfort (1/4) & 12h Forecast:** Verify localized city name, temperature, feels-like, humidity comfort, rain/umbrella cue, barometric pressure, and safe-side air-comfort verdict directly from Open-Meteo. Tap to open `12h Forecast & Pressure`; tap or double-tap to return cleanly.
 4. **Focus & Auto-Break (2/4) & 60s Breathing Reset (3/4):** Test preset cycling (`25/5`, `50/10`, `90/20`), automatic break transition, wear-detection pause/resume, and 60s 4-4-6 breathing guidance.
 5. **Daily Log (4/4) & Root Exit:** Log items with preserved cursor position, long-press to undo, and double-tap on any root page (`1/4`..`4/4`) to confirm clean exit.

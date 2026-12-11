@@ -412,7 +412,7 @@ export function incrementBreatheCount(
   todayKey: string
 ): DailyCheckInStore {
   const prev = getTodayEntry(store, todayKey);
-  const nextCount = Math.min(99, (prev.breatheCountToday ?? 0) + 1);
+  const nextCount = (prev.breatheCountToday ?? 0) + 1;
   const nextDays: Record<string, DailyCheckInEntry> = {
     ...store.days,
     [todayKey]: {

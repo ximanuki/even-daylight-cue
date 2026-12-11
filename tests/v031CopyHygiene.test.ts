@@ -377,7 +377,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     });
     const eveBody = p1Eve.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
     expect(eveBody).toContain("照明を落として睡眠準備");
-    expect(eveBody).toContain("日出 06:38");
+    expect(eveBody).toContain("日の出 06:38");
 
     // 3. Page 2 Auto-Break (zero BRK/FOC, clean 達成 0/3)
     const running = startOrResumeTimer(createInitialFocusTimer(25), dayNowMs);
@@ -404,7 +404,7 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     });
     const ring = p2Break.imageBoxes.find((b) => b.containerName === "p2_ring")?.graphic;
     if (ring?.kind === "focusRing") {
-      expect(ring.subLabel).toBe("休憩 5分");
+      expect(ring.subLabel).toBe("休憩");
     }
     const p2Meta = p2Break.textBoxes.find((b) => b.containerName === "p2_meta")?.content ?? "";
     expect(p2Meta).toContain("記録 0/3");
