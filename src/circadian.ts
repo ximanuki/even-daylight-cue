@@ -209,7 +209,7 @@ export function computeCircadianSnapshot(
   const uvIndex =
     forecast.uvIndex !== null && Number.isFinite(forecast.uvIndex)
       ? Math.max(0, Math.round(forecast.uvIndex * 10) / 10)
-      : 0;
+      : null;
   const daylight = computeMorningLightDuration(cloudCoverPct);
 
   const morningEndMs = Math.min(sunriseMs + 2 * HOUR_MS, sunsetMs);

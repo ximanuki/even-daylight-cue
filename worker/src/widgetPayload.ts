@@ -359,22 +359,30 @@ export function formatDurationCompactLoc(ms: number, lang: WidgetLang): string {
   const minutes = totalMinutes % 60;
   if (hours <= 0) return formatMinutesLoc(minutes, lang);
   if (lang === "ja") {
+    if (hours >= 10) return `${Math.round(totalMinutes / 60)}時間`;
     if (minutes >= 20 && minutes <= 40) return `${hours}時間半`;
     if (minutes > 40) return `${hours + 1}時間`;
     return `${hours}時間`;
   }
   if (lang === "zh") {
+    if (hours >= 10) return `${Math.round(totalMinutes / 60)}小时`;
     if (minutes >= 20 && minutes <= 40) return `${hours}.5小时`;
     if (minutes > 40) return `${hours + 1}小时`;
     return `${hours}小时`;
   }
   if (lang === "ko") {
+    if (hours >= 10) return `${Math.round(totalMinutes / 60)}시간`;
     if (minutes >= 20 && minutes <= 40) return `${hours}시간반`;
     if (minutes > 40) return `${hours + 1}시간`;
     return `${hours}시간`;
   }
   const mm = String(minutes).padStart(2, "0");
-  return minutes === 0 ? `${hours}h` : `${hours}h ${mm}m`;
+  if (minutes === 0) return `${hours}h`;
+  const spaced = `${hours}h ${mm}m`;
+  if (hours >= 10 || estimateLvglWidthPx(`00:00 (${spaced})`) > 146) {
+    return `${hours}h${mm}m`;
+  }
+  return spaced;
 }
 
 // ---------------------------------------------------------------------------
@@ -536,7 +544,7 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     lblBaroDelta: "Press. ±",
     cueUmbrella: (hh) => (hh ? `Rain likely around ${hh}:00 · pack umbrella` : "Rain ahead · pack an umbrella"),
     cueAirElevated: "Air elevated · mask advised",
-    cueAirHigh: "Air poor · limit outdoor time",
+    cueAirHigh: "Air high · limit outdoor time",
     cueDropAlert: "Pressure drop · hydrate & pace tasks",
     cueWatch: "Pressure easing · sip water & pace breaks",
     cueDryAir: "Dry air today · drink +1 extra cup",
@@ -889,8 +897,8 @@ const DICT: Record<WidgetLang, WidgetDict> = {
     cueOffline: "Offline-Vorschau · Open-Meteo",
   },
   fr: {
-    titleCard: "LUMIÈRE",
-    titleExp: "LUMIÈRE · MÉTÉO & CONFORT",
+    titleCard: "MÉTÉO",
+    titleExp: "MÉTÉO & CONFORT",
     localGps: "Local",
     weatherWord: {
       CLEAR: "Clair",
@@ -1005,7 +1013,7 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       CLEAN: "Limpio",
       FAIR: "Acept.",
       ELEVATED: "Alto (Mascar.)",
-      HIGH: "Alerta (Mascar.)",
+      HIGH: "Malo (Mascar.)",
       UNAVAILABLE: "--",
     },
     airVerdictExp: {

@@ -41,6 +41,89 @@ import type {
 
 const utf8Encoder = new TextEncoder();
 
+const HUD_CJK_RE = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
+const HUD_WIDE_RE = /[WM@%mw]/;
+const HUD_NARROW_RE = /[il1.,:/'| !()<>~·-]/;
+const HUD_UPPER_RE = /\p{Lu}/u;
+
+/** Conservative LVGL 20px single-line width estimator for G2 HUD text boxes. */
+function estimateHudLinePx(line: string): number {
+  let w = 0;
+  for (const ch of line) {
+    if (HUD_CJK_RE.test(ch)) {
+      w += 21;
+    } else if (HUD_WIDE_RE.test(ch)) {
+      w += 13.5;
+    } else if (HUD_NARROW_RE.test(ch)) {
+      w += 6.5;
+    } else if (HUD_UPPER_RE.test(ch)) {
+      w += 12;
+    } else if (ch >= "0" && ch <= "9") {
+      w += 11.2;
+    } else {
+      w += 10.5;
+    }
+  }
+  return Math.ceil(w);
+}
+
+const COMPACT_WEATHER_WORDS: Partial<Record<LanguageCode, Partial<Record<EverydayWeatherSnapshot["condition"], string>>>> = {
+  en: { PARTLY_CLOUDY: "Pt Cld", DRIZZLE: "Driz." },
+  ko: { PARTLY_CLOUDY: "구름" },
+  de: { CLOUDY: "Wolkig", STORM: "Gewit." },
+  fr: { FOG: "Brouill.", CLOUDY: "Couv.", PARTLY_CLOUDY: "Nuag." },
+  es: { CLEAR: "Despej.", DRIZZLE: "Lloviz.", STORM: "Torm.", CLOUDY: "Nubl." },
+  it: { DRIZZLE: "Piogg.", STORM: "Temp.", PARTLY_CLOUDY: "Nuvol." },
+};
+
+function buildP1CondLine(
+  weather: EverydayWeatherSnapshot,
+  p1PrecipPct: number | null,
+  language: LanguageCode,
+  t: ReturnType<typeof getStrings>
+): string {
+  const maxPx = 376;
+  const fullWeather = t.weatherCondition[weather.condition];
+  const shortWeather = COMPACT_WEATHER_WORDS[language]?.[weather.condition] ?? fullWeather;
+  const hiLoFull =
+    weather.todayMaxC != null && weather.todayMinC != null
+      ? `${weather.todayMaxC}°/${weather.todayMinC}°`
+      : "--/--";
+  const hiLoCompact =
+    weather.todayMaxC != null && weather.todayMinC != null
+      ? `${weather.todayMaxC}/${weather.todayMinC}°`
+      : "--/--";
+  const rainFull = t.hudRainShort(p1PrecipPct, weather.umbrellaNeeded);
+
+  const lineFull = `${fullWeather} · ${hiLoFull} · ${rainFull}`;
+  if (estimateHudLinePx(lineFull) <= maxPx) return lineFull;
+
+  // When no umbrella is needed, drop redundant no-umbrella parenthetical before abbreviating weather
+  if (!weather.umbrellaNeeded && p1PrecipPct !== null) {
+    const rainBare = rainFull.replace(/\s*\([^)]*\)\s*$/, "");
+    const lineNoParen = `${fullWeather} · ${hiLoFull} · ${rainBare}`;
+    if (estimateHudLinePx(lineNoParen) <= maxPx) return lineNoParen;
+    const lineShortW = `${shortWeather} · ${hiLoFull} · ${rainBare}`;
+    if (estimateHudLinePx(lineShortW) <= maxPx) return lineShortW;
+    return `${shortWeather} · ${hiLoCompact} · ${rainBare}`;
+  }
+
+  // Umbrella needed (or unavailable precip): always preserve umbrella cue while using compact weather/range tokens
+  const lineShortW = `${shortWeather} · ${hiLoFull} · ${rainFull}`;
+  if (estimateHudLinePx(lineShortW) <= maxPx) return lineShortW;
+
+  const lineCompactHiLo = `${shortWeather} · ${hiLoCompact} · ${rainFull}`;
+  if (estimateHudLinePx(lineCompactHiLo) <= maxPx) return lineCompactHiLo;
+
+  const rainTight = rainFull
+    .replace("(Parap.)", "(Par.)")
+    .replace("(Schirm)", "(Sch.)")
+    .replace("Pioggia ", "Piog. ")
+    .replace("Lluvia ", "Lluv. ")
+    .replace("Regen ", "Reg. ");
+  return `${shortWeather} · ${hiLoCompact} · ${rainTight}`;
+}
+
 export const MENU_IDS = {
   TOGGLE_VIEW_MODE: 1,
   OPEN_PAGE_1: 2,
@@ -736,11 +819,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
           : weather.precipProbMax12hPct ?? weather.precipProbNowPct
         : null;
     const condLine = weather
-      ? `${t.weatherCondition[weather.condition]} · ${
-          weather.todayMaxC != null && weather.todayMinC != null
-            ? `${weather.todayMaxC}°/${weather.todayMinC}°`
-            : "--/--"
-        } · ${t.hudRainShort(p1PrecipPct, weather.umbrellaNeeded)}`
+      ? buildP1CondLine(weather, p1PrecipPct, language, t)
       : circadian
         ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
         : t.syncWaiting;
@@ -752,7 +831,9 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             : "--"
         } · ${t.hudUvWindShort(t.uvTierLabel[weather.uvTier], t.windTierLabel[weather.windTier])}`
       : circadian
-        ? `${t.hudOutLight(circadian.recommendedLightMinutes)} · UV ${circadian.uvIndex.toFixed(1)}`
+        ? `${t.hudOutLight(circadian.recommendedLightMinutes)} · UV ${
+            circadian.uvIndex !== null ? circadian.uvIndex.toFixed(1) : "--"
+          }`
         : t.syncWaiting;
 
     const baroLine =

@@ -111,7 +111,7 @@ export interface CircadianSnapshot {
   cloudCoverPct: number;
   cloudCategory: CloudSkyCategory;
   recommendedLightMinutes: number;
-  uvIndex: number;
+  uvIndex: number | null;
   sunriseMs: number;
   morningEndMs: number;
   deepWorkEndMs: number;

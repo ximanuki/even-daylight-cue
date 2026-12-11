@@ -411,10 +411,16 @@ export function resolveRequestParams(
 
   const tzParam = customTz ?? (matchedPresetTz ?? "auto");
 
-  // Never borrow Tokyo GMT+9 for non-Tokyo custom/CF coordinates when offline
+  // Never borrow Tokyo GMT+9 for non-Tokyo custom/CF coordinates when offline;
+  // prefer DST-aware IANA offset at nowMs before falling back to static preset offset.
   let utcOffsetFallbackSec: number;
   if (customTz && customTz !== "auto") {
     utcOffsetFallbackSec = computeIanaOffsetSec(customTz, nowMs) ?? Math.round(lon / 15) * 3600;
+  } else if (matchedPresetTz) {
+    utcOffsetFallbackSec =
+      computeIanaOffsetSec(matchedPresetTz, nowMs) ??
+      matchedPresetOffsetSec ??
+      Math.round(lon / 15) * 3600;
   } else if (matchedPresetOffsetSec !== null) {
     utcOffsetFallbackSec = matchedPresetOffsetSec;
   } else if (tzParam !== "auto") {
@@ -547,10 +553,14 @@ export default {
 
     // Cache HITs strictly precede all rate-limiting logic so cached responses never consume origin quota
     if (cache) {
-      const cached = await cache.match(cacheReq);
-      if (cached) {
-        logNonPiiWidgetTelemetry(request, url, params, "HIT");
-        return buildClientResponse(cached.body, "HIT", params);
+      try {
+        const cached = await cache.match(cacheReq);
+        if (cached) {
+          logNonPiiWidgetTelemetry(request, url, params, "HIT");
+          return buildClientResponse(cached.body, "HIT", params);
+        }
+      } catch {
+        // Transient Cache API failure degrades gracefully as a cache miss
       }
     }
 
@@ -645,9 +655,17 @@ export default {
     if (cache && !offline) {
       const toCache = buildCacheableResponse(body);
       if (ctx && typeof ctx.waitUntil === "function") {
-        ctx.waitUntil(cache.put(cacheReq, toCache));
+        ctx.waitUntil(
+          Promise.resolve()
+            .then(() => cache.put(cacheReq, toCache))
+            .catch(() => undefined)
+        );
       } else {
-        await cache.put(cacheReq, toCache);
+        try {
+          await cache.put(cacheReq, toCache);
+        } catch {
+          // Non-fatal cache write failure; still return the 200 payload
+        }
       }
     }
 

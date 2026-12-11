@@ -849,9 +849,7 @@ function drawVerticalConstellationWater(
     }
 
     ctx.fillStyle = done ? gray(14) : gray(9);
-    ctx.font = done
-      ? `bold 14px ${CJK_SANS_FONT}`
-      : `600 14px ${CJK_SANS_FONT}`;
+    ctx.font = `bold 14px ${CJK_SANS_FONT}`;
     ctx.fillText(nodeLabels[idx], 42, y, w - 48);
   });
 

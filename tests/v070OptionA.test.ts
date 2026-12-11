@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createInactiveBreathe60, startBreathe60 } from "../src/breathe60";
 import { findCityPreset, presetToLocation } from "../src/cities";
 import { computeCircadianSnapshot } from "../src/circadian";
@@ -28,12 +28,17 @@ import {
 } from "../src/pressureAir";
 import { loadCheckInStore, saveCheckInStore, type StorageLike } from "../src/storage";
 import type { ForecastPayload, LanguageCode } from "../src/types";
+import workerHandler, {
+  resetOriginRateLimitForTests,
+  resolveRequestParams,
+} from "../worker/src/index";
 import {
   buildWidgetPayload,
   classifyWidgetAirVerdict,
   classifyWidgetHumidity,
   estimateLvglWidthPx,
   fitSingleLinePx,
+  formatDurationCompactLoc,
   getWidgetCityLabel,
   SUPPORTED_WIDGET_LANGS,
   WIDGET_CITY_PRESETS,
@@ -803,13 +808,14 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       const nextFn = src.indexOf("\nfunction ", start + 10);
       const body = nextFn > -1 ? src.slice(start, nextFn) : src.slice(start);
 
-      // Every direct ctx.font assignment must be >= 14px and bold/600+
+      // Every direct ctx.font assignment must be >= 14px and explicit bold (never 600)
       for (const m of body.matchAll(/ctx\.font\s*=\s*["`']([^"`']+)["`']/g)) {
         const fontStr = m[1];
         const pxMatch = /(\d+(?:\.\d+)?)px/.exec(fontStr);
         expect(pxMatch, `${fn} font missing px: ${fontStr}`).not.toBeNull();
         expect(Number(pxMatch![1]), `${fn} font < 14px: ${fontStr}`).toBeGreaterThanOrEqual(14);
-        expect(/bold|600|700/.test(fontStr), `${fn} font not bold: ${fontStr}`).toBe(true);
+        expect(/\bbold\b/.test(fontStr), `${fn} font not explicit bold: ${fontStr}`).toBe(true);
+        expect(/\b600\b/.test(fontStr), `${fn} font uses non-bold 600: ${fontStr}`).toBe(false);
       }
       // Every fitCanvasFontSize call must have minPx >= 14
       for (const m of body.matchAll(/fitCanvasFontSize\([^,]+,[^,]+,[^,]+,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/g)) {
@@ -994,5 +1000,342 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
     });
     const brText = frame.textBoxes.find((b) => b.containerName === "br_text")?.content ?? "";
     expect(brText).toContain("105");
+  });
+
+  // =========================================================================
+  // Pass 3 — Round 2 Blind Audit Pinpoint Regression Gates
+  // =========================================================================
+
+  it("Pass 3: formatDurationCompactLoc / solarExpVal has 0 silent truncations and intact ')' across 0..23h x all 8 languages", () => {
+    const minsSweep = [0, 15, 25, 30, 35, 45, 59];
+    for (const lang of SUPPORTED_WIDGET_LANGS) {
+      for (let h = 0; h <= 23; h++) {
+        for (const m of minsSweep) {
+          const ms = (h * 60 + m) * 60_000;
+          const dur = formatDurationCompactLoc(ms, lang);
+          const solarVal = `06:50 (${dur})`;
+          expect(
+            fitSingleLinePx(solarVal, 146),
+            `solarExpVal truncated (${lang}, ${h}h${m}m): "${solarVal}" (${estimateLvglWidthPx(solarVal)}px)`
+          ).toBe(solarVal);
+          expect(solarVal.endsWith(")"), `missing closing ')' (${lang}, ${h}h${m}m): "${solarVal}"`).toBe(true);
+        }
+      }
+    }
+
+    // End-to-end winter night >= 14h & high-latitude >= 20h widget payload check
+    const nowSec = Math.floor(Date.UTC(2026, 11, 21, 9, 0, 0) / 1000); // 18:00 JST (after sunset, 14h+ until next sunrise)
+    const riseToday = nowSec - 11 * 3600;
+    const setToday = nowSec - 1 * 3600;
+    const riseNext14h = nowSec + 14 * 3600 + 23 * 60;
+    const riseNext20h = nowSec + 20 * 3600 + 35 * 60;
+
+    for (const nextRise of [riseNext14h, riseNext20h]) {
+      for (const lang of SUPPORTED_WIDGET_LANGS) {
+        const p = buildWidgetPayload({
+          lang,
+          cityLabel: getWidgetCityLabel(WIDGET_CITY_PRESETS[0], lang),
+          lat: 35.7,
+          lon: 139.7,
+          nowMs: nowSec * 1000,
+          forecast: {
+            utc_offset_seconds: 9 * 3600,
+            timezone: "Asia/Tokyo",
+            current: { time: nowSec, temperature_2m: 5, apparent_temperature: 2, relative_humidity_2m: 45, weather_code: 3, cloud_cover: 60, surface_pressure: 1018, wind_speed_10m: 8, uv_index: 0, precipitation_probability: 10 },
+            hourly: { time: [nowSec - 3600, nowSec, nowSec + 3600], surface_pressure: [1018, 1018, 1018], uv_index: [0, 0, 0], precipitation_probability: [10, 10, 10] },
+            daily: { sunrise: [riseToday, nextRise], sunset: [setToday, setToday + 86400], temperature_2m_max: [10, 9], temperature_2m_min: [2, 1] },
+          },
+          air: { current: { time: nowSec, us_aqi: 20, pm2_5: 5 } },
+          offline: false,
+        });
+        const solarRow = p.display.expDayVal.split("\n")[3];
+        expect(solarRow.endsWith(")"), `expDayVal solar truncated (${lang}): "${solarRow}"`).toBe(true);
+        expect(estimateLvglWidthPx(solarRow)).toBeLessThanOrEqual(146);
+      }
+    }
+  });
+
+  it("Pass 3: guarantees ZERO p1_body lines > 376px across ALL 8 langs x 8 weather codes x normal & extreme temps x 0/35/100% rain x all diurnal/comfort/air states", () => {
+    const loc = presetToLocation(findCityPreset("tokyo"));
+    const weatherCodes = [0, 2, 3, 45, 51, 61, 71, 95]; // CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, DRIZZLE, RAIN, SNOW, STORM
+    const tempPairs: Array<[number, number, number, number]> = [
+      [14, 12, 17, 8], // normal
+      [-28, -39, -22, -35], // extreme negative
+    ];
+    const rainStates = [0, 35, 100];
+    const diurnalHoursUtc = [21, 0, 5, 12]; // pre-dawn, morning, post-caffeine daytime, evening (JST = UTC+9)
+    const comfortCombos: Array<{ hum: number; uv: number; wind: number; aqi: number; pm25: number; d3: number }> = [
+      { hum: 25, uv: 1, wind: 4, aqi: 20, pm25: 5, d3: 0 },
+      { hum: 50, uv: 4, wind: 22, aqi: 85, pm25: 38, d3: -1.5 },
+      { hum: 98, uv: 9, wind: 45, aqi: 185, pm25: 95, d3: -3.2 },
+    ];
+
+    // Independent conservative estimator treating \p{Lu} (accented uppercase) as 12px
+    const estimateStrictLuPx = (line: string): number => {
+      let w = 0;
+      for (const ch of line) {
+        if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) w += 21;
+        else if (/[WM@%mw]/.test(ch)) w += 13.5;
+        else if (/[il1.,:/'| !()<>~·-]/.test(ch)) w += 6.5;
+        else if (/\p{Lu}/u.test(ch)) w += 12;
+        else if (ch >= "0" && ch <= "9") w += 11.2;
+        else w += 10.5;
+      }
+      return Math.ceil(w);
+    };
+
+    const baseDayMs = Date.UTC(2026, 11, 11, 0, 0, 0);
+    const riseSec = Math.floor(Date.UTC(2026, 11, 10, 21, 40, 0) / 1000); // 06:40 JST
+    const setSec = Math.floor(Date.UTC(2026, 11, 11, 7, 28, 0) / 1000); // 16:28 JST
+
+    for (const lang of SUPPORTED_LANGUAGES) {
+      for (const wCode of weatherCodes) {
+        for (const [tempC, feelsC, maxC, minC] of tempPairs) {
+          for (const rainPct of rainStates) {
+            for (const hourUtc of diurnalHoursUtc) {
+              const nowMs = hourUtc === 21 ? Date.UTC(2026, 11, 10, 20, 30, 0) : baseDayMs + hourUtc * 3600_000;
+              const nowSec = Math.floor(nowMs / 1000);
+              for (const combo of comfortCombos) {
+                const forecast: ForecastPayload = makeSampleForecast(nowMs, {
+                  currentTimeSec: nowSec,
+                  temperatureC: tempC,
+                  apparentTemperatureC: feelsC,
+                  humidityPct: combo.hum,
+                  weatherCode: wCode,
+                  windSpeedKmh: combo.wind,
+                  precipitationProbPct: rainPct,
+                  uvIndex: combo.uv,
+                  surfacePressureHpa: 1015 + combo.d3,
+                  hourlyTimeSec: Array.from({ length: 18 }, (_, i) => nowSec - (6 - i) * 3600),
+                  hourlyPressureHpa: Array.from({ length: 18 }, (_, i) => (i < 3 ? 1015 : 1015 + combo.d3)),
+                  hourlyPrecipProbPct: Array.from({ length: 18 }, () => rainPct),
+                  hourlyUvIndex: Array.from({ length: 18 }, () => combo.uv),
+                  dailySunriseSec: [riseSec - 86400, riseSec, riseSec + 86400],
+                  dailySunsetSec: [setSec - 86400, setSec, setSec + 86400],
+                  dailyTempMaxC: [maxC, maxC, maxC],
+                  dailyTempMinC: [minC, minC, minC],
+                });
+                const frame = buildHudRenderFrame({
+                  nowMs,
+                  language: lang,
+                  location: loc,
+                  circadian: computeCircadianSnapshot(forecast, nowMs),
+                  barometric: computeBarometricSnapshot(forecast),
+                  airQuality: classifyUsAqi(combo.aqi, combo.pm25),
+                  weather: computeEverydayWeatherSnapshot(forecast, nowSec),
+                  focusTimer: createInitialFocusTimer(25),
+                  checkInStore: createInitialCheckInStore(),
+                  waterGoalCups: 8,
+                  breathe60: createInactiveBreathe60(),
+                  postureCue: createInitialPostureCueState(),
+                  imuActive: false,
+                  isWearing: true,
+                  fetchedAtMs: nowMs,
+                  isOffline: false,
+                  statusBanner: "",
+                  overlay: "none",
+                  page: 0,
+                });
+                const p1Body = frame.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
+                const lines = p1Body.split("\n");
+                for (let idx = 0; idx < lines.length; idx++) {
+                  const line = lines[idx];
+                  const pxA = estimateLvglWidthPx(line);
+                  const pxB = estimateStrictLuPx(line);
+                  expect(
+                    Math.max(pxA, pxB),
+                    `p1_body[${idx}] > 376px (${lang}, wCode=${wCode}, ${maxC}/${minC}, rain=${rainPct}%, h=${hourUtc}): "${line}" (${pxA}/${pxB}px)`
+                  ).toBeLessThanOrEqual(376);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("Pass 3: enforces zero kana in ZH, zero LUMIÈRE in FR Widget/P1 titles (all 8 cities zero-truncation), JA 日の出, ES Malo (Mascar.), and EN Air High consistency", () => {
+    // 1. ZH dictionary has ZERO Japanese hiragana/katakana
+    const i18nSrc = fs.readFileSync(path.join(ROOT, "src/i18n.ts"), "utf8");
+    const zhStart = i18nSrc.indexOf("const ZH: I18nStrings = {");
+    const koStart = i18nSrc.indexOf("const KO: I18nStrings = {");
+    expect(zhStart).toBeGreaterThan(-1);
+    expect(koStart).toBeGreaterThan(zhStart);
+    const zhBlock = i18nSrc.slice(zhStart, koStart);
+    expect(zhBlock).not.toMatch(/[ぁ-んァ-ヶ]/);
+    expect(getStrings("zh").hudRiseShort).toBe("日出");
+
+    // 2. JA widgetLblRise uses natural 日の出
+    expect(getStrings("ja").widgetLblRise).toBe("日の出");
+
+    // 3. FR has ZERO LUMIÈRE in Widget headers & G2 P1 titles/menus, and fits all 8 cities incl. San Francisco with 0 truncation
+    const fr = getStrings("fr");
+    expect(fr.hudHeaderP1).not.toContain("LUMIÈRE");
+    expect(fr.hudHeaderCard).not.toContain("LUMIÈRE");
+    expect(fr.hudFooterBaroDetail).not.toContain("Lumière");
+    expect(fr.listRowBackPage1).not.toContain("Lumière");
+    expect(fr.menuPage1).not.toContain("Lumière");
+    expect(fr.widgetTitle).not.toContain("LUMIÈRE");
+    expect(new TextEncoder().encode(fr.menuPage1).length).toBeLessThanOrEqual(32);
+
+    const nowMs = Date.UTC(2026, 11, 11, 13, 30, 0);
+    for (const preset of WIDGET_CITY_PRESETS) {
+      const cityLbl = getWidgetCityLabel(preset, "fr");
+      const p = buildWidgetPayload({
+        lang: "fr",
+        cityLabel: cityLbl,
+        lat: preset.latitude,
+        lon: preset.longitude,
+        nowMs,
+        forecast: null,
+        air: null,
+        utcOffsetFallbackSec: preset.utcOffsetFallbackSec,
+        offline: true,
+      });
+      expect(p.display.cardHdr).not.toContain("LUMIÈRE");
+      expect(p.display.expHdr).not.toContain("LUMIÈRE");
+      expect(fitSingleLinePx(p.display.cardHdr, 336)).toBe(p.display.cardHdr);
+      expect(fitSingleLinePx(p.display.expHdr, 544)).toBe(p.display.expHdr);
+    }
+
+    // 4. ES airVerdictCard.HIGH === "Malo (Mascar.)"
+    const nowSec = Math.floor(nowMs / 1000);
+    const liveForecast: RawOpenMeteoForecast = {
+      utc_offset_seconds: 9 * 3600,
+      timezone: "Asia/Tokyo",
+      current: { time: nowSec, temperature_2m: 14, apparent_temperature: 12, relative_humidity_2m: 50, weather_code: 3, cloud_cover: 60, surface_pressure: 1016, wind_speed_10m: 8, uv_index: 2, precipitation_probability: 10 },
+      hourly: { time: [nowSec - 3600, nowSec, nowSec + 3600], surface_pressure: [1016, 1016, 1016], uv_index: [2, 2, 2], precipitation_probability: [10, 10, 10] },
+      daily: { sunrise: [nowSec - 3 * 3600, nowSec + 21 * 3600], sunset: [nowSec + 7 * 3600, nowSec + 31 * 3600], temperature_2m_max: [17, 16], temperature_2m_min: [8, 7] },
+    };
+    const esHigh = buildWidgetPayload({
+      lang: "es",
+      cityLabel: "Madrid",
+      lat: 40.4,
+      lon: -3.7,
+      nowMs,
+      forecast: liveForecast,
+      air: { current: { time: nowSec, us_aqi: 185, pm2_5: 90 } },
+      utcOffsetFallbackSec: 3600,
+      offline: false,
+    });
+    expect(esHigh.display.cardColVal.split("\n")[0]).toBe("Malo (Mascar.)");
+    expect(esHigh.display.expEnvVal.split("\n")[1]).toBe("Malo (Mascar.)");
+
+    // 5. EN HIGH air wording consistency ("High" / "Air high") across Main App + Widget
+    const en = getStrings("en");
+    expect(en.airVerdict.HIGH).toBe("High (Mask)");
+    expect(en.hudAirLine("HIGH")).toContain("Air High");
+    expect(en.hudActionAirHigh).toContain("Air high");
+    expect(en.hudFocusEnvAirHigh).toContain("Air high");
+    const enHigh = buildWidgetPayload({
+      lang: "en",
+      cityLabel: "Tokyo",
+      lat: 35.7,
+      lon: 139.7,
+      nowMs,
+      forecast: liveForecast,
+      air: { current: { time: nowSec, us_aqi: 185, pm2_5: 90 } },
+      utcOffsetFallbackSec: 9 * 3600,
+      offline: false,
+    });
+    expect(enHigh.display.expCue).toContain("Air high");
+  });
+
+  it("Pass 3 (P2): preserves CircadianSnapshot.uvIndex === null and renders UV -- in circadian-only HUD fallback", () => {
+    const nowMs = Date.UTC(2026, 11, 11, 2, 0, 0);
+    const forecast = makeSampleForecast(nowMs, { uvIndex: null });
+    const circadian = computeCircadianSnapshot(forecast, nowMs);
+    expect(circadian.uvIndex).toBeNull();
+
+    const frame = buildHudRenderFrame({
+      nowMs,
+      language: "en",
+      location: presetToLocation(findCityPreset("tokyo")),
+      circadian,
+      barometric: null,
+      airQuality: null,
+      weather: null,
+      focusTimer: createInitialFocusTimer(25),
+      checkInStore: createInitialCheckInStore(),
+      waterGoalCups: 8,
+      breathe60: createInactiveBreathe60(),
+      postureCue: createInitialPostureCueState(),
+      imuActive: false,
+      isWearing: true,
+      fetchedAtMs: nowMs,
+      isOffline: false,
+      statusBanner: "",
+      overlay: "none",
+      page: 0,
+    });
+    const p1Body = frame.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
+    expect(p1Body).toContain("UV --");
+    expect(p1Body).not.toContain("UV 0.0");
+  });
+
+  it("Pass 3 (P2): computes DST-aware offline preset offsets (New York summer -4h / winter -5h, Sydney winter +10h / summer +11h)", () => {
+    const summerUtcMs = Date.UTC(2026, 6, 15, 12, 0, 0); // July 15 (NH summer / SH winter)
+    const winterUtcMs = Date.UTC(2026, 0, 15, 12, 0, 0); // Jan 15 (NH winter / SH summer)
+
+    const nyReq = new Request("https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget?lang=en&city=new-york");
+    const nyUrl = new URL(nyReq.url);
+    expect(resolveRequestParams(nyReq, nyUrl, summerUtcMs).utcOffsetFallbackSec).toBe(-4 * 3600);
+    expect(resolveRequestParams(nyReq, nyUrl, winterUtcMs).utcOffsetFallbackSec).toBe(-5 * 3600);
+
+    const sydReq = new Request("https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget?lang=en&city=sydney");
+    const sydUrl = new URL(sydReq.url);
+    expect(resolveRequestParams(sydReq, sydUrl, summerUtcMs).utcOffsetFallbackSec).toBe(10 * 3600);
+    expect(resolveRequestParams(sydReq, sydUrl, winterUtcMs).utcOffsetFallbackSec).toBe(11 * 3600);
+  });
+
+  it("Pass 3 (P2): degrades gracefully without HTTP 500 when caches.default.match or caches.default.put throws", async () => {
+    resetOriginRateLimitForTests();
+    const origCaches = (globalThis as Record<string, unknown>).caches;
+    const origFetch = globalThis.fetch;
+
+    try {
+      (globalThis as Record<string, unknown>).caches = {
+        default: {
+          match: vi.fn().mockRejectedValue(new Error("transient cache match error")),
+          put: vi.fn().mockRejectedValue(new Error("transient cache put error")),
+        },
+      };
+      const nowSec = Math.floor(Date.now() / 1000);
+      globalThis.fetch = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("air-quality")) {
+          return new Response(JSON.stringify({ current: { time: nowSec, us_aqi: 25, pm2_5: 8 } }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            utc_offset_seconds: 9 * 3600,
+            timezone: "Asia/Tokyo",
+            current: { time: nowSec, temperature_2m: 15, apparent_temperature: 14, relative_humidity_2m: 48, weather_code: 1, cloud_cover: 20, surface_pressure: 1016, wind_speed_10m: 7, uv_index: 2, precipitation_probability: 10 },
+            hourly: { time: [nowSec - 3600, nowSec, nowSec + 3600], surface_pressure: [1016, 1016, 1016], uv_index: [2, 2, 2], precipitation_probability: [10, 10, 10] },
+            daily: { sunrise: [nowSec - 3 * 3600, nowSec + 21 * 3600], sunset: [nowSec + 7 * 3600, nowSec + 31 * 3600], temperature_2m_max: [18, 17], temperature_2m_min: [9, 8] },
+          }),
+          { status: 200 }
+        );
+      }) as typeof fetch;
+
+      const req = new Request("https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev/api/widget?lang=en&city=tokyo", {
+        headers: { "CF-Connecting-IP": "198.51.100.42" },
+      });
+      const res = await workerHandler.fetch(req);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("X-Cache")).toBe("MISS");
+      const json = (await res.json()) as { meta: { version: string; offline: boolean } };
+      expect(json.meta.version).toBe("0.7.0");
+      expect(json.meta.offline).toBe(false);
+    } finally {
+      if (origCaches === undefined) {
+        delete (globalThis as Record<string, unknown>).caches;
+      } else {
+        (globalThis as Record<string, unknown>).caches = origCaches;
+      }
+      globalThis.fetch = origFetch;
+      vi.restoreAllMocks();
+    }
   });
 });

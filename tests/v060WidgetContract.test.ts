@@ -486,7 +486,7 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     expect(jaNight.display.expEnvHero).toContain("低下注意");
 
     const frNight = checkLang("fr", 20, 0);
-    expect(frNight.display.cardHdr).toContain("LUMIÈRE");
+    expect(frNight.display.cardHdr).toContain("MÉTÉO");
     expect(frNight.display.cardBaro).toContain("Humidité");
     expect(frNight.display.expCue).toContain("Soirée calme");
 
