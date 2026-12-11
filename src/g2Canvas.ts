@@ -109,6 +109,33 @@ export type OpticalGraphicSpec =
       cloudLabel?: string;
       syncingLabel?: string;
       cafLabel?: string;
+      weatherCondition?: WeatherConditionKind;
+      topRightLabel?: string;
+      centerLabel?: string;
+    }
+  | {
+      kind: "weatherHero";
+      width: number;
+      height: number;
+      eyebrowText: string;
+      tempText: string;
+      feelsText: string;
+      rainText: string;
+      umbrellaBadge?: string;
+      accentLevel: number;
+    }
+  | {
+      kind: "baroAirCuePanel";
+      width: number;
+      height: number;
+      hpaText: string;
+      deltaText: string;
+      baroStatusText: string;
+      baroAlert: "alert" | "watch" | "calm";
+      airLeftText: string;
+      airBadgeText: string;
+      airAlert: "high" | "elevated" | "calm";
+      cueText: string;
     }
   | {
       kind: "heroCountdown";
@@ -251,7 +278,38 @@ export function drawOpticalGraphic(
         spec.nowMs,
         spec.cloudLabel,
         spec.syncingLabel,
-        spec.cafLabel
+        spec.cafLabel,
+        spec.weatherCondition,
+        spec.topRightLabel,
+        spec.centerLabel
+      );
+      break;
+    case "weatherHero":
+      drawWeatherHero(
+        ctx,
+        w,
+        h,
+        spec.eyebrowText,
+        spec.tempText,
+        spec.feelsText,
+        spec.rainText,
+        spec.umbrellaBadge,
+        spec.accentLevel
+      );
+      break;
+    case "baroAirCuePanel":
+      drawBaroAirCuePanel(
+        ctx,
+        w,
+        h,
+        spec.hpaText,
+        spec.deltaText,
+        spec.baroStatusText,
+        spec.baroAlert,
+        spec.airLeftText,
+        spec.airBadgeText,
+        spec.airAlert,
+        spec.cueText
       );
       break;
     case "heroCountdown":
@@ -369,38 +427,46 @@ function drawSolarHorizonArc(
   nowMs: number,
   cloudLabel?: string,
   syncingLabel?: string,
-  cafLabel?: string
+  cafLabel?: string,
+  weatherCondition?: WeatherConditionKind,
+  topRightLabel?: string,
+  centerLabel?: string
 ): void {
   drawTopHairline(ctx, w, 3, 1);
-  const horizonY = h - 28;
+  const horizonY = h - 35;
   const leftX = 20;
   const rightX = w - 20;
   const spanX = rightX - leftX;
-  const arcH = 82;
+  const arcH = 62;
 
-  // Cloud veil bars across upper sky
-  const cloudPct = circadian?.cloudCoverPct ?? 0;
-  if (cloudPct >= 20) {
-    const barCount = Math.max(1, Math.min(3, Math.round(cloudPct / 30)));
-    ctx.strokeStyle = gray(cloudPct >= 75 ? 6 : 4);
-    ctx.lineWidth = 2;
-    for (let i = 0; i < barCount; i++) {
-      const cy = 14 + i * 7;
-      const cw = 32 + ((i * 19) % 40);
-      const cx = 16 + ((i * 49) % Math.max(20, w - cw - 84));
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + cw, cy);
-      ctx.stroke();
-    }
+  const isDayNow = circadian
+    ? nowMs >= circadian.sunriseMs && nowMs <= circadian.sunsetMs
+    : true;
+
+  // Top-left: crisp monochrome Weather Icon (never tiny ambiguous dash bars)
+  const effectiveCondition: WeatherConditionKind =
+    weatherCondition ??
+    (circadian
+      ? circadian.cloudCategory === "CLEAR"
+        ? "CLEAR"
+        : circadian.cloudCategory === "PARTLY_CLOUDY"
+          ? "PARTLY_CLOUDY"
+          : "CLOUDY"
+      : "CLEAR");
+  if (weatherCondition || circadian) {
+    drawWeatherGlyph(ctx, 26, 22, effectiveCondition, isDayNow);
   }
 
-  // Subtle cloud % tag top-right
-  if (circadian) {
-    ctx.fillStyle = gray(8);
-    ctx.font = "11px -apple-system, BlinkMacSystemFont, sans-serif";
+  // Top-right (>=14px bold): Humidity + comfort (or cloud fallback when weather unavailable)
+  const rightTag =
+    topRightLabel ?? (circadian ? `${cloudLabel ?? "CLD"} ${circadian.cloudCoverPct}%` : "");
+  if (rightTag) {
+    ctx.fillStyle = gray(11);
     ctx.textAlign = "right";
-    ctx.fillText(`${cloudLabel ?? "CLD"} ${circadian.cloudCoverPct}%`, w - 10, 17);
+    ctx.textBaseline = "middle";
+    fitCanvasFontSize(ctx, rightTag, w - 62, 14, 14, "bold");
+    ctx.fillText(rightTag, w - 8, 21, w - 62);
+    ctx.textBaseline = "alphabetic";
   }
 
   // Horizon dashed baseline
@@ -433,10 +499,10 @@ function drawSolarHorizonArc(
 
   if (!circadian) {
     const syncText = syncingLabel ?? "Solar data syncing...";
-    ctx.fillStyle = gray(8);
-    fitCanvasFontSize(ctx, syncText, w - 24, 12.5, 9.5, "600");
+    ctx.fillStyle = gray(10);
+    fitCanvasFontSize(ctx, syncText, w - 24, 14, 14, "bold");
     ctx.textAlign = "center";
-    ctx.fillText(syncText, w / 2, horizonY - 34, w - 24);
+    ctx.fillText(syncText, w / 2, horizonY - 26, w - 24);
     return;
   }
 
@@ -460,14 +526,16 @@ function drawSolarHorizonArc(
   }
   ctx.stroke();
 
-  // Caffeine Cutoff radial tick on arc
-  const cafPt = pointOnArc(tCaf);
-  ctx.strokeStyle = gray(14);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cafPt.x, cafPt.y - 9);
-  ctx.lineTo(cafPt.x, cafPt.y + 9);
-  ctx.stroke();
+  // Subtle Caffeine Cutoff radial tick on arc during daytime
+  if (isDay) {
+    const cafPt = pointOnArc(tCaf);
+    ctx.strokeStyle = gray(13);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cafPt.x, cafPt.y - 8);
+    ctx.lineTo(cafPt.x, cafPt.y + 8);
+    ctx.stroke();
+  }
 
   // Sunrise & Sunset endpoint pips
   for (const endX of [leftX, rightX]) {
@@ -477,7 +545,7 @@ function drawSolarHorizonArc(
     ctx.fill();
   }
 
-  // Current Sun Orb (or dim night orb below horizon)
+  // Current Sun Orb (glowing 3-ring daytime orb) or crisp hollow Moon Orb below horizon at night
   if (isDay) {
     const sun = pointOnArc(rawSolarT);
     ctx.fillStyle = gray(4);
@@ -493,33 +561,230 @@ function drawSolarHorizonArc(
     ctx.arc(sun.x, sun.y, 5, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Tuck night orb cleanly into the open gap between CAF clock and Sunrise/Sunset clocks
-    const moonX = rawSolarT < 0 ? 78 : 212;
-    const moonY = horizonY + 11;
-    ctx.strokeStyle = gray(10);
+    // Positioned cleanly below dashed horizon and above bottom clock labels
+    const moonX = rawSolarT < 0 ? 74 : 214;
+    const moonY = horizonY + 8;
+    ctx.strokeStyle = gray(11);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 5, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 4.5, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Sunrise / Caffeine cutoff / Sunset clock labels along bottom
+  // Sunrise / Center Milestone / Sunset clock labels along bottom (all >=14px bold, zero overlap)
   const riseClk = formatLocalClock(circadian.sunriseMs, circadian.utcOffsetSeconds);
   const setClk = formatLocalClock(circadian.sunsetMs, circadian.utcOffsetSeconds);
   const cafClk = formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds);
-  const cafText = cafLabel ?? cafClk;
-  ctx.fillStyle = gray(10);
-  ctx.font = "bold 11.5px monospace";
+  const midText = centerLabel ?? cafLabel ?? cafClk;
+
+  ctx.fillStyle = gray(11);
+  ctx.font = `bold 14px ${CJK_SANS_FONT}`;
   ctx.textAlign = "left";
-  ctx.fillText(riseClk, 10, h - 8);
+  ctx.fillText(riseClk, 6, h - 7, 54);
+
   ctx.textAlign = "center";
-  ctx.fillStyle = gray(8);
-  fitCanvasFontSize(ctx, cafText, w - 110, 11, 9, "bold");
-  ctx.fillText(cafText, w / 2, h - 8, w - 110);
-  ctx.textAlign = "right";
   ctx.fillStyle = gray(10);
-  ctx.font = "bold 11.5px monospace";
-  ctx.fillText(setClk, w - 10, h - 8);
+  fitCanvasFontSize(ctx, midText, w - 124, 14, 14, "bold");
+  ctx.fillText(midText, w / 2, h - 7, w - 124);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = gray(11);
+  ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+  ctx.fillText(setClk, w - 6, h - 7, 54);
+}
+
+/**
+ * Page 1/4 Right Upper Optical Band (278x84):
+ * Borderless Refined Optical Hairline (top 1px rule + 3px left accent bar, ZERO box).
+ * Eyebrow (condition + Hi/Lo) + Giant Bold Hero Temp & Feels-like + Rain / Inverted Umbrella Pill.
+ */
+function drawWeatherHero(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  eyebrowText: string,
+  tempText: string,
+  feelsText: string,
+  rainText: string,
+  umbrellaBadge: string | undefined,
+  accentLevel: number
+): void {
+  drawTopHairline(ctx, w, 4, 1);
+  ctx.fillStyle = gray(Math.max(8, Math.min(15, accentLevel)));
+  ctx.fillRect(0, 2, 3, h - 4);
+
+  const textX = 12;
+  const maxW = w - 18;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  // Row 1: Eyebrow — Weather condition + High/Low (>=14px bold)
+  ctx.fillStyle = gray(11);
+  fitCanvasFontSize(ctx, eyebrowText, maxW, 14, 14, "bold");
+  ctx.fillText(eyebrowText, textX, 14, maxW);
+
+  // Row 2: GIANT BOLD HERO TEMP (32-34px bold) + Feels-like (16-17px bold) beside it
+  ctx.fillStyle = gray(15);
+  fitCanvasFontSize(ctx, tempText, 134, 34, 26, "bold");
+  const tempW = Math.min(134, Math.ceil(ctx.measureText(tempText).width));
+  ctx.fillText(tempText, textX, 43, 134);
+
+  if (feelsText) {
+    const feelsX = textX + tempW + 12;
+    const feelsMaxW = Math.max(60, w - feelsX - 6);
+    ctx.fillStyle = gray(10);
+    fitCanvasFontSize(ctx, feelsText, feelsMaxW, 17, 14, "bold");
+    ctx.fillText(feelsText, feelsX, 47, feelsMaxW);
+  }
+
+  // Row 3: Precipitation & umbrella cue (>=14px bold; inverted filled pill when umbrella needed)
+  if (umbrellaBadge) {
+    ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+    const pillW = Math.min(118, Math.max(62, Math.ceil(ctx.measureText(umbrellaBadge).width) + 16));
+    const px = w - pillW - 6;
+    const py = 59;
+    const ph = 22;
+
+    ctx.fillStyle = gray(15);
+    ctx.beginPath();
+    ctx.roundRect(px, py, pillW, ph, 4);
+    ctx.fill();
+
+    ctx.fillStyle = "#000000";
+    ctx.textAlign = "center";
+    ctx.fillText(umbrellaBadge, px + pillW / 2, py + ph / 2 + 0.5, pillW - 10);
+
+    const rainMaxW = Math.max(60, px - textX - 8);
+    ctx.fillStyle = gray(14);
+    ctx.textAlign = "left";
+    fitCanvasFontSize(ctx, rainText, rainMaxW, 14, 14, "bold");
+    ctx.fillText(rainText, textX, 70, rainMaxW);
+  } else {
+    ctx.fillStyle = gray(11);
+    ctx.textAlign = "left";
+    fitCanvasFontSize(ctx, rainText, maxW, 14, 14, "bold");
+    ctx.fillText(rainText, textX, 70, maxW);
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
+/**
+ * Page 1/4 Right Lower Optical Band (278x104):
+ * Borderless Refined Optical Hairline (top 1px rule + 3px left accent bar + internal 1px hairline).
+ * Row 1: Pressure + 3h delta + Inverted Alert Pill / Calm Status.
+ * Row 2: Safe-side Air Quality (zero AQI/PM2.5) + Inverted Mask Pill / Fresh Status.
+ * Row 3: Strictly non-duplicate 1-line everyday cue (>=14px bold).
+ */
+function drawBaroAirCuePanel(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  hpaText: string,
+  deltaText: string,
+  baroStatusText: string,
+  baroAlert: "alert" | "watch" | "calm",
+  airLeftText: string,
+  airBadgeText: string,
+  airAlert: "high" | "elevated" | "calm",
+  cueText: string
+): void {
+  const isBaroAlert = baroAlert === "alert";
+  const isBaroWatch = baroAlert === "watch";
+  const isAirHigh = airAlert === "high";
+  const isAirElevated = airAlert === "elevated";
+
+  drawTopHairline(ctx, w, isBaroAlert ? 8 : 4, isBaroAlert ? 1.5 : 1);
+  const barLevel =
+    isBaroAlert || isAirHigh ? 15 : isBaroWatch || isAirElevated ? 12 : 9;
+  ctx.fillStyle = gray(barLevel);
+  ctx.fillRect(0, 2, 3, h - 4);
+
+  const textX = 12;
+  ctx.textBaseline = "middle";
+
+  // Row 1: Barometric pressure + 3h delta + Right Badge/Status
+  ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+  let baroRightEdge = w - 6;
+  if (isBaroAlert || isBaroWatch) {
+    const pillW = Math.min(102, Math.max(58, Math.ceil(ctx.measureText(baroStatusText).width) + 14));
+    const bx = w - pillW - 6;
+    const by = 8;
+    const bh = 24;
+    ctx.fillStyle = gray(isBaroAlert ? 15 : 12);
+    ctx.beginPath();
+    ctx.roundRect(bx, by, pillW, bh, 4);
+    ctx.fill();
+    ctx.fillStyle = "#000000";
+    ctx.textAlign = "center";
+    ctx.fillText(baroStatusText, bx + pillW / 2, by + bh / 2 + 0.5, pillW - 8);
+    baroRightEdge = bx - 6;
+  } else {
+    const lblW = Math.min(84, Math.ceil(ctx.measureText(baroStatusText).width));
+    ctx.fillStyle = gray(11);
+    ctx.textAlign = "right";
+    ctx.fillText(baroStatusText, w - 8, 20, 84);
+    baroRightEdge = w - 8 - lblW - 8;
+  }
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = gray(15);
+  ctx.font = `bold 16px ${CJK_SANS_FONT}`;
+  const hpaMaxW = Math.min(92, Math.max(66, baroRightEdge - textX));
+  const hpaW = Math.min(hpaMaxW, Math.ceil(ctx.measureText(hpaText).width));
+  ctx.fillText(hpaText, textX, 20, hpaMaxW);
+
+  if (deltaText) {
+    const deltaX = textX + hpaW + 7;
+    const deltaMaxW = Math.max(36, baroRightEdge - deltaX);
+    ctx.fillStyle = isBaroAlert ? gray(15) : gray(11);
+    ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+    ctx.fillText(deltaText, deltaX, 20, deltaMaxW);
+  }
+
+  // Crisp 1px internal horizontal hairline divider
+  ctx.strokeStyle = gray(3);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(textX, 39.5);
+  ctx.lineTo(w - 6, 39.5);
+  ctx.stroke();
+
+  // Row 2: Safe-Side Air Quality (zero AQI/PM2.5) + Right Inverted Mask Pill / Fresh Status
+  ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+  let airRightEdge = w - 6;
+  if (isAirHigh || isAirElevated) {
+    const pillW = Math.min(116, Math.max(62, Math.ceil(ctx.measureText(airBadgeText).width) + 14));
+    const ax = w - pillW - 6;
+    const ay = 46;
+    const ah = 24;
+    ctx.fillStyle = gray(isAirHigh ? 15 : 12);
+    ctx.beginPath();
+    ctx.roundRect(ax, ay, pillW, ah, 4);
+    ctx.fill();
+    ctx.fillStyle = "#000000";
+    ctx.textAlign = "center";
+    ctx.fillText(airBadgeText, ax + pillW / 2, ay + ah / 2 + 0.5, pillW - 8);
+    airRightEdge = ax - 8;
+  } else {
+    const lblW = Math.min(84, Math.ceil(ctx.measureText(airBadgeText).width));
+    ctx.fillStyle = gray(11);
+    ctx.textAlign = "right";
+    ctx.fillText(airBadgeText, w - 8, 58, 84);
+    airRightEdge = w - 8 - lblW - 8;
+  }
+
+  const airLeftMaxW = Math.max(80, airRightEdge - textX);
+  ctx.textAlign = "left";
+  ctx.fillStyle = gray(14);
+  fitCanvasFontSize(ctx, airLeftText, airLeftMaxW, 15, 14, "bold");
+  ctx.fillText(airLeftText, textX, 58, airLeftMaxW);
+
+  // Row 3: Strictly non-duplicate 1-line everyday cue (>=14px bold)
+  ctx.fillStyle = gray(10);
+  ctx.textAlign = "left";
+  fitCanvasFontSize(ctx, cueText, w - 18, 14, 14, "bold");
+  ctx.fillText(cueText, textX, 87, w - 18);
+  ctx.textBaseline = "alphabetic";
 }
 
 function drawHeroCountdown(
@@ -917,34 +1182,50 @@ function drawWeatherGlyph(
     if (isDay) {
       ctx.fillStyle = gray(15);
       ctx.beginPath();
-      ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = gray(12);
+      ctx.strokeStyle = gray(13);
       ctx.lineWidth = 2.2;
       for (let i = 0; i < 8; i++) {
         const a = (Math.PI * 2 * i) / 8;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * 13, cy + Math.sin(a) * 13);
-        ctx.lineTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+        ctx.moveTo(cx + Math.cos(a) * 11.5, cy + Math.sin(a) * 11.5);
+        ctx.lineTo(cx + Math.cos(a) * 15.5, cy + Math.sin(a) * 15.5);
         ctx.stroke();
       }
     } else {
-      ctx.fillStyle = gray(14);
+      ctx.fillStyle = gray(15);
       ctx.beginPath();
-      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#000000";
       ctx.beginPath();
-      ctx.arc(cx + 5, cy - 3, 9.2, 0, Math.PI * 2);
+      ctx.arc(cx + 5, cy - 3, 8.8, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (condition === "PARTLY_CLOUDY") {
     if (isDay) {
+      ctx.fillStyle = gray(15);
+      ctx.beginPath();
+      ctx.arc(cx - 8, cy - 7, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
       ctx.fillStyle = gray(14);
       ctx.beginPath();
-      ctx.arc(cx - 8, cy - 8, 7, 0, Math.PI * 2);
+      ctx.arc(cx - 8, cy - 7, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.arc(cx - 4.8, cy - 9, 5.4, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Crisp dark cutout halo so sun/moon separates cleanly from foreground cloud on 16-gray G2
+    ctx.fillStyle = "#000000";
+    ctx.beginPath();
+    ctx.arc(cx - 7, cy + 7, 8.6, 0, Math.PI * 2);
+    ctx.arc(cx + 2, cy + 2, 11.2, 0, Math.PI * 2);
+    ctx.arc(cx + 12, cy + 6, 9.1, 0, Math.PI * 2);
+    ctx.fill();
     drawCloud(cx + 3, cy + 4, 12);
   } else if (condition === "FOG") {
     ctx.strokeStyle = gray(12);

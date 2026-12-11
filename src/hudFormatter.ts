@@ -90,52 +90,78 @@ const COMPACT_WEATHER_WORDS: Partial<Record<LanguageCode, Partial<Record<Everyda
   it: { DRIZZLE: "Piogg.", STORM: "Temp.", PARTLY_CLOUDY: "Nuvol." },
 };
 
-function buildP1CondLine(
-  weather: EverydayWeatherSnapshot,
-  p1PrecipPct: number | null,
+function buildP1SubLines(
+  weather: EverydayWeatherSnapshot | null,
+  circadian: CircadianSnapshot | null,
+  isNight: boolean,
+  utcOff: number | undefined,
   language: LanguageCode,
   t: ReturnType<typeof getStrings>
-): string {
-  const maxPx = 376;
-  const fullWeather = t.weatherCondition[weather.condition];
-  const shortWeather = COMPACT_WEATHER_WORDS[language]?.[weather.condition] ?? fullWeather;
-  const hiLoFull =
-    weather.todayMaxC != null && weather.todayMinC != null
-      ? `${weather.todayMaxC}°/${weather.todayMinC}°`
-      : "--/--";
-  const hiLoCompact =
-    weather.todayMaxC != null && weather.todayMinC != null
-      ? `${weather.todayMaxC}/${weather.todayMinC}°`
-      : "--/--";
-  const rainFull = t.hudRainShort(p1PrecipPct, weather.umbrellaNeeded);
+): string[] {
+  const maxPx = 276;
 
-  const lineFull = `${fullWeather} · ${hiLoFull} · ${rainFull}`;
-  if (estimateHudLinePx(lineFull) <= maxPx) return lineFull;
-
-  // When no umbrella is needed, drop redundant no-umbrella parenthetical before abbreviating weather
-  if (!weather.umbrellaNeeded && p1PrecipPct !== null) {
-    const rainBare = rainFull.replace(/\s*\([^)]*\)\s*$/, "");
-    const lineNoParen = `${fullWeather} · ${hiLoFull} · ${rainBare}`;
-    if (estimateHudLinePx(lineNoParen) <= maxPx) return lineNoParen;
-    const lineShortW = `${shortWeather} · ${hiLoFull} · ${rainBare}`;
-    if (estimateHudLinePx(lineShortW) <= maxPx) return lineShortW;
-    return `${shortWeather} · ${hiLoCompact} · ${rainBare}`;
+  // Line 1: UV & Wind (zero "UV" jargon in Japanese) — or Morning Light + UV when active morning phase
+  let line1: string;
+  if (weather) {
+    const uvWind = t.hudUvWindShort(t.uvTierLabel[weather.uvTier], t.windTierLabel[weather.windTier]);
+    if (circadian && !isNight && circadian.phase === "MORNING_LIGHT") {
+      const uvOnly =
+        language === "ja"
+          ? `紫外線${t.uvTierLabel[weather.uvTier]}`
+          : language === "zh"
+            ? `紫外线${t.uvTierLabel[weather.uvTier]}`
+            : language === "ko"
+              ? `자외선 ${t.uvTierLabel[weather.uvTier]}`
+              : `UV ${t.uvTierLabel[weather.uvTier]}`;
+      const morningCand = `${t.hudOutLight(circadian.recommendedLightMinutes)} · ${uvOnly}`;
+      line1 = estimateHudLinePx(morningCand) <= maxPx ? morningCand : uvWind;
+    } else {
+      line1 = uvWind;
+    }
+  } else if (circadian) {
+    if (isNight) {
+      line1 = circadian.isPreSunrise ? t.hudPreDawnCueLine1 : t.hudEveningCueLine1;
+    } else {
+      const uvVal = circadian.uvIndex !== null ? circadian.uvIndex.toFixed(1) : "--";
+      const uvLabel =
+        language === "ja"
+          ? `紫外線 ${uvVal}`
+          : language === "zh"
+            ? `紫外线 ${uvVal}`
+            : language === "ko"
+              ? `자외선 ${uvVal}`
+              : `UV ${uvVal}`;
+      const cand = `${t.hudOutLight(circadian.recommendedLightMinutes)} · ${uvLabel}`;
+      line1 = estimateHudLinePx(cand) <= maxPx ? cand : uvLabel;
+    }
+  } else {
+    return [fitHudTextPx(t.syncWaiting, maxPx)];
   }
 
-  // Umbrella needed (or unavailable precip): always preserve umbrella cue while using compact weather/range tokens
-  const lineShortW = `${shortWeather} · ${hiLoFull} · ${rainFull}`;
-  if (estimateHudLinePx(lineShortW) <= maxPx) return lineShortW;
+  // Line 2: Next light / sleep milestone
+  let line2 = "";
+  if (circadian) {
+    if (circadian.isPostSunsetWindDown) {
+      const nextRiseClk = formatClock(circadian.nextSunriseMs, utcOff);
+      const cand = t.hudSubNightLine(nextRiseClk);
+      line2 = estimateHudLinePx(cand) <= maxPx ? cand : `${t.hudRiseShort} ${nextRiseClk}`;
+    } else if (circadian.isPreSunrise) {
+      const riseClk = formatClock(circadian.sunriseMs, utcOff);
+      const cand = t.hudSubNightLine(riseClk);
+      line2 = estimateHudLinePx(cand) <= maxPx ? cand : `${t.hudRiseShort} ${riseClk}`;
+    } else {
+      const setClk = formatClock(circadian.sunsetMs, utcOff);
+      const dur = formatDurationHm(circadian.solarCountdownMs, language);
+      const cand = t.hudSubDayLine(setClk, dur);
+      line2 = estimateHudLinePx(cand) <= maxPx ? cand : `${t.hudSetShort} ${setClk} · ${dur}`;
+    }
+  }
 
-  const lineCompactHiLo = `${shortWeather} · ${hiLoCompact} · ${rainFull}`;
-  if (estimateHudLinePx(lineCompactHiLo) <= maxPx) return lineCompactHiLo;
-
-  const rainTight = rainFull
-    .replace("(Parap.)", "(Par.)")
-    .replace("(Schirm)", "(Sch.)")
-    .replace("Pioggia ", "Piog. ")
-    .replace("Lluvia ", "Lluv. ")
-    .replace("Regen ", "Reg. ");
-  return `${shortWeather} · ${hiLoCompact} · ${rainTight}`;
+  const out = [fitHudTextPx(line1, maxPx)];
+  if (line2) {
+    out.push(fitHudTextPx(line2, maxPx));
+  }
+  return out;
 }
 
 function buildBaroDetailRow(
@@ -839,7 +865,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
   } else if (page === 0) {
-    // Page 1/4: Everyday Weather, Body-Comfort & Daylight Overview (Zero Jargon, Zero Dead Whitespace)
+    // Page 1/4: Restored v0.5.1 Borderless Dual-Canvas Refined Optical Hairline with v0.7.0 Everyday Weather & Comfort
     headerText = `${t.hudHeaderP1} | ${loc} | ${clock}${timerTag ? ` | ${timerTag}` : ""}${staleTag}`;
 
     textBoxes.push({
@@ -855,56 +881,88 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
 
+    const isNight = Boolean(circadian && (circadian.isPreSunrise || circadian.isPostSunsetWindDown));
     const solarBucket = circadian
       ? Math.round(
           ((nowMs - circadian.sunriseMs) / Math.max(1, circadian.sunsetMs - circadian.sunriseMs)) * 40
         )
       : -1;
-    const feelsStr = weather?.feelsLikeC != null ? `${weather.feelsLikeC}°` : "--°";
-    const feelsLbl = t.hudFeelsShort(feelsStr);
-    const p1TileKey = `wdc:${language}:${weather?.tempC ?? "x"}:${weather?.feelsLikeC ?? "x"}:${weather?.condition ?? "x"}:${solarBucket}:${barometric?.status ?? "x"}:${barometric?.currentHpa ?? "x"}`;
+    const weatherCondition = weather?.condition;
+    const topRightHumidity =
+      weather && weather.humidityPct !== null
+        ? t.hudArcHumidity(weather.humidityPct, weather.humidityTier)
+        : circadian
+          ? `${t.hudCloudLabel} ${circadian.cloudCoverPct}%`
+          : undefined;
+    const centerArcLabel = circadian
+      ? !isNight
+        ? t.hudArcCafLabel(formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds))
+        : t.hudArcCountdown(true, formatDurationHm(circadian.solarCountdownMs, language))
+      : undefined;
+
+    const arcKey = `arc:${language}:${solarBucket}:${weatherCondition ?? circadian?.cloudCategory ?? "x"}:${topRightHumidity ?? "x"}:${centerArcLabel ?? "x"}:${circadian?.sunriseMs ?? 0}:${circadian?.sunsetMs ?? 0}:${circadian?.isPastCaffeineCutoff ? 1 : 0}`;
     imageBoxes.push(
-      makeTile(2, "p1_arc", 8, 42, 2, p1TileKey, {
-        kind: "weatherDaylightCard",
-        width: 164,
+      makeTile(2, "p1_arc", 0, 40, 2, arcKey, {
+        kind: "solarArc",
+        width: 288,
         height: 144,
-        weather,
         circadian,
-        baro: barometric,
         nowMs,
-        feelsLabel: sanitizeForGlasses(feelsLbl),
+        cloudLabel: sanitizeForGlasses(t.hudCloudLabel),
         syncingLabel: sanitizeForGlasses(t.hudSolarSyncing),
+        weatherCondition,
+        topRightLabel: topRightHumidity ? sanitizeForGlasses(topRightHumidity) : undefined,
+        centerLabel: centerArcLabel ? sanitizeForGlasses(centerArcLabel) : undefined,
       })
     );
 
-    const p1SubLines = circadian
-      ? [
-          `${formatClock(circadian.sunriseMs, utcOff)} - ${formatClock(circadian.sunsetMs, utcOff)}`,
-          `${circadian.solarEventLabel === "Sunset" ? t.hudSetShort : t.hudRiseShort} ${formatDurationHm(circadian.solarCountdownMs, language)}`,
-        ]
-      : [t.syncWaiting];
-    textBoxes.push({
-      containerID: 3,
-      containerName: "p1_sub",
-      xPosition: 8,
-      yPosition: 190,
-      width: 164,
-      height: 58,
-      zOrderIndex: 3,
-      content: truncateUtf8(p1SubLines.join("\n"), 120, true),
-      textColor: 2,
-      isEventCapture: 0,
-    });
+    // Right Upper Optical Band (278x84): Weather Eyebrow + Giant Bold Temp & Feels-like + Rain / Umbrella Pill
+    const p1PrecipPct =
+      weather && (weather.precipProbNowPct !== null || weather.precipProbMax12hPct !== null)
+        ? weather.precipProbNowPct !== null && weather.precipProbMax12hPct !== null
+          ? Math.max(weather.precipProbNowPct, weather.precipProbMax12hPct)
+          : weather.precipProbMax12hPct ?? weather.precipProbNowPct
+        : null;
+    const heroEyebrow = weather
+      ? t.hudHeroEyebrow(t.weatherCondition[weather.condition], weather.todayMaxC, weather.todayMinC)
+      : circadian
+        ? getLocalizedPhaseLabel(circadian, language)
+        : loc;
+    const heroTemp = weather?.tempC != null ? `${weather.tempC}°C` : "--°C";
+    const heroFeels =
+      weather?.feelsLikeC != null ? t.hudFeelsShort(`${weather.feelsLikeC}°`) : "";
+    const umbrellaNeeded = Boolean(weather?.umbrellaNeeded);
+    const heroRainText = weather
+      ? umbrellaNeeded
+        ? t.hudHeroRainPctOnly(p1PrecipPct)
+        : t.hudHeroRainCalm(p1PrecipPct)
+      : t.syncWaiting;
+    const heroUmbrellaBadge = umbrellaNeeded ? sanitizeForGlasses(t.hudUmbrellaPill) : undefined;
+    const heroAccentLevel = umbrellaNeeded || !isNight ? 15 : 11;
 
+    const heroKey = `hero:${language}:${heroEyebrow}:${heroTemp}:${heroFeels}:${heroRainText}:${heroUmbrellaBadge ?? ""}:${heroAccentLevel}`;
+    imageBoxes.push(
+      makeTile(3, "p1_hero", 298, 40, 3, heroKey, {
+        kind: "weatherHero",
+        width: 278,
+        height: 84,
+        eyebrowText: sanitizeForGlasses(heroEyebrow),
+        tempText: sanitizeForGlasses(heroTemp),
+        feelsText: sanitizeForGlasses(heroFeels),
+        rainText: sanitizeForGlasses(heroRainText),
+        umbrellaBadge: heroUmbrellaBadge,
+        accentLevel: heroAccentLevel,
+      })
+    );
+
+    // Right Lower Optical Band (278x104): Pressure + 3h delta + Safe-Side Air Quality + Non-duplicate Cue
     const airVerdict = airQuality?.verdict ?? "UNAVAILABLE";
     const firstRainHh =
       weather?.firstRainHourSec != null
         ? formatClock(weather.firstRainHourSec * 1000, utcOff).slice(0, 2)
         : null;
-    const isNight = Boolean(circadian && (circadian.isPreSunrise || circadian.isPostSunsetWindDown));
 
-    // Line 4 (airLine) already shows full air verdict & mask/outdoor guidance;
-    // keep Line 6 (actionTip) strictly complementary so air warnings never duplicate.
+    // Strictly non-duplicate everyday cue: NEVER repeat the mask/air warning already shown in Row 2 badge.
     let actionTip: string;
     if (weather?.umbrellaNeeded) {
       actionTip = t.hudActionUmbrella(firstRainHh);
@@ -922,84 +980,73 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       actionTip = t.hudActionComfort;
     }
 
-    const p1PrecipPct =
-      weather && (weather.precipProbNowPct !== null || weather.precipProbMax12hPct !== null)
-        ? weather.precipProbNowPct !== null && weather.precipProbMax12hPct !== null
-          ? Math.max(weather.precipProbNowPct, weather.precipProbMax12hPct)
-          : weather.precipProbMax12hPct ?? weather.precipProbNowPct
-        : null;
-    const condLine = weather
-      ? buildP1CondLine(weather, p1PrecipPct, language, t)
-      : circadian
-        ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
-        : t.syncWaiting;
+    const hpaText =
+      barometric?.currentHpa != null ? `${Math.round(barometric.currentHpa)} hPa` : "-- hPa";
+    const deltaText =
+      barometric?.delta3h == null
+        ? ""
+        : barometric.delta3h <= -0.5
+          ? `↓${formatSignedDelta(barometric.delta3h)}`
+          : barometric.delta3h >= 0.5
+            ? `↑${formatSignedDelta(barometric.delta3h)}`
+            : `→${formatSignedDelta(barometric.delta3h)}`;
+    const baroStatusText = barometric ? t.hudPressureStatus[barometric.status] : "--";
+    const baroAlert: "alert" | "watch" | "calm" =
+      barometric?.status === "DROP_ALERT"
+        ? "alert"
+        : barometric?.status === "WATCH"
+          ? "watch"
+          : "calm";
+    const airLeftText = `${t.hudAirLabel} ${t.hudAirShortVerdict[airVerdict]}`;
+    const airBadgeText = t.hudAirBadge[airVerdict];
+    const airAlert: "high" | "elevated" | "calm" =
+      airVerdict === "HIGH" ? "high" : airVerdict === "ELEVATED" ? "elevated" : "calm";
 
-    const comfortLine = weather
-      ? `${
-          weather.humidityPct !== null
-            ? t.hudHumidityLine(weather.humidityPct, t.humidityComfort[weather.humidityTier])
-            : "--"
-        } · ${t.hudUvWindShort(t.uvTierLabel[weather.uvTier], t.windTierLabel[weather.windTier])}`
-      : circadian
-        ? `${t.hudOutLight(circadian.recommendedLightMinutes)} · UV ${
-            circadian.uvIndex !== null ? circadian.uvIndex.toFixed(1) : "--"
-          }`
-        : t.syncWaiting;
+    const pillKey = `pill:${language}:${hpaText}:${deltaText}:${baroStatusText}:${baroAlert}:${airLeftText}:${airBadgeText}:${airAlert}:${actionTip}`;
+    imageBoxes.push(
+      makeTile(4, "p1_baro_pill", 298, 132, 4, pillKey, {
+        kind: "baroAirCuePanel",
+        width: 278,
+        height: 104,
+        hpaText: sanitizeForGlasses(hpaText),
+        deltaText: sanitizeForGlasses(deltaText),
+        baroStatusText: sanitizeForGlasses(baroStatusText),
+        baroAlert,
+        airLeftText: sanitizeForGlasses(airLeftText),
+        airBadgeText: sanitizeForGlasses(airBadgeText),
+        airAlert,
+        cueText: sanitizeForGlasses(actionTip),
+      })
+    );
 
-    const baroLine =
-      barometric && barometric.currentHpa !== null
-        ? t.hudBaroSummary(
-            t.hudPressureStatus[barometric.status],
-            `${Math.round(barometric.currentHpa)}hPa`,
-            formatSignedDelta(barometric.delta3h)
-          )
-        : t.hudBaroSummary("--", "--hPa", "--");
-
-    const airLine = t.hudAirLine(airVerdict);
-
-    const rhythmLine = circadian
-      ? circadian.isPostSunsetWindDown
-        ? `${t.hudEveningCueLine1} · ${t.hudRiseShort} ${formatClock(circadian.nextSunriseMs, utcOff)}`
-        : circadian.isPreSunrise
-          ? `${t.hudPreDawnCueLine1} · ${t.hudRiseShort} ${formatClock(circadian.sunriseMs, utcOff)}`
-          : circadian.isPastCaffeineCutoff
-            ? `${t.hudHeroCafAfter} · ${t.hudOutLight(circadian.recommendedLightMinutes)}`
-            : `${t.hudHeroCafBefore(formatClock(circadian.caffeineCutoffMs, utcOff), formatDurationHm(circadian.caffeineCountdownMs, language))}`
-      : t.syncWaiting;
-
+    // Left Bottom Text (288x58, borderWidth: 0, strictly 2 airy LVGL lines <= 276px each)
+    const p1SubLines = buildP1SubLines(weather, circadian, isNight, utcOff, language, t);
     textBoxes.push({
-      containerID: 4,
-      containerName: "p1_body",
-      xPosition: 180,
-      yPosition: 42,
-      width: 392,
-      height: 204,
-      zOrderIndex: 4,
-      content: truncateUtf8(
-        [condLine, comfortLine, baroLine, airLine, rhythmLine, actionTip].join("\n"),
-        540,
-        true
-      ),
-      textColor: 4,
-      isEventCapture: 1,
-      borderWidth: 1,
-      borderColor: barometric?.status === "DROP_ALERT" ? 5 : 3,
-      borderRadius: 6,
-      paddingLength: 6,
+      containerID: 5,
+      containerName: "p1_sub",
+      xPosition: 0,
+      yPosition: 188,
+      width: 288,
+      height: 58,
+      zOrderIndex: 5,
+      content: truncateUtf8(p1SubLines.join("\n"), 180, true),
+      textColor: 2,
+      isEventCapture: 0,
+      borderWidth: 0,
     });
 
     footerText = statusBanner || t.hudFooterP1;
     textBoxes.push({
-      containerID: 5,
+      containerID: 6,
       containerName: "foot",
       xPosition: 0,
       yPosition: 252,
       width: 576,
       height: 34,
-      zOrderIndex: 5,
+      zOrderIndex: 6,
       content: truncateUtf8(footerText, 110),
       textColor: statusBanner ? 3 : 1,
-      isEventCapture: 0,
+      isEventCapture: 1,
     });
   } else if (page === 1) {
     // Page 2/4: Focus & Auto-Break (Eliminates ~40% empty bottom band with projected finish + env cue)

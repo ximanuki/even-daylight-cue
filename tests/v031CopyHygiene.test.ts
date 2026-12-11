@@ -345,11 +345,13 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    const dayCard = p1Day.imageBoxes.find((b) => b.containerName === "p1_arc")?.graphic;
-    expect(dayCard?.kind).toBe("weatherDaylightCard");
-    const dayBody = p1Day.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
-    expect(dayBody).toContain("カフェイン 13:27まで");
-    expect(dayBody).toContain("朝の光 約10分");
+    const dayArc = p1Day.imageBoxes.find((b) => b.containerName === "p1_arc")?.graphic;
+    expect(dayArc?.kind).toBe("solarArc");
+    if (dayArc?.kind === "solarArc") {
+      expect(dayArc.centerLabel).toContain("13:27まで");
+    }
+    const daySub = p1Day.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
+    expect(daySub).toContain("朝の光 約10分");
     expect(p1Day.footer).toContain("ページ");
     expect(p1Day.footer).not.toContain("頁");
 
@@ -375,9 +377,9 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    const eveBody = p1Eve.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
-    expect(eveBody).toContain("照明を落として睡眠準備");
-    expect(eveBody).toContain("日の出 06:38");
+    const eveSub = p1Eve.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
+    expect(eveSub).toContain("照明を落として睡眠準備");
+    expect(eveSub).toContain("日の出 06:38");
 
     // 3. Page 2 Auto-Break (zero BRK/FOC, clean 達成 0/3)
     const running = startOrResumeTimer(createInitialFocusTimer(25), dayNowMs);

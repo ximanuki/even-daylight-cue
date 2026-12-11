@@ -109,9 +109,10 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     expect(p1.header).toContain("1/4 今日の環境");
     expect(p1.header).toContain("東京");
     const arc = p1.imageBoxes.find((b) => b.containerName === "p1_arc")?.graphic;
-    expect(arc?.kind).toBe("weatherDaylightCard");
-    if (arc?.kind === "weatherDaylightCard") {
+    expect(arc?.kind).toBe("solarArc");
+    if (arc?.kind === "solarArc") {
       expect(arc.syncingLabel).toBe("太陽データ同期中...");
+      expect(arc.cloudLabel).toBe("雲量");
     }
 
     // Page 2 idle -> 集中タイム, 連続 0日, 記録 0/3, 今日 0/3回 (0分)
@@ -427,7 +428,7 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     }
   });
 
-  it("validates v0.7.0 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
+  it("validates v0.7.1 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const submission = fs.readFileSync(path.join(ROOT, "SUBMISSION.md"), "utf8");
@@ -435,8 +436,8 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
       fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8")
     );
 
-    expect(appJson.version).toBe("0.7.0");
-    expect(pkgJson.version).toBe("0.7.0");
+    expect(appJson.version).toBe("0.7.1");
+    expect(pkgJson.version).toBe("0.7.1");
     expect(appJson.name.length).toBeLessThanOrEqual(20);
     expect(appJson.tagline.length).toBeLessThanOrEqual(50);
     expect(appJson.description.length).toBeLessThanOrEqual(2000);

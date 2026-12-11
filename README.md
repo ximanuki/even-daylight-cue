@@ -1,10 +1,15 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.7.0
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.7.1
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track everyday weather, body-comfort & daily rhythm HUD + Official Dashboard Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** (`en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`) everyday companion with **no API keys** and a **zero-backend main app**.
 
-## What's New in `v0.7.0`
+## What's New in `v0.7.1`
+- **Restored Borderless Dual-Canvas Refined Optical Hairline on G2 Page 1/4**:
+  - Restored the hardware-verified `v0.5.1` borderless 6-container Dual-Canvas optical instrument geometry (`288×144` full-width Solar Arc + `278×84` Weather Hero + `278×104` Pressure/Air/Cue optical band + borderless 2-line `p1_sub`, ZERO rounded outer text wall) loaded with `v0.7.0`'s zero-jargon everyday weather, feels-like, umbrella, humidity comfort, barometric pressure, safe-side air quality, and non-duplicate everyday cues across all 8 languages.
+  - Added crisp monochrome weather icons, giant bold temperature + feels-like hero typography, high-contrast inverted filled badge pills (`[傘必携]` / `[低下注意]` / `[マスク着用]`), and `>=14px bold` canvas typography floor across all 8 languages.
+
+## Previous Highlights (`v0.7.0`)
 - **Everyday Weather & Body-Comfort + Routine Integration (Zero Jargon, All 8 Languages)**:
   - Upgraded both the 4-page G2 main app and the live Official Dashboard Widget (`352×288` Card & `576×288` Expanded) with practical everyday indicators from free zero-key Open-Meteo APIs: temperature, feels-like, weather condition, precipitation probability / umbrella cue, humidity comfort tier (`<40%` Dry / `40–65%` Comfort / `>65%` Humid), barometric pressure wellness with explicit pressure-change labels, Japan-safe air quality verdict (taking the stricter of PM2.5 `35 µg/m³` caution anchor and US AQI so elevated particulate levels are never understated), UV, wind, and sunrise/sunset.
   - Eliminated technical jargon (`AQI`, `PM2.5`, `ug/m3`, bare `3/6h`) across all 8 languages on both the G2 HUD and Dashboard Widget while preserving cultural time units and full European diacritics.

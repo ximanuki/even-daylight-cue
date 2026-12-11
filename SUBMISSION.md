@@ -1,6 +1,6 @@
-# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.7.0`)
+# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.7.1`)
 
-Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language release notes, privacy policy summary, store asset manifest, and verified checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.7.0`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language release notes, privacy policy summary, store asset manifest, and verified checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.7.1`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -11,7 +11,7 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Display Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Weather, comfort, focus & daily log on Even G2` (`46` chars)
-- **Version:** `0.7.0`
+- **Version:** `0.7.1`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for Official Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
@@ -21,7 +21,7 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Privacy Policy File / Public URL:** `PRIVACY.md` (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
 
 ### Release Notes (English — <= 500 chars)
-Daylight & Focus Cue v0.7.0 upgrades both the 4-page Even G2 experience and the Official Glasses Widget into a plain-language everyday weather, body-comfort, and daily routine guide across all 8 languages—adding temperature, feels-like, umbrella cues, 12-hour forecast, humidity comfort, safe-side air quality verdicts, projected focus finish times, breathing coaching with daily count, and dry-air hydration goals.
+Daylight & Focus Cue v0.7.1 refines Page 1/4 on Even G2 into a borderless optical instrument layout with a wide daylight arc, crisp weather icon, giant bold temperature and feels-like readout, high-contrast umbrella, pressure, and mask badges, and plain-language everyday comfort cues across all 8 languages—alongside 12-hour forecast detail, projected focus finish times, guided breathing, dry-air hydration goals, and the live Glasses Widget.
 
 ### Short Description
 Zero-setup 8-language everyday weather, body-comfort, focus timer, 60s breathing & daily log companion plus live Glasses Widget for Even G2.
@@ -72,7 +72,7 @@ Daylight & Focus Cueは、日々の天気・体感・気圧・空気の状態と
 ※本アプリは日常の生活リズムを助ける参考情報であり、医療的な診断や助言を目的としたものではありません。データ提供：Open-Meteo / CAMS（CC BY 4.0）。
 
 ### リリースノート（日本語・一般公開向け）
-v0.7.0では、4ページのG2画面と公式グラスウィジェットを「毎日の天気・体感・暮らしのリズムガイド」へ全面刷新しました。気温・体感温度・傘目安・12時間予報・湿度快適度・安全側の空気判定・紫外線と風を専門用語なしで表示し、集中タイマーの終了予定時刻、呼吸ガイドの完了回数記録、乾燥日の水分目標+1杯連携も追加しています。
+v0.7.1では、Even G2の1ページ目「今日の環境」を枠線のない光学計器レイアウトへ刷新しました。大きく見やすい太陽軌道と天気アイコン、特大の気温・体感温度、高コントラストの傘・気圧・マスクバッジで専門用語なしにひと目で状況を把握できます。12時間予報、集中タイマーの終了予定時刻、60秒呼吸ガイド、乾燥日の水分目標+1杯連携、公式グラスウィジェットも引き続き快適に利用できます。
 
 ---
 
@@ -80,14 +80,14 @@ v0.7.0では、4ページのG2画面と公式グラスウィジェットを「�
 
 > Each entry is 1–3 concise lines explaining what the app does and what value it brings to users, with zero developer jargon or commit-log phrasing.
 
-- **en**: Upgraded both the 4-page Even G2 app and the Official Glasses Widget with plain-language everyday weather and comfort cues—temperature, feels-like, umbrella advice, 12-hour forecast, humidity comfort, safe-side air verdicts, UV, and wind—alongside projected focus finish times, breathing coaching with daily count, and dry-air +1 cup hydration goals.
-- **ja**: 4ページのEven G2画面と公式グラスウィジェットを、専門用語を使わない毎日の天気・体感・リズムガイドへ刷新しました。気温・体感・傘目安・12時間予報・湿度快適度・安全側の空気判定に加え、集中の終了予定時刻、呼吸コーチングと回数記録、乾燥日の水分目標+1杯連携を搭載しています。
-- **zh**: 全面升级 4 页 Even G2 应用与官方眼镜小组件，采用通俗易懂的日常天气与体感指标——涵盖气温、体感温度、带伞提示、12 小时预报、湿度舒适度、稳妥空气判定、紫外线与风力，并新增专注预计结束时间、呼吸引导与每日次数记录及干燥天气多喝一杯水提示。
-- **ko**: 4페이지 Even G2 앱과 공식 글래스 위젯을 전문 용어 없는 일상 날씨·체감·루틴 가이드로 업그레이드했습니다. 기온, 체감 온도, 우산 안내, 12시간 예보, 습도 쾌적도, 안전 기준 공기 판정과 함께 집중 종료 예정 시각, 호흡 코칭 및 일일 횟수 기록, 건조한 날 물 목표 +1잔 연동을 지원합니다.
-- **de**: Die 4-Seiten-App für Even G2 und das offizielle Brillen-Widget bieten jetzt alltagsnahe Wetter- und Komfort-Hinweise ohne Fachjargon: Temperatur, gefühlte Wärme, Regenschirm-Tipp, 12-Stunden-Prognose, Luftfeuchte, sichere Luftbewertung, UV und Wind – plus Fokus-Endzeit, Atem-Tipps mit Tageszähler und +1 Glas Wasser bei trockener Luft.
-- **fr**: L'application Even G2 sur 4 pages et le widget officiel affichent désormais une météo quotidienne claire et sans jargon : température, ressenti, conseil parapluie, prévision 12 h, confort d'humidité, qualité d'air prudente, UV et vent, ainsi que l'heure de fin du focus, le coaching respiratoire quotidien et +1 verre d'eau par air sec.
-- **es**: La app Even G2 de 4 páginas y el widget oficial ahora muestran el clima y bienestar diario en lenguaje claro: temperatura, sensación térmica, aviso de paraguas, pronóstico de 12 h, humedad, valoración segura del aire, UV y viento, junto con hora estimada de fin de foco, guía de respiración diaria y +1 vaso de agua en días secos.
-- **it**: L'app Even G2 a 4 pagine e il widget ufficiale offrono ora meteo e comfort quotidiano in linguaggio chiaro: temperatura, percepita, consiglio ombrello, previsioni 12 h, umidità, valutazione prudente dell'aria, UV e vento, oltre all'orario di fine focus, consigli di respirazione con conteggio giornaliero e +1 bicchiere d'acqua con aria secca.
+- **en**: Refined Page 1/4 on Even G2 into a borderless optical instrument layout with a wide daylight arc, crisp weather icon, bold hero temperature and feels-like readout, and high-contrast umbrella, pressure, and air-comfort badges across all 8 languages—paired with 12-hour forecast detail, focus timer finish clock, guided breathing, dry-air hydration goals, and the live Glasses Widget.
+- **ja**: Even G2の1ページ目「今日の環境」を枠線のない光学計器レイアウトへ刷新しました。見やすい太陽軌道と天気アイコン、大きな気温・体感表示、高コントラストな傘・気圧・マスクバッジで専門用語なしにひと目で把握でき、12時間予報や集中タイマー、60秒呼吸、乾燥日の水分目標+1杯連携、公式ウィジェットも備えています。
+- **zh**: 优化 Even G2 第 1 页为无边框光学仪表布局，带来更宽敞的日照弧线、清晰天气图标、醒目气温与体感读数以及高对比度带伞、气压与口罩提示徽章；同时保留 12 小时预报、专注预计结束时间、60 秒呼吸引导、干燥天多喝一杯水提示及实时官方眼镜小组件。
+- **ko**: Even G2 1페이지를 테두리 없는 광학 계기판 레이아웃으로 다듬어 넓은 일조 아크, 선명한 날씨 아이콘, 큼직한 기온·체감 온도, 고대비 우산·기압·마스크 배지를 전문 용어 없이 한눈에 볼 수 있게 했습니다. 12시간 예보, 집중 종료 시각, 60초 호흡 가이드, 건조한 날 물 +1잔 연동, 실시간 글래스 위젯도 함께 제공합니다.
+- **de**: Seite 1/4 auf Even G2 erscheint jetzt im rahmenlosen optischen Instrumenten-Layout mit breitem Tageslichtbogen, klarem Wettersymbol, großer Temperatur- und Gefühlt-Anzeige sowie kontrastreichen Schirm-, Druck- und Luft-Badges in allen 8 Sprachen – samt 12-Stunden-Prognose, Fokus-Endzeit, Atem-Guide, +1 Glas Wasser bei trockener Luft und Live-Widget.
+- **fr**: La page 1/4 sur Even G2 adopte une présentation optique sans cadre avec un large arc solaire, une icône météo nette, une grande température ressentie et des badges contrastés parapluie, pression et air dans les 8 langues, avec prévision 12 h, fin de focus estimée, respiration guidée, objectif d'hydratation par air sec et widget officiel.
+- **es**: La página 1/4 en Even G2 estrena un diseño óptico sin bordes con arco solar amplio, icono de clima nítido, temperatura y sensación térmica en gran formato e insignias de paraguas, presión y aire de alto contraste en 8 idiomas, junto con pronóstico de 12 h, hora de fin de foco, respiración guiada, hidratación en días secos y widget oficial.
+- **it**: La pagina 1/4 su Even G2 adotta un layout ottico senza bordi con arco solare ampio, icona meteo nitida, temperatura e percepita in primo piano e badge ad alto contrasto per ombrello, pressione e aria in 8 lingue, insieme a previsioni 12 h, fine focus stimata, respirazione guidata, idratazione con aria secca e widget ufficiale.
 
 ---
 

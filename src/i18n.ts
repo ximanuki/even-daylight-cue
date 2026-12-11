@@ -385,6 +385,18 @@ export interface I18nStrings {
   companionHiLoRainLabel: string;
   companionHumidityLabel: string;
   companionUvWindLabel: string;
+
+  // v0.7.1 Borderless Dual-Canvas Optical Hairline Page 1/4 helpers
+  hudArcHumidity: (pct: number, tier: HumidityComfortTier) => string;
+  hudArcCountdown: (isNight: boolean, dur: string) => string;
+  hudHeroEyebrow: (cond: string, maxC: number | null, minC: number | null) => string;
+  hudHeroRainCalm: (pct: number | null) => string;
+  hudHeroRainPctOnly: (pct: number | null) => string;
+  hudUmbrellaPill: string;
+  hudAirShortVerdict: Record<AirQualityVerdict, string>;
+  hudAirBadge: Record<AirQualityVerdict, string>;
+  hudSubNightLine: (riseClock: string) => string;
+  hudSubDayLine: (setClock: string, dur: string) => string;
 }
 
 const EN: I18nStrings = {
@@ -787,6 +799,29 @@ const EN: I18nStrings = {
   companionHiLoRainLabel: "Hi/Lo & Rain",
   companionHumidityLabel: "Humidity & Comfort",
   companionUvWindLabel: "UV & Wind",
+  hudArcHumidity: (pct, tier) =>
+    tier === "HUMID" ? `Humid ${pct}%` : tier === "DRY" ? `Dry ${pct}%` : `Humidity ${pct}%`,
+  hudArcCountdown: (isNight, dur) => (isNight ? `Rise ${dur}` : `Set ${dur}`),
+  hudHeroEyebrow: (cond, hi, lo) => (hi !== null && lo !== null ? `${cond} · ${hi}° / ${lo}°` : cond),
+  hudHeroRainCalm: (pct) => (pct !== null ? `Rain ${pct}% · No umbrella` : "Rain --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `Rain ${pct}%` : "Rain likely"),
+  hudUmbrellaPill: "Umbrella",
+  hudAirShortVerdict: {
+    CLEAN: "Good",
+    FAIR: "Fair",
+    ELEVATED: "Elevated",
+    HIGH: "High",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "Fresh",
+    FAIR: "Normal",
+    ELEVATED: "Mask Adv.",
+    HIGH: "Wear Mask",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `Rise ${riseClock} · Wind down`,
+  hudSubDayLine: (setClock, dur) => `Sunset ${setClock} · ${dur}`,
 };
 
 const JA: I18nStrings = {
@@ -1190,6 +1225,30 @@ const JA: I18nStrings = {
   companionHiLoRainLabel: "最高/最低・降水",
   companionHumidityLabel: "湿度・快適度",
   companionUvWindLabel: "紫外線・風",
+  hudArcHumidity: (pct, tier) =>
+    `湿度 ${pct}%${tier === "DRY" ? " 乾燥" : tier === "HUMID" ? " 多湿" : tier === "COMFORT" ? " 快適" : ""}`,
+  hudArcCountdown: (_isNight, dur) => `あと${dur}`,
+  hudHeroEyebrow: (cond, hi, lo) =>
+    hi !== null && lo !== null ? `${cond} · 最高${hi}° 最低${lo}°` : cond,
+  hudHeroRainCalm: (pct) => (pct !== null ? `降水 ${pct}% · 傘不要` : "降水 --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `降水 ${pct}%` : "雨予報"),
+  hudUmbrellaPill: "傘必携",
+  hudAirShortVerdict: {
+    CLEAN: "良好",
+    FAIR: "普通",
+    ELEVATED: "注意",
+    HIGH: "悪化",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "換気OK",
+    FAIR: "通常OK",
+    ELEVATED: "マスク推奨",
+    HIGH: "マスク着用",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `日の出 ${riseClock} · 照明を落とす`,
+  hudSubDayLine: (setClock, dur) => `日没 ${setClock} · あと${dur}`,
 };
 
 const ZH: I18nStrings = {
@@ -1591,6 +1650,30 @@ const ZH: I18nStrings = {
   companionHiLoRainLabel: "最高/最低·降水",
   companionHumidityLabel: "湿度·体感",
   companionUvWindLabel: "紫外线·风力",
+  hudArcHumidity: (pct, tier) =>
+    `湿度 ${pct}%${tier === "DRY" ? " 干燥" : tier === "HUMID" ? " 潮湿" : tier === "COMFORT" ? " 舒适" : ""}`,
+  hudArcCountdown: (isNight, dur) => (isNight ? `日出 ${dur}` : `日落 ${dur}`),
+  hudHeroEyebrow: (cond, hi, lo) =>
+    hi !== null && lo !== null ? `${cond} · 最高${hi}° 最低${lo}°` : cond,
+  hudHeroRainCalm: (pct) => (pct !== null ? `降水 ${pct}% · 无需带伞` : "降水 --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `降水 ${pct}%` : "预计有雨"),
+  hudUmbrellaPill: "请带伞",
+  hudAirShortVerdict: {
+    CLEAN: "良好",
+    FAIR: "一般",
+    ELEVATED: "注意",
+    HIGH: "较差",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "可通风",
+    FAIR: "正常",
+    ELEVATED: "建议口罩",
+    HIGH: "请戴口罩",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `日出 ${riseClock} · 调暗灯光`,
+  hudSubDayLine: (setClock, dur) => `日落 ${setClock} · 余 ${dur}`,
 };
 
 const KO: I18nStrings = {
@@ -1992,6 +2075,30 @@ const KO: I18nStrings = {
   companionHiLoRainLabel: "최고/최저·강수",
   companionHumidityLabel: "습도·쾌적도",
   companionUvWindLabel: "자외선·바람",
+  hudArcHumidity: (pct, tier) =>
+    `습도 ${pct}%${tier === "DRY" ? " 건조" : tier === "HUMID" ? " 다습" : tier === "COMFORT" ? " 쾌적" : ""}`,
+  hudArcCountdown: (isNight, dur) => (isNight ? `일출 ${dur}` : `일몰 ${dur}`),
+  hudHeroEyebrow: (cond, hi, lo) =>
+    hi !== null && lo !== null ? `${cond} · 최고${hi}° 최저${lo}°` : cond,
+  hudHeroRainCalm: (pct) => (pct !== null ? `강수 ${pct}% · 우산 불필요` : "강수 --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `강수 ${pct}%` : "비 예보"),
+  hudUmbrellaPill: "우산 필수",
+  hudAirShortVerdict: {
+    CLEAN: "좋음",
+    FAIR: "보통",
+    ELEVATED: "주의",
+    HIGH: "나쁨",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "환기 OK",
+    FAIR: "보통",
+    ELEVATED: "마스크 권장",
+    HIGH: "마스크 착용",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `일출 ${riseClock} · 취침 준비`,
+  hudSubDayLine: (setClock, dur) => `일몰 ${setClock} · ${dur}`,
 };
 
 const DE: I18nStrings = {
@@ -2393,6 +2500,29 @@ const DE: I18nStrings = {
   companionHiLoRainLabel: "Max/Min & Regen",
   companionHumidityLabel: "Feuchte & Komfort",
   companionUvWindLabel: "UV & Wind",
+  hudArcHumidity: (pct, tier) =>
+    tier === "HUMID" ? `Schwül ${pct}%` : tier === "DRY" ? `Trocken ${pct}%` : `Feuchte ${pct}%`,
+  hudArcCountdown: (isNight, dur) => (isNight ? `Aufg. ${dur}` : `Unt. ${dur}`),
+  hudHeroEyebrow: (cond, hi, lo) => (hi !== null && lo !== null ? `${cond} · ${hi}° / ${lo}°` : cond),
+  hudHeroRainCalm: (pct) => (pct !== null ? `Regen ${pct}% · Kein Schirm` : "Regen --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `Regen ${pct}%` : "Regen"),
+  hudUmbrellaPill: "Schirm",
+  hudAirShortVerdict: {
+    CLEAN: "Gut",
+    FAIR: "Mäßig",
+    ELEVATED: "Erhöht",
+    HIGH: "Hoch",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "Frisch",
+    FAIR: "Normal",
+    ELEVATED: "Maske Rat",
+    HIGH: "Maske",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `Aufg. ${riseClock} · Licht dimmen`,
+  hudSubDayLine: (setClock, dur) => `Unterg. ${setClock} · ${dur}`,
 };
 
 const FR: I18nStrings = {
@@ -2794,6 +2924,29 @@ const FR: I18nStrings = {
   companionHiLoRainLabel: "Max/Min & Pluie",
   companionHumidityLabel: "Humidité & Confort",
   companionUvWindLabel: "UV & Vent",
+  hudArcHumidity: (pct, tier) =>
+    tier === "HUMID" ? `Humide ${pct}%` : tier === "DRY" ? `Air sec ${pct}%` : `Humidité ${pct}%`,
+  hudArcCountdown: (isNight, dur) => (isNight ? `Lever ${dur}` : `Couch. ${dur}`),
+  hudHeroEyebrow: (cond, hi, lo) => (hi !== null && lo !== null ? `${cond} · ${hi}° / ${lo}°` : cond),
+  hudHeroRainCalm: (pct) => (pct !== null ? `Pluie ${pct}% · Sans parapl.` : "Pluie --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `Pluie ${pct}%` : "Pluie"),
+  hudUmbrellaPill: "Parapluie",
+  hudAirShortVerdict: {
+    CLEAN: "Bon",
+    FAIR: "Correct",
+    ELEVATED: "Élevé",
+    HIGH: "Fort",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "Frais",
+    FAIR: "Normal",
+    ELEVATED: "Masque",
+    HIGH: "Port masque",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `Lever ${riseClock} · Lumière douce`,
+  hudSubDayLine: (setClock, dur) => `Coucher ${setClock} · ${dur}`,
 };
 
 const ES: I18nStrings = {
@@ -3195,6 +3348,29 @@ const ES: I18nStrings = {
   companionHiLoRainLabel: "Máx/Mín y Lluvia",
   companionHumidityLabel: "Humedad y Confort",
   companionUvWindLabel: "UV y Viento",
+  hudArcHumidity: (pct, tier) =>
+    tier === "HUMID" ? `Húmedo ${pct}%` : tier === "DRY" ? `Seco ${pct}%` : `Humedad ${pct}%`,
+  hudArcCountdown: (isNight, dur) => (isNight ? `Alba ${dur}` : `Ocaso ${dur}`),
+  hudHeroEyebrow: (cond, hi, lo) => (hi !== null && lo !== null ? `${cond} · ${hi}° / ${lo}°` : cond),
+  hudHeroRainCalm: (pct) => (pct !== null ? `Lluvia ${pct}% · Sin paraguas` : "Lluvia --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `Lluvia ${pct}%` : "Lluvia"),
+  hudUmbrellaPill: "Paraguas",
+  hudAirShortVerdict: {
+    CLEAN: "Bueno",
+    FAIR: "Normal",
+    ELEVATED: "Alto",
+    HIGH: "Malo",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "Fresco",
+    FAIR: "Normal",
+    ELEVATED: "Mascarilla",
+    HIGH: "Usar masc.",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `Alba ${riseClock} · Baja las luces`,
+  hudSubDayLine: (setClock, dur) => `Ocaso ${setClock} · ${dur}`,
 };
 
 const IT: I18nStrings = {
@@ -3596,6 +3772,29 @@ const IT: I18nStrings = {
   companionHiLoRainLabel: "Max/Min e Pioggia",
   companionHumidityLabel: "Umidità e Comfort",
   companionUvWindLabel: "UV e Vento",
+  hudArcHumidity: (pct, tier) =>
+    tier === "HUMID" ? `Umido ${pct}%` : tier === "DRY" ? `Secco ${pct}%` : `Umidità ${pct}%`,
+  hudArcCountdown: (isNight, dur) => (isNight ? `Alba ${dur}` : `Tram. ${dur}`),
+  hudHeroEyebrow: (cond, hi, lo) => (hi !== null && lo !== null ? `${cond} · ${hi}° / ${lo}°` : cond),
+  hudHeroRainCalm: (pct) => (pct !== null ? `Pioggia ${pct}% · No ombrello` : "Pioggia --"),
+  hudHeroRainPctOnly: (pct) => (pct !== null ? `Pioggia ${pct}%` : "Pioggia"),
+  hudUmbrellaPill: "Ombrello",
+  hudAirShortVerdict: {
+    CLEAN: "Buona",
+    FAIR: "Discreta",
+    ELEVATED: "Alta",
+    HIGH: "Scarsa",
+    UNAVAILABLE: "--",
+  },
+  hudAirBadge: {
+    CLEAN: "Fresca",
+    FAIR: "Normale",
+    ELEVATED: "Mascherina",
+    HIGH: "Usa masch.",
+    UNAVAILABLE: "--",
+  },
+  hudSubNightLine: (riseClock) => `Alba ${riseClock} · Abbassa luci`,
+  hudSubDayLine: (setClock, dur) => `Tram. ${setClock} · ${dur}`,
 };
 
 const DICTIONARY: Record<LanguageCode, I18nStrings> = {

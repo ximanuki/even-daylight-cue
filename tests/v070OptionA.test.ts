@@ -518,17 +518,17 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       expect(content, `Worker URL leak in src/${file}`).not.toContain("workers.dev");
     }
 
-    // 2. Version bumps to 0.7.0
+    // 2. Version bumps to 0.7.1
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8"));
     const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/fixture.json"), "utf8"));
-    expect(pkg.version).toBe("0.7.0");
-    expect(appJson.version).toBe("0.7.0");
+    expect(pkg.version).toBe("0.7.1");
+    expect(appJson.version).toBe("0.7.1");
     expect(appJson.min_app_version).toBe("2.5.0");
     expect(appJson.min_sdk_version).toBe("0.0.16");
-    expect(manifest.defaultData.response.meta.version).toBe("0.7.0");
-    expect(fixture.response.meta.version).toBe("0.7.0");
+    expect(manifest.defaultData.response.meta.version).toBe("0.7.1");
+    expect(fixture.response.meta.version).toBe("0.7.1");
 
     // 3. Worker wrangler.toml preserves [[ratelimits]] and invocation_logs = false
     const wranglerToml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");
@@ -750,15 +750,20 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
           overlay: "none",
           page: 0,
         });
-        const p1Body = frameP1.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
-        for (const line of p1Body.split("\n")) {
+        // v0.7.1: borderless Dual-Canvas P1 (zero p1_body box; p1_sub <= 276px; p1_hero rain never says Dry)
+        expect(frameP1.textBoxes.find((b) => b.containerName === "p1_body")).toBeUndefined();
+        const p1Sub = frameP1.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
+        for (const line of p1Sub.split("\n")) {
           expect(
             estimateLvglWidthPx(line),
-            `p1_body wrap risk (${lang}): "${line}"`
-          ).toBeLessThanOrEqual(376);
+            `p1_sub wrap risk (${lang}): "${line}"`
+          ).toBeLessThanOrEqual(276);
         }
-        // Must NEVER say (Dry) / (Sec) / (Seco) / (Trocken) / (Asc.) on precip line
-        expect(p1Body.split("\n")[0]).not.toMatch(/\((Dry|Sec|Seco|Trocken|Asc\.)\)/);
+        const heroGraphic = frameP1.imageBoxes.find((b) => b.containerName === "p1_hero")?.graphic;
+        expect(heroGraphic?.kind).toBe("weatherHero");
+        if (heroGraphic?.kind === "weatherHero") {
+          expect(heroGraphic.rainText).not.toMatch(/\b(Dry|Sec|Seco|Trocken|Asc\.)\b/);
+        }
 
         // Verify explicit air label on 12h Detail bd_cue line 2
         const frameDetail = buildHudRenderFrame({
@@ -891,10 +896,15 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       overlay: "none",
       page: 0,
     });
-    const p1En = frameEn.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
-    expect(p1En).toContain("Rain --");
-    expect(p1En).not.toContain("Rain 0%");
-    expect(p1En).toContain("UV --");
+    const heroEn = frameEn.imageBoxes.find((b) => b.containerName === "p1_hero")?.graphic;
+    expect(heroEn?.kind).toBe("weatherHero");
+    if (heroEn?.kind === "weatherHero") {
+      expect(heroEn.rainText).toContain("Rain --");
+      expect(heroEn.rainText).not.toContain("Rain 0%");
+      expect(heroEn.rainText).not.toContain("No umbrella");
+    }
+    const p1SubEn = frameEn.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
+    expect(p1SubEn).toContain("UV --");
 
     // 2. Worker: all-null UV & precip -> "--" and does NOT assert "No rain" / "傘不要" / "Low (UV 0)"
     const tokyo = WIDGET_CITY_PRESETS[0];
@@ -1136,16 +1146,18 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
                   overlay: "none",
                   page: 0,
                 });
-                const p1Body = frame.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
-                const lines = p1Body.split("\n");
+                expect(frame.textBoxes.find((b) => b.containerName === "p1_body")).toBeUndefined();
+                const p1Sub = frame.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
+                const lines = p1Sub.split("\n");
+                expect(lines.length).toBeLessThanOrEqual(2);
                 for (let idx = 0; idx < lines.length; idx++) {
                   const line = lines[idx];
                   const pxA = estimateLvglWidthPx(line);
                   const pxB = estimateStrictLuPx(line);
                   expect(
                     Math.max(pxA, pxB),
-                    `p1_body[${idx}] > 376px (${lang}, wCode=${wCode}, ${maxC}/${minC}, rain=${rainPct}%, h=${hourUtc}): "${line}" (${pxA}/${pxB}px)`
-                  ).toBeLessThanOrEqual(376);
+                    `p1_sub[${idx}] > 276px (${lang}, wCode=${wCode}, ${maxC}/${minC}, rain=${rainPct}%, h=${hourUtc}): "${line}" (${pxA}/${pxB}px)`
+                  ).toBeLessThanOrEqual(276);
                 }
               }
             }
@@ -1269,9 +1281,9 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       overlay: "none",
       page: 0,
     });
-    const p1Body = frame.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
-    expect(p1Body).toContain("UV --");
-    expect(p1Body).not.toContain("UV 0.0");
+    const p1Sub = frame.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
+    expect(p1Sub).toContain("UV --");
+    expect(p1Sub).not.toContain("UV 0.0");
   });
 
   it("Pass 3 (P2): computes DST-aware offline preset offsets (New York summer -4h / winter -5h, Sydney winter +10h / summer +11h)", () => {
@@ -1415,15 +1427,17 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
             overlay: "none",
             page: 0,
           });
-          const lines = (frame.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "").split("\n");
-          expect(lines.length).toBe(6);
-          const line4Air = lines[3];
-          const line6Action = lines[5];
-          expect(line4Air).toBe(t.hudAirLine(aqi >= 151 ? "HIGH" : "ELEVATED"));
-          expect(line6Action).not.toBe(t.hudActionAirHigh);
-          expect(line6Action).not.toBe(t.hudActionAirElevated);
-          expect(line6Action).not.toBe(t.hudActionComfort);
-          expect(estimateLvglWidthPx(line6Action), `Line 6 > 376px (${lang}): "${line6Action}"`).toBeLessThanOrEqual(376);
+          const pill = frame.imageBoxes.find((b) => b.containerName === "p1_baro_pill")?.graphic;
+          expect(pill?.kind).toBe("baroAirCuePanel");
+          if (pill?.kind === "baroAirCuePanel") {
+            const verdict = aqi >= 151 ? "HIGH" : "ELEVATED";
+            expect(pill.airLeftText).toBe(`${t.hudAirLabel} ${t.hudAirShortVerdict[verdict]}`);
+            expect(pill.airBadgeText).toBe(t.hudAirBadge[verdict]);
+            expect(pill.airAlert).toBe(verdict === "HIGH" ? "high" : "elevated");
+            expect(pill.cueText).not.toBe(t.hudActionAirHigh);
+            expect(pill.cueText).not.toBe(t.hudActionAirElevated);
+            expect(pill.cueText).not.toBe(t.hudActionComfort);
+          }
         }
       }
     }

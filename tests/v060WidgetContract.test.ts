@@ -857,8 +857,8 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     expect(fixture.config).toEqual({ lang: "auto", city: "auto" });
     expect(manifest.data.interval).toBe(120);
     expect(manifest.interval.seconds).toBe(120);
-    expect(manifest.defaultData.response.meta.version).toBe("0.7.0");
-    expect(fixture.response.meta.version).toBe("0.7.0");
+    expect(manifest.defaultData.response.meta.version).toBe("0.7.1");
+    expect(fixture.response.meta.version).toBe("0.7.1");
 
     const toml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");
     expect(toml).toContain("[observability]");
