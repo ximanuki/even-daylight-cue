@@ -405,6 +405,12 @@ export function loadCheckInStore(
         raw.caffeineAfterCutoffCups >= 0
           ? Math.floor(raw.caffeineAfterCutoffCups)
           : 0,
+      breatheCountToday:
+        typeof raw.breatheCountToday === "number" &&
+        Number.isFinite(raw.breatheCountToday) &&
+        raw.breatheCountToday >= 0
+          ? Math.floor(raw.breatheCountToday)
+          : 0,
     };
   }
   const todayKey = toLocalDateKey(nowMs);

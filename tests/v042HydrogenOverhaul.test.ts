@@ -106,17 +106,15 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    expect(p1.header).toContain("1/4 光・気圧");
+    expect(p1.header).toContain("1/4 今日の環境");
     expect(p1.header).toContain("東京");
     const arc = p1.imageBoxes.find((b) => b.containerName === "p1_arc")?.graphic;
-    expect(arc?.kind).toBe("solarArc");
-    if (arc?.kind === "solarArc") {
-      expect(arc.cloudLabel).toBe("雲量");
-      expect(arc.cafLabel).toBe("13:27まで");
+    expect(arc?.kind).toBe("weatherDaylightCard");
+    if (arc?.kind === "weatherDaylightCard") {
       expect(arc.syncingLabel).toBe("太陽データ同期中...");
     }
 
-    // Page 2 idle -> 集中タイム, 連続 0日, 記録 0/3, 今日の集中: 0回 (0分)
+    // Page 2 idle -> 集中タイム, 連続 0日, 記録 0/3, 今日 0/3回 (0分)
     const p2 = buildHudRenderFrame({
       nowMs: dayNowMs,
       language: "ja",
@@ -143,9 +141,9 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     }
     const p2Body = p2.textBoxes.find((b) => b.containerName === "p2_body")?.content ?? "";
     const p2Meta = p2.textBoxes.find((b) => b.containerName === "p2_meta")?.content ?? "";
-    expect(p2Body).toContain("完了後に自動で5分休憩");
-    expect(p2Body).toContain("今日の集中: 0回 (0分)");
-    expect(p2Body).toContain("水 0/8 | 連続 0日");
+    expect(p2Body).toContain("終了後 5分休憩");
+    expect(p2Body).toContain("今日 0/3回 (0分) · 連続 0日");
+    expect(p2Body).toContain("水 0/8");
     expect(p2Meta).toContain("記録 0/3");
 
     // Coffee [+1] preserved in ALL 8 languages across all 3 states (before cutoff, after cutoff 0 cups, after cutoff >=1 cup)
@@ -429,7 +427,7 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     }
   });
 
-  it("validates v0.6.1 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
+  it("validates v0.7.0 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const submission = fs.readFileSync(path.join(ROOT, "SUBMISSION.md"), "utf8");
@@ -437,8 +435,8 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
       fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8")
     );
 
-    expect(appJson.version).toBe("0.6.1");
-    expect(pkgJson.version).toBe("0.6.1");
+    expect(appJson.version).toBe("0.7.0");
+    expect(pkgJson.version).toBe("0.7.0");
     expect(appJson.name.length).toBeLessThanOrEqual(20);
     expect(appJson.tagline.length).toBeLessThanOrEqual(50);
     expect(appJson.description.length).toBeLessThanOrEqual(2000);

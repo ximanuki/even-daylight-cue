@@ -3,6 +3,7 @@ import {
   renderRuleVPngBase64,
   renderSolarArcPngBase64,
   type BaroTrendStatus,
+  type WidgetWeatherCondition,
 } from "./png";
 
 export type WidgetLang = "en" | "ja" | "zh" | "ko" | "de" | "fr" | "es" | "it";
@@ -338,124 +339,203 @@ export function fitSingleLinePx(text: string, maxPx: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// 8-Language Widget Dictionary (Full Diacritics, Natural Copy, Zero Emojis)
+// Compact Cultural Duration Formatting for Tight LVGL Boxes
 // ---------------------------------------------------------------------------
 
-type AqiTierKey =
-  | "GOOD"
-  | "MODERATE"
-  | "USG"
-  | "UNHEALTHY"
-  | "VERY_UNHEALTHY"
-  | "HAZARDOUS"
-  | "UNAVAILABLE";
+/** Format remaining daylight duration compactly so it fits cleanly inside 146px Expanded cells. */
+export function formatDurationCompactLoc(ms: number, lang: WidgetLang): string {
+  const safeMs = Math.max(0, ms);
+  const totalMinutes = Math.floor(safeMs / 60_000);
+  if (totalMinutes <= 0) {
+    if (safeMs > 0) {
+      if (lang === "ja") return "1分未満";
+      if (lang === "zh") return "不足1分";
+      if (lang === "ko") return "1분 미만";
+      return "<1m";
+    }
+    return formatMinutesLoc(0, lang);
+  }
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours <= 0) return formatMinutesLoc(minutes, lang);
+  if (lang === "ja") {
+    if (minutes >= 20 && minutes <= 40) return `${hours}時間半`;
+    if (minutes > 40) return `${hours + 1}時間`;
+    return `${hours}時間`;
+  }
+  if (lang === "zh") {
+    if (minutes >= 20 && minutes <= 40) return `${hours}.5小时`;
+    if (minutes > 40) return `${hours + 1}小时`;
+    return `${hours}小时`;
+  }
+  if (lang === "ko") {
+    if (minutes >= 20 && minutes <= 40) return `${hours}시간반`;
+    if (minutes > 40) return `${hours + 1}시간`;
+    return `${hours}시간`;
+  }
+  const mm = String(minutes).padStart(2, "0");
+  return minutes === 0 ? `${hours}h` : `${hours}h ${mm}m`;
+}
+
+// ---------------------------------------------------------------------------
+// 8-Language Everyday Weather & Body-Comfort Dictionary (Zero Jargon, Full Diacritics)
+// ---------------------------------------------------------------------------
+
+export type WidgetAirVerdict = "CLEAN" | "FAIR" | "ELEVATED" | "HIGH" | "UNAVAILABLE";
+export type WidgetHumidityTier = "DRY" | "COMFORT" | "HUMID" | "UNAVAILABLE";
+export type WidgetUvTier = "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH" | "UNAVAILABLE";
+export type WidgetWindTier = "CALM" | "BREEZY" | "WINDY" | "STRONG" | "UNAVAILABLE";
 
 interface WidgetDict {
   titleCard: string;
   titleExp: string;
   localGps: string;
-  sunsetShort: string;
-  sunriseShort: string;
-  sunsetUntil: string;
-  sunriseUntil: string;
-  cafCardBefore: (clock: string) => string;
-  cafDone: string;
-  cafUntil: (clock: string) => string;
-  cafAfter: (clock: string) => string;
-  lblSun: string;
-  lblPeak: string;
-  lblCaf: string;
-  lblLightCard: string;
-  lblLightExp: string;
-  lblDelta36: string;
-  lblAqi: string;
-  lblPm25: string;
-  lblCloud: string;
-  approxMin: (min: number) => string;
+  weatherWord: Record<WidgetWeatherCondition, string>;
+  feelsCard: (temp: string, feels: string) => string;
+  feelsExp: (temp: string, feels: string) => string;
+  weatherPrecipCard: (weather: string, pct: number, umbrella: boolean) => string;
+  weatherHeroExp: (weather: string, pct: number, umbrella: boolean) => string;
+  humidityCard: (pct: number, tier: string) => string;
+  humidityExp: (pct: number, tier: string) => string;
+  humidityTier: Record<WidgetHumidityTier, string>;
+  baroCard: (status: string, detail: string) => string;
+  baroHeroExp: (status: string) => string;
   baroStatus: Record<BaroTrendStatus, string>;
-  aqiTier: Record<AqiTierKey, string>;
+  airVerdictCard: Record<WidgetAirVerdict, string>;
+  airVerdictExp: Record<WidgetAirVerdict, string>;
+  uvTierShort: Record<WidgetUvTier, string>;
+  uvExpVal: (tier: WidgetUvTier, uv: number) => string;
+  windCardShort: Record<WidgetWindTier, string>;
+  windExpVal: (tier: WidgetWindTier, kmh: number) => string;
+  precipMaxExp: (pct: number) => string;
+  precipAtHourExp: (pct: number, hh: string) => string;
+  solarCardVal: (clock: string, dur: string) => string;
+  solarExpVal: (clock: string, dur: string) => string;
+  lblAir: string;
+  lblUv: string;
+  lblSunset: string;
+  lblSunrise: string;
+  lblHiLo: string;
+  lblRain: string;
+  lblHumidity: string;
+  lblWind: string;
+  lblBaroDelta: string;
+  cueUmbrella: (hh: string | null) => string;
+  cueAirMask: string;
   cueDropAlert: string;
   cueWatch: string;
-  cuePoorAir: string;
-  cueMorning: (min: number) => string;
-  cuePeak: string;
-  cueCafLast: (clock: string) => string;
+  cueDryAir: string;
+  cueHighUv: string;
+  cueWindy: string;
+  cueComfortDay: string;
   cueEvening: string;
-  cueNight: string;
   cueOffline: string;
 }
 
 const DICT: Record<WidgetLang, WidgetDict> = {
   en: {
-    titleCard: "DAYLIGHT",
-    titleExp: "DAYLIGHT & FOCUS",
+    titleCard: "TODAY",
+    titleExp: "TODAY · WEATHER & COMFORT",
     localGps: "Local",
-    sunsetShort: "Sunset",
-    sunriseShort: "Sunrise",
-    sunsetUntil: "Sunset in",
-    sunriseUntil: "Sunrise in",
-    cafCardBefore: (c) => `Caffeine <${c}`,
-    cafDone: "Caffeine Off",
-    cafUntil: (c) => `<${c} OK`,
-    cafAfter: (c) => `Off (${c})`,
-    lblSun: "Sun",
-    lblPeak: "Peak",
-    lblCaf: "Caffeine",
-    lblLightCard: "Light",
-    lblLightExp: "Light/UV",
-    lblDelta36: "3h / 6h",
-    lblAqi: "US AQI",
-    lblPm25: "PM2.5",
-    lblCloud: "Cloud",
-    approxMin: (m) => `~${m}m`,
+    weatherWord: {
+      CLEAR: "Clear",
+      PARTLY_CLOUDY: "Pt Cloudy",
+      CLOUDY: "Cloudy",
+      FOG: "Fog",
+      DRIZZLE: "Drizzle",
+      RAIN: "Rain",
+      SNOW: "Snow",
+      STORM: "Storm",
+    },
+    feelsCard: (temp, feels) => `${temp} (Feels ${feels})`,
+    feelsExp: (temp, feels) =>
+      estimateLvglWidthPx(`${temp} Feels ${feels}`) <= 146 ? `${temp} Feels ${feels}` : `${temp} Fls ${feels}`,
+    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · Rain ${pct}%` : `${w} · Rain ${pct}%`),
+    weatherHeroExp: (w, pct, umb) => (umb ? `Rain ${pct}% Umb.` : `${w} · Dry`),
+    humidityCard: (pct, tier) => `Humidity ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "Dry", COMFORT: "Comfy", HUMID: "Humid", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `Pressure ${st} (${detail})`,
+    baroHeroExp: (st) => `Press. ${st}`,
     baroStatus: {
-      DROP_ALERT: "Alert",
+      DROP_ALERT: "Drop!",
       WATCH: "Watch",
       RISING: "Rising",
-      STABLE: "Stable",
+      STABLE: "Calm",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "Good",
-      MODERATE: "Moderate",
-      USG: "Sens.",
-      UNHEALTHY: "Poor",
-      VERY_UNHEALTHY: "V.Poor",
-      HAZARDOUS: "Hazard",
+    airVerdictCard: {
+      CLEAN: "Clean",
+      FAIR: "Fair",
+      ELEVATED: "Elevated (Mask)",
+      HIGH: "High (Mask)",
       UNAVAILABLE: "--",
     },
-    cueDropAlert: "Sharp pressure drop · hydrate & pace",
-    cueWatch: "Pressure easing · hydrate & pace breaks",
-    cuePoorAir: "Elevated air haze · shorten outdoor stay",
-    cueMorning: (m) => `Morning light window · ~${m}m outdoors`,
-    cuePeak: "Prime focus window · tackle deep work",
-    cueCafLast: (c) => `Last caffeine window before ${c}`,
-    cueEvening: "Past caffeine time · switch to water",
-    cueNight: "Evening wind-down · dim bright screens",
-    cueOffline: "Offline cached preview · Open-Meteo",
+    airVerdictExp: {
+      CLEAN: "Clean",
+      FAIR: "Fair",
+      ELEVATED: "Elev. (Mask)",
+      HIGH: "High (Mask)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "Low", MODERATE: "Mod.", HIGH: "High", VERY_HIGH: "V.High", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${DICT.en.uvTierShort[tier]} (Shield)`
+        : `${DICT.en.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "Calm", BREEZY: "Breezy", WINDY: "Windy", STRONG: "Strong", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = DICT.en.windCardShort[tier];
+      const full = `${w} (${kmh} km/h)`;
+      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+    },
+    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    solarCardVal: (clk, dur) => `${clk} (in ${dur})`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "Air",
+    lblUv: "UV",
+    lblSunset: "Sunset",
+    lblSunrise: "Sunrise",
+    lblHiLo: "Hi / Lo",
+    lblRain: "Rain",
+    lblHumidity: "Humid.",
+    lblWind: "Wind",
+    lblBaroDelta: "Press. ±",
+    cueUmbrella: (hh) => (hh ? `Rain likely around ${hh}:00 · pack umbrella` : "Rain ahead · pack an umbrella"),
+    cueAirMask: "Air elevated · mask advised",
+    cueDropAlert: "Sharp pressure drop · hydrate & pace tasks",
+    cueWatch: "Pressure easing · sip water & pace breaks",
+    cueDryAir: "Dry air today · drink +1 extra cup of water",
+    cueHighUv: "Strong UV · sunglasses & shade advised",
+    cueWindy: "Windy outdoors · secure light layers",
+    cueComfortDay: "Comfortable air & sky · great for a walk",
+    cueEvening: "Calm evening · dim screens & unwind",
+    cueOffline: "Offline preview · Open-Meteo",
   },
   ja: {
-    titleCard: "光と気圧",
-    titleExp: "光・気圧・集中",
+    titleCard: "今日の環境",
+    titleExp: "今日の環境",
     localGps: "現在地",
-    sunsetShort: "日没まで",
-    sunriseShort: "日の出まで",
-    sunsetUntil: "日没まで",
-    sunriseUntil: "日の出まで",
-    cafCardBefore: (c) => `カフェイン ~${c}`,
-    cafDone: "カフェイン控えめ",
-    cafUntil: (c) => `${c}まで`,
-    cafAfter: (c) => `控えめ (${c})`,
-    lblSun: "日の出/没",
-    lblPeak: "集中帯",
-    lblCaf: "カフェイン",
-    lblLightCard: "朝の光",
-    lblLightExp: "光 / UV",
-    lblDelta36: "3/6時間",
-    lblAqi: "空気質",
-    lblPm25: "PM2.5",
-    lblCloud: "雲量",
-    approxMin: (m) => `約${m}分`,
+    weatherWord: {
+      CLEAR: "晴れ",
+      PARTLY_CLOUDY: "薄曇り",
+      CLOUDY: "曇り",
+      FOG: "霧",
+      DRIZZLE: "小雨",
+      RAIN: "雨",
+      SNOW: "雪",
+      STORM: "雷雨",
+    },
+    feelsCard: (temp, feels) => `${temp} (体感${feels})`,
+    feelsExp: (temp, feels) => `${temp} 体感${feels}`,
+    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · 降水 ${pct}% 傘` : `${w} · 降水 ${pct}%`),
+    weatherHeroExp: (w, pct, umb) => (umb ? `降水 ${pct}% 傘` : `${w} · 傘不要`),
+    humidityCard: (pct, tier) => `湿度 ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "乾燥", COMFORT: "快適", HUMID: "多湿", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `気圧 ${st} (${detail})`,
+    baroHeroExp: (st) => `気圧 ${st}`,
     baroStatus: {
       DROP_ALERT: "急低下",
       WATCH: "低下注意",
@@ -463,95 +543,159 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STABLE: "安定",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "良好",
-      MODERATE: "普通",
-      USG: "敏感",
-      UNHEALTHY: "低下",
-      VERY_UNHEALTHY: "悪化",
-      HAZARDOUS: "警戒",
+    airVerdictCard: {
+      CLEAN: "きれい",
+      FAIR: "ふつう",
+      ELEVATED: "多め (マスク)",
+      HIGH: "注意 (マスク)",
       UNAVAILABLE: "--",
     },
+    airVerdictExp: {
+      CLEAN: "きれい",
+      FAIR: "ふつう",
+      ELEVATED: "多め (マスク)",
+      HIGH: "注意 (マスク)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "弱い", MODERATE: "中程度", HIGH: "強い", VERY_HIGH: "非常に強い", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${tier === "VERY_HIGH" ? "極強" : "強い"} (対策を)`
+        : `${tier === "MODERATE" ? "中" : "弱い"} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "風 弱", BREEZY: "風 やや強", WINDY: "風 強", STRONG: "強風", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = tier === "CALM" ? "弱い" : tier === "BREEZY" ? "中程度" : tier === "WINDY" ? "強い" : tier === "STRONG" ? "強風" : "--";
+      const full = `${w} (${kmh} km/h)`;
+      if (estimateLvglWidthPx(full) <= 148) return full;
+      const wShort = tier === "BREEZY" ? "やや強" : w;
+      return `${wShort} ${kmh}km/h`;
+    },
+    precipMaxExp: (pct) => `${pct}% (今日最大)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (${Number(hh)}時頃)`,
+    solarCardVal: (clk, dur) => `${clk} (あと${dur})`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "空気",
+    lblUv: "紫外線",
+    lblSunset: "日没",
+    lblSunrise: "日の出",
+    lblHiLo: "最高/最低",
+    lblRain: "降水確率",
+    lblHumidity: "湿度",
+    lblWind: "風",
+    lblBaroDelta: "気圧変化",
+    cueUmbrella: (hh) => (hh ? `${Number(hh)}時頃から雨予報 · 傘をお持ちください` : "雨予報あり · 傘をお持ちください"),
+    cueAirMask: "空気やや多め · 外出時はマスク推奨",
     cueDropAlert: "気圧が急低下 · 水分補給と休憩を多めに",
-    cueWatch: "気圧がゆるやかに低下 · 休憩を意識",
-    cuePoorAir: "空気質がやや低下 · 屋外は短めに",
-    cueMorning: (m) => `朝の光の時間帯 · 屋外で約${m}分が目安`,
-    cuePeak: "集中しやすい時間帯 · 重要作業に最適",
-    cueCafLast: (c) => `${c}までカフェイン目安 · 以後は水へ`,
-    cueEvening: "カフェイン控えめ時間 · 水や白湯へ",
-    cueNight: "夜の休息時間 · 画面の光を控えめに",
+    cueWatch: "気圧が低下傾向 · こまめに水分と休憩を",
+    cueDryAir: "空気が乾燥中 · 水をもう1杯多めに",
+    cueHighUv: "紫外線が強め · 日差し対策を忘れずに",
+    cueWindy: "風が強め · 羽織るものを1枚あると安心",
+    cueComfortDay: "過ごしやすい陽気 · 散歩や換気に最適",
+    cueEvening: "穏やかな夜 · 照明を落として休息へ",
     cueOffline: "オフライン表示 · Open-Meteo",
   },
   zh: {
-    titleCard: "光照·气压",
-    titleExp: "光照·气压·专注",
+    titleCard: "今日环境",
+    titleExp: "今日环境 · 天气与体感",
     localGps: "本地",
-    sunsetShort: "日落",
-    sunriseShort: "日出",
-    sunsetUntil: "距日落",
-    sunriseUntil: "距日出",
-    cafCardBefore: (c) => `咖啡因 <${c}`,
-    cafDone: "停用咖啡因",
-    cafUntil: (c) => `${c}前`,
-    cafAfter: (c) => `已过 (${c})`,
-    lblSun: "日出/落",
-    lblPeak: "专注期",
-    lblCaf: "咖啡因",
-    lblLightCard: "晨光",
-    lblLightExp: "晨光/UV",
-    lblDelta36: "3/6小时",
-    lblAqi: "空气质量",
-    lblPm25: "PM2.5",
-    lblCloud: "云量",
-    approxMin: (m) => `约${m}分`,
+    weatherWord: {
+      CLEAR: "晴",
+      PARTLY_CLOUDY: "多云",
+      CLOUDY: "阴",
+      FOG: "雾",
+      DRIZZLE: "小雨",
+      RAIN: "雨",
+      SNOW: "雪",
+      STORM: "雷雨",
+    },
+    feelsCard: (temp, feels) => `${temp} (体感${feels})`,
+    feelsExp: (temp, feels) => `${temp} 体感${feels}`,
+    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · 降水 ${pct}% 伞` : `${w} · 降水 ${pct}%`),
+    weatherHeroExp: (w, pct, umb) => (umb ? `降水 ${pct}% 带伞` : `${w} · 免带伞`),
+    humidityCard: (pct, tier) => `湿度 ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "干燥", COMFORT: "舒适", HUMID: "潮湿", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `气压 ${st} (${detail})`,
+    baroHeroExp: (st) => `气压 ${st}`,
     baroStatus: {
       DROP_ALERT: "骤降",
-      WATCH: "注意",
+      WATCH: "偏低",
       RISING: "上升",
       STABLE: "稳定",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "优",
-      MODERATE: "良",
-      USG: "轻度",
-      UNHEALTHY: "中度",
-      VERY_UNHEALTHY: "重度",
-      HAZARDOUS: "严重",
+    airVerdictCard: {
+      CLEAN: "清新",
+      FAIR: "一般",
+      ELEVATED: "偏多 (口罩)",
+      HIGH: "注意 (口罩)",
       UNAVAILABLE: "--",
     },
+    airVerdictExp: {
+      CLEAN: "清新",
+      FAIR: "一般",
+      ELEVATED: "偏多 (口罩)",
+      HIGH: "注意 (口罩)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "弱", MODERATE: "中等", HIGH: "强", VERY_HIGH: "极强", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${DICT.zh.uvTierShort[tier]} (防晒)`
+        : `${DICT.zh.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "微风", BREEZY: "轻风", WINDY: "较大风", STRONG: "大风", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = tier === "WINDY" ? "强风" : DICT.zh.windCardShort[tier];
+      const full = `${w} (${kmh} km/h)`;
+      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+    },
+    precipMaxExp: (pct) => `${pct}% (今日最大)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (${Number(hh)}时起)`,
+    solarCardVal: (clk, dur) => `${clk} (剩${dur})`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "空气",
+    lblUv: "紫外线",
+    lblSunset: "日落",
+    lblSunrise: "日出",
+    lblHiLo: "最高/最低",
+    lblRain: "降水概率",
+    lblHumidity: "湿度",
+    lblWind: "风力",
+    lblBaroDelta: "气压变化",
+    cueUmbrella: (hh) => (hh ? `${Number(hh)}时前后有雨 · 请随身带伞` : "预计有雨 · 外出请带伞"),
+    cueAirMask: "空气颗粒物偏多 · 建议佩戴口罩",
     cueDropAlert: "气压骤降 · 注意补水与调整节奏",
-    cueWatch: "气压偏低 · 适当补水与休息",
-    cuePoorAir: "空气较差 · 缩短户外停留时间",
-    cueMorning: (m) => `晨光窗口 · 户外约${m}分钟`,
-    cuePeak: "专注黄金期 · 适合处理核心任务",
-    cueCafLast: (c) => `咖啡因建议${c}前 · 之后改喝水`,
-    cueEvening: "建议停用咖啡因 · 改喝温水",
-    cueNight: "夜间放松 · 调暗屏幕与灯光",
+    cueWatch: "气压偏低 · 记得补水与适度休息",
+    cueDryAir: "空气干燥 · 建议多喝一杯水",
+    cueHighUv: "紫外线较强 · 外出注意遮阳防晒",
+    cueWindy: "户外风大 · 注意防风保暖",
+    cueComfortDay: "体感舒适 · 适合散步与通风",
+    cueEvening: "夜晚平静 · 调暗屏幕放松身心",
     cueOffline: "离线预览 · Open-Meteo",
   },
   ko: {
-    titleCard: "햇빛·기압",
-    titleExp: "햇빛·기압·집중",
+    titleCard: "오늘 환경",
+    titleExp: "오늘 환경 · 날씨와 컨디션",
     localGps: "현재위치",
-    sunsetShort: "일몰",
-    sunriseShort: "일출",
-    sunsetUntil: "일몰까지",
-    sunriseUntil: "일출까지",
-    cafCardBefore: (c) => `카페인 <${c}`,
-    cafDone: "카페인 자제",
-    cafUntil: (c) => `${c}까지`,
-    cafAfter: (c) => `자제 (${c})`,
-    lblSun: "일출/몰",
-    lblPeak: "집중 피크",
-    lblCaf: "카페인",
-    lblLightCard: "아침 햇빛",
-    lblLightExp: "햇빛/UV",
-    lblDelta36: "3/6시간",
-    lblAqi: "대기질",
-    lblPm25: "PM2.5",
-    lblCloud: "구름양",
-    approxMin: (m) => `약${m}분`,
+    weatherWord: {
+      CLEAR: "맑음",
+      PARTLY_CLOUDY: "구름조금",
+      CLOUDY: "흐림",
+      FOG: "안개",
+      DRIZZLE: "이슬비",
+      RAIN: "비",
+      SNOW: "눈",
+      STORM: "뇌우",
+    },
+    feelsCard: (temp, feels) => `${temp} (체감${feels})`,
+    feelsExp: (temp, feels) => `${temp} 체감${feels}`,
+    weatherPrecipCard: (w, pct, umb) => (umb ? `${w} · 강수 ${pct}% 우산` : `${w} · 강수 ${pct}%`),
+    weatherHeroExp: (w, pct, umb) => (umb ? `강수 ${pct}% 우산` : `${w} · 우산불필요`),
+    humidityCard: (pct, tier) => `습도 ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "건조", COMFORT: "쾌적", HUMID: "다습", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `기압 ${st} (${detail})`,
+    baroHeroExp: (st) => `기압 ${st}`,
     baroStatus: {
       DROP_ALERT: "급하강",
       WATCH: "주의",
@@ -559,95 +703,157 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STABLE: "안정",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "좋음",
-      MODERATE: "보통",
-      USG: "민감",
-      UNHEALTHY: "나쁨",
-      VERY_UNHEALTHY: "매우나쁨",
-      HAZARDOUS: "위험",
+    airVerdictCard: {
+      CLEAN: "맑음",
+      FAIR: "보통",
+      ELEVATED: "나쁨 (마스크)",
+      HIGH: "주의 (마스크)",
       UNAVAILABLE: "--",
     },
+    airVerdictExp: {
+      CLEAN: "맑음",
+      FAIR: "보통",
+      ELEVATED: "나쁨 (마스크)",
+      HIGH: "주의 (마스크)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "약함", MODERATE: "보통", HIGH: "강함", VERY_HIGH: "매우강", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${DICT.ko.uvTierShort[tier]} (차단)`
+        : `${DICT.ko.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "바람 약", BREEZY: "약간강", WINDY: "바람 강", STRONG: "강풍", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = tier === "CALM" ? "약함" : tier === "BREEZY" ? "보통" : tier === "WINDY" ? "강함" : tier === "STRONG" ? "강풍" : "--";
+      const full = `${w} (${kmh} km/h)`;
+      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+    },
+    precipMaxExp: (pct) => `${pct}% (오늘최대)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (${Number(hh)}시쯤)`,
+    solarCardVal: (clk, dur) => `${clk} (${dur} 후)`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "공기",
+    lblUv: "자외선",
+    lblSunset: "일몰",
+    lblSunrise: "일출",
+    lblHiLo: "최고/최저",
+    lblRain: "강수확률",
+    lblHumidity: "습도",
+    lblWind: "바람",
+    lblBaroDelta: "기압변화",
+    cueUmbrella: (hh) => (hh ? `${Number(hh)}시경 비 예보 · 우산을 챙기세요` : "비 예보 있음 · 우산을 챙기세요"),
+    cueAirMask: "공기 먼지 많음 · 외출 시 마스크 권장",
     cueDropAlert: "기압 급하강 · 수분 보충과 휴식 권장",
-    cueWatch: "기압 완만 하강 · 수분과 휴식 챙기기",
-    cuePoorAir: "대기질 저하 · 야외 활동 짧게",
-    cueMorning: (m) => `아침 햇빛 시간 · 야외 약${m}분 권장`,
-    cuePeak: "집중 최적기 · 핵심 업무에 집중",
-    cueCafLast: (c) => `카페인 ${c}까지 권장 · 이후 물 섭취`,
-    cueEvening: "카페인 제한 시간 · 물이나 차 권장",
-    cueNight: "저녁 휴식 시간 · 화면 밝기 낮추기",
+    cueWatch: "기압 하강 추세 · 물 마시며 휴식하기",
+    cueDryAir: "건조한 공기 · 물 한 잔 더 챙기세요",
+    cueHighUv: "자외선 강함 · 선글라스·차단 챙기기",
+    cueWindy: "바람이 강함 · 가벼운 겉옷 권장",
+    cueComfortDay: "쾌적한 날씨 · 가벼운 산책에 좋아요",
+    cueEvening: "편안한 저녁 · 화면 밝기 낮추고 휴식",
     cueOffline: "오프라인 미리보기 · Open-Meteo",
   },
   de: {
-    titleCard: "LICHT",
-    titleExp: "LICHT & FOKUS",
+    titleCard: "HEUTE",
+    titleExp: "HEUTE · WETTER & KOMFORT",
     localGps: "Lokal",
-    sunsetShort: "Untergang",
-    sunriseShort: "Aufgang",
-    sunsetUntil: "Untergang in",
-    sunriseUntil: "Aufgang in",
-    cafCardBefore: (c) => `Koffein <${c}`,
-    cafDone: "Koffein Aus",
-    cafUntil: (c) => `<${c} OK`,
-    cafAfter: (c) => `Aus (${c})`,
-    lblSun: "Sonne",
-    lblPeak: "Fokus",
-    lblCaf: "Koffein",
-    lblLightCard: "Licht",
-    lblLightExp: "Licht/UV",
-    lblDelta36: "3h / 6h",
-    lblAqi: "US AQI",
-    lblPm25: "PM2.5",
-    lblCloud: "Wolken",
-    approxMin: (m) => `~${m}m`,
+    weatherWord: {
+      CLEAR: "Klar",
+      PARTLY_CLOUDY: "Wolkig",
+      CLOUDY: "Bewölkt",
+      FOG: "Nebel",
+      DRIZZLE: "Niesel",
+      RAIN: "Regen",
+      SNOW: "Schnee",
+      STORM: "Gewitter",
+    },
+    feelsCard: (temp, feels) => `${temp} (Gef. ${feels})`,
+    feelsExp: (temp, feels) => `${temp} Gef. ${feels}`,
+    weatherPrecipCard: (w, pct, _umb) => `${w} · Regen ${pct}%`,
+    weatherHeroExp: (w, pct, umb) => (umb ? `Regen ${pct}% Sch.` : `${w} · OK`),
+    humidityCard: (pct, tier) => `Feuchte ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "Trocken", COMFORT: "Angen.", HUMID: "Schwül", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `Druck ${st} (${detail})`,
+    baroHeroExp: (st) => `Druck ${st}`,
     baroStatus: {
       DROP_ALERT: "Abfall",
-      WATCH: "Beob.",
+      WATCH: "Sinkt",
       RISING: "Steigt",
       STABLE: "Stabil",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "Gut",
-      MODERATE: "Mäßig",
-      USG: "Sens.",
-      UNHEALTHY: "Schl.",
-      VERY_UNHEALTHY: "S.Schl",
-      HAZARDOUS: "Gefahr",
+    airVerdictCard: {
+      CLEAN: "Sauber",
+      FAIR: "Mäßig",
+      ELEVATED: "Erhöht (Maske)",
+      HIGH: "Hoch (Maske)",
       UNAVAILABLE: "--",
     },
+    airVerdictExp: {
+      CLEAN: "Sauber",
+      FAIR: "Mäßig",
+      ELEVATED: "Erh. (Maske)",
+      HIGH: "Hoch (Maske)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "Niedr.", MODERATE: "Mäßig", HIGH: "Hoch", VERY_HIGH: "S.Hoch", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${DICT.de.uvTierShort[tier]} (Schutz)`
+        : `${DICT.de.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "Ruhig", BREEZY: "Brise", WINDY: "Windig", STRONG: "Stark", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = DICT.de.windCardShort[tier];
+      const full = `${w} (${kmh} km/h)`;
+      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+    },
+    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    solarCardVal: (clk, dur) => `${clk} (in ${dur})`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "Luft",
+    lblUv: "UV",
+    lblSunset: "Unterg.",
+    lblSunrise: "Aufgang",
+    lblHiLo: "Max / Min",
+    lblRain: "Regen",
+    lblHumidity: "Feuchte",
+    lblWind: "Wind",
+    lblBaroDelta: "Druck ±",
+    cueUmbrella: (hh) => (hh ? `Regen gegen ${hh}:00 · Schirm mitnehmen` : "Regen erwartet · Schirm einpacken"),
+    cueAirMask: "Luft belastet · draußen Maske empfohlen",
     cueDropAlert: "Starker Druckabfall · trinken & pausieren",
-    cueWatch: "Druck fällt leicht · Pausen einplanen",
-    cuePoorAir: "Luft belastet · draußen kurz bleiben",
-    cueMorning: (m) => `Morgenlicht · ~${m}m draußen einplanen`,
-    cuePeak: "Fokus-Hoch · Kernaufgaben jetzt angehen",
-    cueCafLast: (c) => `Koffein bis ${c} · danach Wasser`,
-    cueEvening: "Koffein-Grenze vorbei · Wasser wählen",
-    cueNight: "Abendruhe · Bildschirme abdunkeln",
+    cueWatch: "Druck sinkt leicht · Wasser & Pausen",
+    cueDryAir: "Trockene Luft · +1 Glas Wasser trinken",
+    cueHighUv: "Hohe UV-Werte · Sonnenschutz einplanen",
+    cueWindy: "Windig draußen · Jacke empfehlenswert",
+    cueComfortDay: "Angenehmes Klima · ideal zum Spazieren",
+    cueEvening: "Ruhige Abendzeit · Bildschirme dimmen",
     cueOffline: "Offline-Vorschau · Open-Meteo",
   },
   fr: {
     titleCard: "LUMIÈRE",
-    titleExp: "LUMIÈRE & FOCUS",
+    titleExp: "LUMIÈRE · MÉTÉO & CONFORT",
     localGps: "Local",
-    sunsetShort: "Coucher",
-    sunriseShort: "Lever",
-    sunsetUntil: "Coucher dans",
-    sunriseUntil: "Lever dans",
-    cafCardBefore: (c) => `Caféine <${c}`,
-    cafDone: "Caféine Off",
-    cafUntil: (c) => `<${c} OK`,
-    cafAfter: (c) => `Fin (${c})`,
-    lblSun: "Soleil",
-    lblPeak: "Focus",
-    lblCaf: "Caféine",
-    lblLightCard: "Matin",
-    lblLightExp: "Lum./UV",
-    lblDelta36: "3h / 6h",
-    lblAqi: "US AQI",
-    lblPm25: "PM2.5",
-    lblCloud: "Nuages",
-    approxMin: (m) => `~${m}m`,
+    weatherWord: {
+      CLEAR: "Clair",
+      PARTLY_CLOUDY: "Nuageux",
+      CLOUDY: "Couvert",
+      FOG: "Brouill.",
+      DRIZZLE: "Bruine",
+      RAIN: "Pluie",
+      SNOW: "Neige",
+      STORM: "Orage",
+    },
+    feelsCard: (temp, feels) => `${temp} (Ress. ${feels})`,
+    feelsExp: (temp, feels) => `${temp} Ress. ${feels}`,
+    weatherPrecipCard: (w, pct, _umb) => `${w} · Pluie ${pct}%`,
+    weatherHeroExp: (w, pct, umb) => (umb ? `Pluie ${pct}% Par.` : `${w} · Sec`),
+    humidityCard: (pct, tier) => `Humidité ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "Sec", COMFORT: "Confort", HUMID: "Humide", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `Pression ${st} (${detail})`,
+    baroHeroExp: (st) => `Press. ${st}`,
     baroStatus: {
       DROP_ALERT: "Chute",
       WATCH: "Baisse",
@@ -655,47 +861,78 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STABLE: "Stable",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "Bon",
-      MODERATE: "Moyen",
-      USG: "Sens.",
-      UNHEALTHY: "Faible",
-      VERY_UNHEALTHY: "Mauv.",
-      HAZARDOUS: "Danger",
+    airVerdictCard: {
+      CLEAN: "Propre",
+      FAIR: "Correct",
+      ELEVATED: "Élevé (Masque)",
+      HIGH: "Fort (Masque)",
       UNAVAILABLE: "--",
     },
+    airVerdictExp: {
+      CLEAN: "Propre",
+      FAIR: "Correct",
+      ELEVATED: "Élevé (Masq.)",
+      HIGH: "Fort (Masq.)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "Faible", MODERATE: "Modéré", HIGH: "Élevé", VERY_HIGH: "T.Fort", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${DICT.fr.uvTierShort[tier]} (Prot.)`
+        : `${DICT.fr.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "Calme", BREEZY: "Brise", WINDY: "Venté", STRONG: "Fort", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = DICT.fr.windCardShort[tier];
+      const full = `${w} (${kmh} km/h)`;
+      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+    },
+    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (~${hh}h)`,
+    solarCardVal: (clk, dur) => `${clk} (dans ${dur})`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "Air",
+    lblUv: "UV",
+    lblSunset: "Coucher",
+    lblSunrise: "Lever",
+    lblHiLo: "Max / Min",
+    lblRain: "Pluie",
+    lblHumidity: "Humid.",
+    lblWind: "Vent",
+    lblBaroDelta: "Press. ±",
+    cueUmbrella: (hh) => (hh ? `Pluie vers ${hh}h · prenez un parapluie` : "Pluie prévue · prenez un parapluie"),
+    cueAirMask: "Air chargé · masque conseillé dehors",
     cueDropAlert: "Chute de pression · hydrater & ralentir",
-    cueWatch: "Pression en baisse · pauses régulières",
-    cuePoorAir: "Air chargé · limiter le temps dehors",
-    cueMorning: (m) => `Lumière matinale · ~${m}m dehors`,
-    cuePeak: "Pic de focus · prioriser le travail clé",
-    cueCafLast: (c) => `Caféine avant ${c} · eau ensuite`,
-    cueEvening: "Après limite caféine · passer à l'eau",
-    cueNight: "Soirée calme · réduire les écrans",
+    cueWatch: "Pression en baisse · eau & pauses",
+    cueDryAir: "Air sec · buvez +1 verre d'eau",
+    cueHighUv: "UV élevé · lunettes & ombre conseillées",
+    cueWindy: "Vent soutenu · couvrez-vous dehors",
+    cueComfortDay: "Air agréable · idéal pour marcher",
+    cueEvening: "Soirée calme · réduisez les écrans",
     cueOffline: "Aperçu hors ligne · Open-Meteo",
   },
   es: {
-    titleCard: "LUZ",
-    titleExp: "LUZ Y ENFOQUE",
+    titleCard: "HOY",
+    titleExp: "HOY · CLIMA Y CONFORT",
     localGps: "Local",
-    sunsetShort: "Ocaso",
-    sunriseShort: "Alba",
-    sunsetUntil: "Ocaso en",
-    sunriseUntil: "Alba en",
-    cafCardBefore: (c) => `Café <${c}`,
-    cafDone: "Sin café",
-    cafUntil: (c) => `<${c} OK`,
-    cafAfter: (c) => `Fin (${c})`,
-    lblSun: "Sol",
-    lblPeak: "Foco",
-    lblCaf: "Cafeína",
-    lblLightCard: "Luz",
-    lblLightExp: "Luz/UV",
-    lblDelta36: "3h / 6h",
-    lblAqi: "US AQI",
-    lblPm25: "PM2.5",
-    lblCloud: "Nubes",
-    approxMin: (m) => `~${m}m`,
+    weatherWord: {
+      CLEAR: "Despej.",
+      PARTLY_CLOUDY: "Nuboso",
+      CLOUDY: "Nublado",
+      FOG: "Niebla",
+      DRIZZLE: "Lloviz.",
+      RAIN: "Lluvia",
+      SNOW: "Nieve",
+      STORM: "Torm.",
+    },
+    feelsCard: (temp, feels) => `${temp} (Sens. ${feels})`,
+    feelsExp: (temp, feels) => `${temp} Sens. ${feels}`,
+    weatherPrecipCard: (w, pct, _umb) => `${w} · Lluvia ${pct}%`,
+    weatherHeroExp: (w, pct, umb) => (umb ? `Lluvia ${pct}% Par.` : `${w} · Seco`),
+    humidityCard: (pct, tier) => `Humedad ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "Seco", COMFORT: "Cómodo", HUMID: "Húmedo", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `Presión ${st} (${detail})`,
+    baroHeroExp: (st) => `Pres. ${st}`,
     baroStatus: {
       DROP_ALERT: "Baja!",
       WATCH: "Aviso",
@@ -703,77 +940,138 @@ const DICT: Record<WidgetLang, WidgetDict> = {
       STABLE: "Estab.",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "Bueno",
-      MODERATE: "Mod.",
-      USG: "Sens.",
-      UNHEALTHY: "Malo",
-      VERY_UNHEALTHY: "M.Malo",
-      HAZARDOUS: "Pelig.",
+    airVerdictCard: {
+      CLEAN: "Limpio",
+      FAIR: "Acept.",
+      ELEVATED: "Alto (Masc.)",
+      HIGH: "Alerta (Masc.)",
       UNAVAILABLE: "--",
     },
+    airVerdictExp: {
+      CLEAN: "Limpio",
+      FAIR: "Acept.",
+      ELEVATED: "Alto (Masc.)",
+      HIGH: "Alerta (Masc.)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "Bajo", MODERATE: "Mod.", HIGH: "Alto", VERY_HIGH: "M.Alto", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${DICT.es.uvTierShort[tier]} (Prot.)`
+        : `${DICT.es.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "Calma", BREEZY: "Brisa", WINDY: "Viento", STRONG: "Fuerte", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = DICT.es.windCardShort[tier];
+      const full = `${w} (${kmh} km/h)`;
+      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+    },
+    precipMaxExp: (pct) => `${pct}% (12h máx)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    solarCardVal: (clk, dur) => `${clk} (en ${dur})`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "Aire",
+    lblUv: "UV",
+    lblSunset: "Ocaso",
+    lblSunrise: "Alba",
+    lblHiLo: "Máx / Mín",
+    lblRain: "Lluvia",
+    lblHumidity: "Humed.",
+    lblWind: "Viento",
+    lblBaroDelta: "Pres. ±",
+    cueUmbrella: (hh) => (hh ? `Lluvia sobre las ${hh}:00 · lleva paraguas` : "Lluvia prevista · lleva paraguas"),
+    cueAirMask: "Partículas altas · mascarilla recomendada",
     cueDropAlert: "Baja de presión · hidratar y pausar",
-    cueWatch: "Presión bajando · mantener pausas",
-    cuePoorAir: "Aire denso · acortar salidas",
-    cueMorning: (m) => `Luz de mañana · ~${m}m al aire libre`,
-    cuePeak: "Pico de enfoque · tarea clave ahora",
-    cueCafLast: (c) => `Cafeína hasta ${c} · luego agua`,
-    cueEvening: "Sin cafeína ahora · elegir agua",
-    cueNight: "Noche tranquila · bajar brillo",
+    cueWatch: "Presión bajando · bebe agua y pausa",
+    cueDryAir: "Aire seco · bebe +1 vaso de agua",
+    cueHighUv: "UV alto · gafas y sombra recomendadas",
+    cueWindy: "Viento fuerte · abrigo ligero",
+    cueComfortDay: "Clima cómodo · ideal para caminar",
+    cueEvening: "Noche tranquila · baja el brillo",
     cueOffline: "Vista sin conexión · Open-Meteo",
   },
   it: {
-    titleCard: "LUCE",
-    titleExp: "LUCE E FOCUS",
+    titleCard: "OGGI",
+    titleExp: "OGGI · METEO E COMFORT",
     localGps: "Locale",
-    sunsetShort: "Tramonto",
-    sunriseShort: "Alba",
-    sunsetUntil: "Tramonto tra",
-    sunriseUntil: "Alba tra",
-    cafCardBefore: (c) => `Caffè <${c}`,
-    cafDone: "Fine caffeina",
-    cafUntil: (c) => `<${c} OK`,
-    cafAfter: (c) => `Fine (${c})`,
-    lblSun: "Sole",
-    lblPeak: "Focus",
-    lblCaf: "Caffeina",
-    lblLightCard: "Luce",
-    lblLightExp: "Luce/UV",
-    lblDelta36: "3h / 6h",
-    lblAqi: "US AQI",
-    lblPm25: "PM2.5",
-    lblCloud: "Nuvole",
-    approxMin: (m) => `~${m}m`,
+    weatherWord: {
+      CLEAR: "Sereno",
+      PARTLY_CLOUDY: "Nuvol.",
+      CLOUDY: "Coperto",
+      FOG: "Nebbia",
+      DRIZZLE: "Piogg.",
+      RAIN: "Pioggia",
+      SNOW: "Neve",
+      STORM: "Temp.",
+    },
+    feelsCard: (temp, feels) => `${temp} (Perc. ${feels})`,
+    feelsExp: (temp, feels) => `${temp} Perc. ${feels}`,
+    weatherPrecipCard: (w, pct, _umb) => `${w} · Pioggia ${pct}%`,
+    weatherHeroExp: (w, pct, umb) => (umb ? `Piog. ${pct}% Omb.` : `${w} · OK`),
+    humidityCard: (pct, tier) => `Umidità ${pct}% (${tier})`,
+    humidityExp: (pct, tier) => `${pct}% (${tier})`,
+    humidityTier: { DRY: "Secco", COMFORT: "Comodo", HUMID: "Umido", UNAVAILABLE: "--" },
+    baroCard: (st, detail) => `Press. ${st} (${detail})`,
+    baroHeroExp: (st) => `Press. ${st}`,
     baroStatus: {
       DROP_ALERT: "Calo!",
-      WATCH: "Atten.",
+      WATCH: "In calo",
       RISING: "Sale",
       STABLE: "Stab.",
       UNAVAILABLE: "--",
     },
-    aqiTier: {
-      GOOD: "Buona",
-      MODERATE: "Mod.",
-      USG: "Sens.",
-      UNHEALTHY: "Scarsa",
-      VERY_UNHEALTHY: "Pess.",
-      HAZARDOUS: "Peric.",
+    airVerdictCard: {
+      CLEAN: "Pulita",
+      FAIR: "Discreta",
+      ELEVATED: "Alta (Masch.)",
+      HIGH: "Allerta (Masch.)",
       UNAVAILABLE: "--",
     },
+    airVerdictExp: {
+      CLEAN: "Pulita",
+      FAIR: "Discreta",
+      ELEVATED: "Alta (Masch.)",
+      HIGH: "All. (Masch.)",
+      UNAVAILABLE: "--",
+    },
+    uvTierShort: { LOW: "Basso", MODERATE: "Mod.", HIGH: "Alto", VERY_HIGH: "M.Alto", UNAVAILABLE: "--" },
+    uvExpVal: (tier, uv) =>
+      tier === "HIGH" || tier === "VERY_HIGH"
+        ? `${DICT.it.uvTierShort[tier]} (Prot.)`
+        : `${DICT.it.uvTierShort[tier]} (UV ${Math.round(uv)})`,
+    windCardShort: { CALM: "Calmo", BREEZY: "Brezza", WINDY: "Ventoso", STRONG: "Forte", UNAVAILABLE: "--" },
+    windExpVal: (tier, kmh) => {
+      const w = tier === "WINDY" ? "Vent." : DICT.it.windCardShort[tier];
+      const full = `${w} (${kmh} km/h)`;
+      return estimateLvglWidthPx(full) <= 148 ? full : `${w} (${kmh}km/h)`;
+    },
+    precipMaxExp: (pct) => `${pct}% (12h max)`,
+    precipAtHourExp: (pct, hh) => `${pct}% (~${hh}:00)`,
+    solarCardVal: (clk, dur) => `${clk} (tra ${dur})`,
+    solarExpVal: (clk, dur) => `${clk} (${dur})`,
+    lblAir: "Aria",
+    lblUv: "UV",
+    lblSunset: "Tram.",
+    lblSunrise: "Alba",
+    lblHiLo: "Max / Min",
+    lblRain: "Pioggia",
+    lblHumidity: "Umidità",
+    lblWind: "Vento",
+    lblBaroDelta: "Press. ±",
+    cueUmbrella: (hh) => (hh ? `Pioggia verso le ${hh}:00 · porta ombrello` : "Pioggia prevista · porta un ombrello"),
+    cueAirMask: "Aria densa · mascherina consigliata",
     cueDropAlert: "Calo pressione · idratati e fai pause",
-    cueWatch: "Pressione in calo · ritmi graduali",
-    cuePoorAir: "Aria densa · riduci uscite lunghe",
-    cueMorning: (m) => `Luce mattutina · ~${m}m all'aperto`,
-    cuePeak: "Picco focus · dedica ora al lavoro",
-    cueCafLast: (c) => `Caffeina entro ${c} · poi acqua`,
-    cueEvening: "Stop caffeina · scegli acqua o tisana",
-    cueNight: "Sera calma · abbassa gli schermi",
+    cueWatch: "Pressione in calo · bevi acqua e pausa",
+    cueDryAir: "Aria secca · bevi +1 bicchiere d'acqua",
+    cueHighUv: "UV alto · occhiali e ombra consigliati",
+    cueWindy: "Vento forte · porta una giacca",
+    cueComfortDay: "Clima comodo · ideale per passeggiare",
+    cueEvening: "Sera calma · abbassa gli schermi",
     cueOffline: "Anteprima offline · Open-Meteo",
   },
 };
 
 // ---------------------------------------------------------------------------
-// Upstream Forecast & Air Parsing + Payload Assembly
+// Upstream Forecast & Air Parsing + Payload Assembly (v0.7.0)
 // ---------------------------------------------------------------------------
 
 export interface RawOpenMeteoForecast {
@@ -784,17 +1082,34 @@ export interface RawOpenMeteoForecast {
   timezone_abbreviation?: string;
   current?: {
     time?: number;
+    temperature_2m?: number | null;
+    apparent_temperature?: number | null;
+    relative_humidity_2m?: number | null;
+    weather_code?: number | null;
     cloud_cover?: number | null;
     uv_index?: number | null;
     surface_pressure?: number | null;
+    wind_speed_10m?: number | null;
+    precipitation_probability?: number | null;
   };
   hourly?: {
     time?: number[];
+    temperature_2m?: Array<number | null>;
+    relative_humidity_2m?: Array<number | null>;
+    precipitation_probability?: Array<number | null>;
+    weather_code?: Array<number | null>;
     surface_pressure?: Array<number | null>;
+    uv_index?: Array<number | null>;
+    cloud_cover?: Array<number | null>;
+    wind_speed_10m?: Array<number | null>;
   };
   daily?: {
     sunrise?: number[];
     sunset?: number[];
+    temperature_2m_max?: Array<number | null>;
+    temperature_2m_min?: Array<number | null>;
+    uv_index_max?: Array<number | null>;
+    precipitation_probability_max?: Array<number | null>;
   };
 }
 
@@ -840,17 +1155,18 @@ export interface WidgetResponsePayload {
   };
 }
 
-function findPressureNear(
+function findSeriesNear(
   times: number[],
-  pressures: Array<number | null>,
+  values: Array<number | null> | undefined,
   targetSec: number,
   maxSkewSec = 5400
 ): number | null {
-  const len = Math.min(times.length, pressures.length);
+  if (!values || values.length === 0) return null;
+  const len = Math.min(times.length, values.length);
   let best: number | null = null;
   let bestDist = Infinity;
   for (let i = 0; i < len; i++) {
-    const val = pressures[i];
+    const val = values[i];
     if (typeof val !== "number" || !Number.isFinite(val)) continue;
     const d = Math.abs(times[i] - targetSec);
     if (d <= maxSkewSec && d < bestDist) {
@@ -861,13 +1177,31 @@ function findPressureNear(
   return best;
 }
 
-function classifyMorningMinutes(cloudPct: number): number {
-  const c = Math.max(0, Math.min(100, Math.round(cloudPct)));
-  if (c < 30) return 10;
-  if (c < 55) return 15;
-  if (c < 75) return 20;
-  if (c < 90) return 25;
-  return 30;
+export function classifyWidgetWeather(
+  code: number | null | undefined,
+  cloudCoverPct: number
+): WidgetWeatherCondition {
+  if (typeof code === "number" && Number.isFinite(code)) {
+    const c = Math.round(code);
+    if (c === 0) return "CLEAR";
+    if (c === 1 || c === 2) return "PARTLY_CLOUDY";
+    if (c === 3) return "CLOUDY";
+    if (c === 45 || c === 48) return "FOG";
+    if (c >= 51 && c <= 57) return "DRIZZLE";
+    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return "RAIN";
+    if ((c >= 71 && c <= 77) || (c >= 85 && c <= 86)) return "SNOW";
+    if (c >= 95 && c <= 99) return "STORM";
+  }
+  if (cloudCoverPct < 30) return "CLEAR";
+  if (cloudCoverPct < 70) return "PARTLY_CLOUDY";
+  return "CLOUDY";
+}
+
+export function classifyWidgetHumidity(humidityPct: number | null): WidgetHumidityTier {
+  if (humidityPct === null || !Number.isFinite(humidityPct)) return "UNAVAILABLE";
+  if (humidityPct < 40) return "DRY";
+  if (humidityPct <= 65) return "COMFORT";
+  return "HUMID";
 }
 
 function classifyBaro(
@@ -882,14 +1216,45 @@ function classifyBaro(
   return "STABLE";
 }
 
-function classifyAqi(aqi: number | null): AqiTierKey {
-  if (aqi === null || !Number.isFinite(aqi)) return "UNAVAILABLE";
-  if (aqi <= 50) return "GOOD";
-  if (aqi <= 100) return "MODERATE";
-  if (aqi <= 150) return "USG";
-  if (aqi <= 200) return "UNHEALTHY";
-  if (aqi <= 300) return "VERY_UNHEALTHY";
-  return "HAZARDOUS";
+/**
+ * Japan-safe Air Quality verdict combining PM2.5 (Japan MOE 35 ug/m3 anchor) and US AQI,
+ * always taking the STRICTER (worse) tier.
+ */
+export function classifyWidgetAirVerdict(
+  usAqi: number | null,
+  pm25: number | null
+): WidgetAirVerdict {
+  const hasAqi = usAqi !== null && Number.isFinite(usAqi);
+  const hasPm = pm25 !== null && Number.isFinite(pm25);
+  if (!hasAqi && !hasPm) return "UNAVAILABLE";
+
+  const pmRank = (v: number) => (v <= 15 ? 0 : v <= 35 ? 1 : v <= 70 ? 2 : 3);
+  const aqiRank = (v: number) => (v <= 50 ? 0 : v <= 100 ? 1 : v <= 150 ? 2 : 3);
+
+  let worst = -1;
+  if (hasPm) worst = Math.max(worst, pmRank(pm25!));
+  if (hasAqi) worst = Math.max(worst, aqiRank(usAqi!));
+
+  if (worst === 0) return "CLEAN";
+  if (worst === 1) return "FAIR";
+  if (worst === 2) return "ELEVATED";
+  return "HIGH";
+}
+
+function classifyUv(uv: number | null): WidgetUvTier {
+  if (uv === null || !Number.isFinite(uv)) return "UNAVAILABLE";
+  if (uv < 3) return "LOW";
+  if (uv < 6) return "MODERATE";
+  if (uv < 8) return "HIGH";
+  return "VERY_HIGH";
+}
+
+function classifyWind(kmh: number | null): WidgetWindTier {
+  if (kmh === null || !Number.isFinite(kmh)) return "UNAVAILABLE";
+  if (kmh < 15) return "CALM";
+  if (kmh < 30) return "BREEZY";
+  if (kmh < 45) return "WINDY";
+  return "STRONG";
 }
 
 function localCalendarDayIndex(epochMs: number, utcOffsetSec: number): number {
@@ -1011,66 +1376,136 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
     dailySunsetSec,
     utcOffsetSec
   );
-  const HOUR_MS = 3_600_000;
-  const MIN_MS = 60_000;
-
-  const morningEndMs = Math.min(sunriseMs + 2 * HOUR_MS, sunsetMs);
-  const rawCafMs = sunsetMs - 180 * MIN_MS;
-  const minCaf = Math.min(sunsetMs - 30 * MIN_MS, morningEndMs + 30 * MIN_MS);
-  const maxCaf = Math.max(minCaf, sunsetMs - 30 * MIN_MS);
-  const caffeineCutoffMs = Math.max(minCaf, Math.min(maxCaf, rawCafMs));
-  const deepWorkEndMs = Math.min(sunriseMs + 6 * HOUR_MS, Math.max(morningEndMs, caffeineCutoffMs - 60 * MIN_MS));
 
   const isPreSunrise = nowMs < sunriseMs;
   const isPostSunset = nowMs >= sunsetMs;
   const isDay = !isPreSunrise && !isPostSunset;
-  const isPastCaf = nowMs >= caffeineCutoffMs || isPreSunrise;
 
-  const solarCountdownMs = isPreSunrise
-    ? Math.max(0, sunriseMs - nowMs)
-    : isPostSunset
-      ? Math.max(0, nextSunriseMs - nowMs)
-      : Math.max(0, sunsetMs - nowMs);
-  const solarDur = formatDurationHmLoc(solarCountdownMs, lang);
+  const targetSolarMs = isPreSunrise ? sunriseMs : isPostSunset ? nextSunriseMs : sunsetMs;
+  const solarCountdownMs = Math.max(0, targetSolarMs - nowMs);
+  const solarClock = formatLocalClock(targetSolarMs, utcOffsetSec);
+  const solarDurCompact = formatDurationCompactLoc(solarCountdownMs, lang);
+  const solarDurCard =
+    estimateLvglWidthPx(t.solarCardVal(solarClock, formatDurationHmLoc(solarCountdownMs, lang))) <= 224
+      ? formatDurationHmLoc(solarCountdownMs, lang)
+      : solarDurCompact;
 
-  const sunriseClock = formatLocalClock(sunriseMs, utcOffsetSec);
-  const sunsetClock = formatLocalClock(sunsetMs, utcOffsetSec);
-  const peakStartClock = formatLocalClock(morningEndMs, utcOffsetSec);
-  const peakEndClock = formatLocalClock(deepWorkEndMs, utcOffsetSec);
-  const cafClock = formatLocalClock(caffeineCutoffMs, utcOffsetSec);
-
-  const cloudCoverPct =
-    typeof forecast?.current?.cloud_cover === "number" && Number.isFinite(forecast.current.cloud_cover)
-      ? Math.max(0, Math.min(100, Math.round(forecast.current.cloud_cover)))
-      : 42;
-  const uvIndex =
-    typeof forecast?.current?.uv_index === "number" && Number.isFinite(forecast.current.uv_index)
-      ? Math.max(0, Math.round(forecast.current.uv_index * 10) / 10)
-      : 1.8;
-  const morningMin = classifyMorningMinutes(cloudCoverPct);
-
-  // Barometric history & 3h/6h deltas
   const hTimes = Array.isArray(forecast?.hourly?.time) ? forecast.hourly.time : [];
   const hPress = Array.isArray(forecast?.hourly?.surface_pressure) ? forecast.hourly.surface_pressure : [];
+  const hTemps = Array.isArray(forecast?.hourly?.temperature_2m) ? forecast.hourly.temperature_2m : [];
+  const hPrecip = Array.isArray(forecast?.hourly?.precipitation_probability)
+    ? forecast.hourly.precipitation_probability
+    : [];
+  const hUv = Array.isArray(forecast?.hourly?.uv_index) ? forecast.hourly.uv_index : [];
+  const hHum = Array.isArray(forecast?.hourly?.relative_humidity_2m) ? forecast.hourly.relative_humidity_2m : [];
+  const hWind = Array.isArray(forecast?.hourly?.wind_speed_10m) ? forecast.hourly.wind_speed_10m : [];
+  const hCodes = Array.isArray(forecast?.hourly?.weather_code) ? forecast.hourly.weather_code : [];
+
   const refSec =
     typeof forecast?.current?.time === "number" && Number.isFinite(forecast.current.time)
       ? forecast.current.time
       : nowSec;
 
+  const cloudCoverPct =
+    typeof forecast?.current?.cloud_cover === "number" && Number.isFinite(forecast.current.cloud_cover)
+      ? Math.max(0, Math.min(100, Math.round(forecast.current.cloud_cover)))
+      : 42;
+
+  const rawTemp =
+    typeof forecast?.current?.temperature_2m === "number" && Number.isFinite(forecast.current.temperature_2m)
+      ? forecast.current.temperature_2m
+      : findSeriesNear(hTimes, hTemps, refSec);
+  const rawFeels =
+    typeof forecast?.current?.apparent_temperature === "number" &&
+    Number.isFinite(forecast.current.apparent_temperature)
+      ? forecast.current.apparent_temperature
+      : rawTemp;
+  const rawHum =
+    typeof forecast?.current?.relative_humidity_2m === "number" &&
+    Number.isFinite(forecast.current.relative_humidity_2m)
+      ? forecast.current.relative_humidity_2m
+      : findSeriesNear(hTimes, hHum, refSec);
+  const rawWind =
+    typeof forecast?.current?.wind_speed_10m === "number" && Number.isFinite(forecast.current.wind_speed_10m)
+      ? forecast.current.wind_speed_10m
+      : findSeriesNear(hTimes, hWind, refSec);
+  const rawCode =
+    typeof forecast?.current?.weather_code === "number" && Number.isFinite(forecast.current.weather_code)
+      ? forecast.current.weather_code
+      : findSeriesNear(hTimes, hCodes, refSec);
+  const rawUv =
+    typeof forecast?.current?.uv_index === "number" && Number.isFinite(forecast.current.uv_index)
+      ? forecast.current.uv_index
+      : findSeriesNear(hTimes, hUv, refSec);
+  const rawPrecipNow =
+    typeof forecast?.current?.precipitation_probability === "number" &&
+    Number.isFinite(forecast.current.precipitation_probability)
+      ? forecast.current.precipitation_probability
+      : findSeriesNear(hTimes, hPrecip, refSec);
+
+  const tempC = rawTemp !== null ? Math.round(rawTemp) : null;
+  const feelsC = rawFeels !== null ? Math.round(rawFeels) : tempC;
+  const humidityPct = rawHum !== null ? Math.max(0, Math.min(100, Math.round(rawHum))) : null;
+  const windKmh = rawWind !== null ? Math.max(0, Math.round(rawWind)) : null;
+  const uvVal = rawUv !== null ? Math.max(0, Math.round(rawUv * 10) / 10) : 0;
+  const precipNowPct =
+    rawPrecipNow !== null ? Math.max(0, Math.min(100, Math.round(rawPrecipNow))) : 0;
+
+  // 12h upcoming precipitation max and first rainy hour (>=40%)
+  const baseHourSec = Math.floor(refSec / 3600) * 3600;
+  let precipMax12h = precipNowPct;
+  let firstRainHh: string | null = null;
+  for (let h = 0; h <= 11; h++) {
+    const p = findSeriesNear(hTimes, hPrecip, baseHourSec + h * 3600, 2400);
+    if (p !== null) {
+      const rp = Math.max(0, Math.min(100, Math.round(p)));
+      if (rp > precipMax12h) precipMax12h = rp;
+      if (firstRainHh === null && rp >= 40) {
+        firstRainHh = formatLocalClock((baseHourSec + h * 3600) * 1000, utcOffsetSec).slice(0, 2);
+      }
+    }
+  }
+
+  // Daily High / Low matched to local calendar day
+  const nowDay = localCalendarDayIndex(nowMs, utcOffsetSec);
+  let dailyIdx = dailySunriseSec.findIndex(
+    (s) => localCalendarDayIndex(s * 1000, utcOffsetSec) === nowDay
+  );
+  if (dailyIdx < 0) dailyIdx = dailySunriseSec.length > 1 ? 1 : 0;
+  const rawMax = forecast?.daily?.temperature_2m_max?.[dailyIdx];
+  const rawMin = forecast?.daily?.temperature_2m_min?.[dailyIdx];
+  const maxC = typeof rawMax === "number" && Number.isFinite(rawMax) ? Math.round(rawMax) : null;
+  const minC = typeof rawMin === "number" && Number.isFinite(rawMin) ? Math.round(rawMin) : null;
+
+  const weatherCond = classifyWidgetWeather(rawCode, cloudCoverPct);
+  const weatherWord = t.weatherWord[weatherCond];
+  const umbrellaNeeded =
+    precipNowPct >= 40 ||
+    precipMax12h >= 40 ||
+    weatherCond === "RAIN" ||
+    weatherCond === "DRIZZLE" ||
+    weatherCond === "STORM" ||
+    weatherCond === "SNOW";
+
+  const humidityTier = classifyWidgetHumidity(humidityPct);
+  const uvTier = classifyUv(uvVal);
+  const windTier = classifyWind(windKmh);
+
+  // Barometric history & 3h/6h deltas
   const currentHpa =
     typeof forecast?.current?.surface_pressure === "number" &&
     Number.isFinite(forecast.current.surface_pressure)
       ? Math.round(forecast.current.surface_pressure * 10) / 10
-      : findPressureNear(hTimes, hPress, refSec);
+      : findSeriesNear(hTimes, hPress, refSec);
 
-  const p3 = findPressureNear(hTimes, hPress, refSec - 3 * 3600);
-  const p6 = findPressureNear(hTimes, hPress, refSec - 6 * 3600);
+  const p3 = findSeriesNear(hTimes, hPress, refSec - 3 * 3600);
+  const p6 = findSeriesNear(hTimes, hPress, refSec - 6 * 3600);
   const d3 = currentHpa !== null && p3 !== null ? Math.round((currentHpa - p3) * 10) / 10 : null;
   const d6 = currentHpa !== null && p6 !== null ? Math.round((currentHpa - p6) * 10) / 10 : null;
 
   const history12h: number[] = [];
   for (let h = 12; h >= 1; h--) {
-    const sample = findPressureNear(hTimes, hPress, refSec - h * 3600, 2400);
+    const sample = findSeriesNear(hTimes, hPress, refSec - h * 3600, 2400);
     if (sample !== null) history12h.push(Math.round(sample * 10) / 10);
   }
   if (currentHpa !== null) history12h.push(currentHpa);
@@ -1078,7 +1513,7 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
   const baroStatus = classifyBaro(currentHpa, d3, d6);
   const baroStatusText = t.baroStatus[baroStatus];
 
-  // Air quality (US AQI + PM2.5)
+  // Japan-safe Air Quality verdict (stricter of PM2.5 and US AQI; zero jargon tokens)
   const usAqi =
     typeof air?.current?.us_aqi === "number" && Number.isFinite(air.current.us_aqi)
       ? Math.max(0, Math.round(air.current.us_aqi))
@@ -1087,18 +1522,18 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
     typeof air?.current?.pm2_5 === "number" && Number.isFinite(air.current.pm2_5)
       ? Math.max(0, Math.round(air.current.pm2_5 * 10) / 10)
       : null;
-  const aqiTier = classifyAqi(usAqi);
-  const aqiTierText = t.aqiTier[aqiTier];
+  const airVerdict = classifyWidgetAirVerdict(usAqi, pm25);
 
   // Dynamic monochrome PNGs (100x64, 100x44, 20x100)
   const dayLen = Math.max(1, sunsetMs - sunriseMs);
   const rawSolarT = (nowMs - sunriseMs) / dayLen;
   const solarArc = renderSolarArcPngBase64({
-    tMorningEnd: (morningEndMs - sunriseMs) / dayLen,
-    tPeakEnd: (deepWorkEndMs - sunriseMs) / dayLen,
-    tCaffeine: (caffeineCutoffMs - sunriseMs) / dayLen,
+    tMorningEnd: 0.2,
+    tPeakEnd: 0.6,
+    tCaffeine: 0.7,
     rawSolarT,
     cloudCoverPct,
+    weatherCondition: weatherCond,
   });
 
   const baroSpark = renderBaroSparkPngBase64({
@@ -1108,113 +1543,158 @@ export function buildWidgetPayload(input: BuildWidgetPayloadInput): WidgetRespon
 
   const ruleV = renderRuleVPngBase64();
 
-  // Editorial bottom guidance (single line <= 548px)
+  // Practical 1-line daily cue (priority: offline -> rain/umbrella -> air mask -> baro drop/watch -> dry -> high UV -> windy -> day/evening)
   let cueBody: string;
   if (isOffline) {
     cueBody = t.cueOffline;
+  } else if (umbrellaNeeded) {
+    cueBody = t.cueUmbrella(firstRainHh);
+  } else if (airVerdict === "ELEVATED" || airVerdict === "HIGH") {
+    cueBody = t.cueAirMask;
   } else if (baroStatus === "DROP_ALERT") {
     cueBody = t.cueDropAlert;
-  } else if (aqiTier === "UNHEALTHY" || aqiTier === "VERY_UNHEALTHY" || aqiTier === "HAZARDOUS") {
-    cueBody = t.cuePoorAir;
   } else if (baroStatus === "WATCH") {
     cueBody = t.cueWatch;
-  } else if (isPreSunrise || isPostSunset) {
-    cueBody = t.cueNight;
-  } else if (nowMs < morningEndMs) {
-    cueBody = t.cueMorning(morningMin);
-  } else if (nowMs < deepWorkEndMs) {
-    cueBody = t.cuePeak;
-  } else if (!isPastCaf) {
-    cueBody = t.cueCafLast(cafClock);
-  } else {
+  } else if (humidityTier === "DRY") {
+    cueBody = t.cueDryAir;
+  } else if (isDay && (uvTier === "HIGH" || uvTier === "VERY_HIGH")) {
+    cueBody = t.cueHighUv;
+  } else if (windTier === "WINDY" || windTier === "STRONG") {
+    cueBody = t.cueWindy;
+  } else if (!isDay) {
     cueBody = t.cueEvening;
+  } else {
+    cueBody = t.cueComfortDay;
   }
-  const expCueLine = isOffline ? cueBody : `${cueBody} · Open-Meteo`;
+  const expCueSuffix = " · Open-Meteo";
+  const expCueMaxBodyPx = Math.max(120, 532 - estimateLvglWidthPx(expCueSuffix));
+  const expCueLine = isOffline
+    ? fitSingleLinePx(cueBody, 532)
+    : `${fitSingleLinePx(cueBody, expCueMaxBodyPx)}${expCueSuffix}`;
 
-  // Pre-formatted strings strictly bounded to layout.json container widths (margin 6px):
-  // Card widths: hdr=336(328), hero=230(224), baro=230(224), colLbl=104(98), colVal=230(224)
-  // Exp widths:  hdr=552(544), dayHero=152(146), dayLbl=116(110), dayVal=152(146),
-  //              envHero=154(148), envLbl=104(98), envVal=154(148), cue=556(548)
+  // --- Card (352x288) ---
   const fullCardHdr = `${t.titleCard} · ${cityLabel} · ${clockNow}`;
   const cardHdr =
     estimateLvglWidthPx(fullCardHdr) <= 328
       ? fullCardHdr
       : fitSingleLinePx(`${cityLabel} · ${clockNow}`, 328);
 
-  const solarLabelShort = isDay ? t.sunsetShort : t.sunriseShort;
-  const solarLabelUntil = isDay ? t.sunsetUntil : t.sunriseUntil;
-
-  const cardHeroL1 = fitSingleLinePx(`${solarLabelShort} ${solarDur}`, 224);
-  const cardHeroL2 = fitSingleLinePx(
-    isPastCaf ? t.cafDone : t.cafCardBefore(cafClock),
-    224
+  const tempStr = tempC !== null ? `${tempC}°C` : "--°C";
+  const feelsStr = feelsC !== null ? `${feelsC}°` : "--°";
+  const cardHeroL1 = fitSingleLinePx(t.feelsCard(tempStr, feelsStr), 224);
+  const rawCardHeroL2 = t.weatherPrecipCard(
+    weatherWord,
+    Math.max(precipNowPct, precipMax12h),
+    umbrellaNeeded
   );
+  const dedupCardHeroL2 =
+    weatherCond === "RAIN"
+      ? rawCardHeroL2.replace(
+          new RegExp(`^(${weatherWord.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}) · \\1 `),
+          "$1 · "
+        )
+      : rawCardHeroL2;
+  const cardHeroL2 = fitSingleLinePx(dedupCardHeroL2, 224);
   const cardHero = `${cardHeroL1}\n${cardHeroL2}`;
 
-  const hpaCardText =
-    currentHpa !== null
-      ? `${currentHpa.toFixed(1)} hPa ${formatSignedDelta(d3)}`
-      : `-- hPa`;
-  const aqiCardText = usAqi !== null ? `AQI ${usAqi} ${aqiTierText}` : `AQI --`;
-  const cardBaro = `${fitSingleLinePx(hpaCardText, 224)}\n${fitSingleLinePx(aqiCardText, 224)}`;
+  const cardBaroL1 =
+    humidityPct !== null
+      ? fitSingleLinePx(t.humidityCard(humidityPct, t.humidityTier[humidityTier]), 224)
+      : fitSingleLinePx(`${t.lblHumidity} --`, 224);
+  const baroDetailCard =
+    baroStatus === "DROP_ALERT" || baroStatus === "WATCH"
+      ? formatSignedDelta(d3)
+      : currentHpa !== null
+        ? `${Math.round(currentHpa)}`
+        : "--";
+  const cardBaroL2 = fitSingleLinePx(t.baroCard(baroStatusText, baroDetailCard), 224);
+  const cardBaro = `${cardBaroL1}\n${cardBaroL2}`;
 
-  // 1:1 semantic purity on Card bottom 3 rows: Peak (time range), Light (duration only), PM2.5 (ug/m3 only)
+  const solarLbl = isDay ? t.lblSunset : t.lblSunrise;
   const cardColLbl = [
-    fitSingleLinePx(t.lblPeak, 98),
-    fitSingleLinePx(t.lblLightCard, 98),
-    fitSingleLinePx(t.lblPm25, 98),
+    fitSingleLinePx(t.lblAir, 98),
+    fitSingleLinePx(t.lblUv, 98),
+    fitSingleLinePx(solarLbl, 98),
   ].join("\n");
 
-  const pmText = pm25 !== null ? `${pm25.toFixed(1)} ug/m3` : `-- ug/m3`;
+  const uvWindCard = `${t.uvTierShort[uvTier]} · ${t.windCardShort[windTier]}`;
   const cardColVal = [
-    fitSingleLinePx(`${peakStartClock}-${peakEndClock}`, 224),
-    fitSingleLinePx(t.approxMin(morningMin), 224),
-    fitSingleLinePx(pmText, 224),
+    fitSingleLinePx(t.airVerdictCard[airVerdict], 224),
+    fitSingleLinePx(uvWindCard, 224),
+    fitSingleLinePx(t.solarCardVal(solarClock, solarDurCard), 224),
   ].join("\n");
 
+  // --- Expanded (576x288) ---
   const fullExpHdr = `${t.titleExp} · ${cityLabel} · ${clockNow} ${rawTzAbbr}`;
   const expHdr =
     estimateLvglWidthPx(fullExpHdr) <= 544
       ? fullExpHdr
       : fitSingleLinePx(`${t.titleCard} · ${cityLabel} · ${clockNow} ${rawTzAbbr}`, 544);
 
-  const expDayHero = `${fitSingleLinePx(solarLabelUntil, 146)}\n${fitSingleLinePx(solarDur, 146)}`;
+  const expDayHeroL1 = fitSingleLinePx(t.feelsExp(tempStr, feelsStr), 146);
+  const expDayHeroL2 = fitSingleLinePx(
+    t.weatherHeroExp(weatherWord, Math.max(precipNowPct, precipMax12h), umbrellaNeeded),
+    146
+  );
+  const expDayHero = `${expDayHeroL1}\n${expDayHeroL2}`;
+
   const expDayLbl = [
-    fitSingleLinePx(t.lblSun, 110),
-    fitSingleLinePx(t.lblPeak, 110),
-    fitSingleLinePx(t.lblCaf, 110),
-    fitSingleLinePx(t.lblLightExp, 110),
-  ].join("\n");
-  const expDayVal = [
-    fitSingleLinePx(`${sunriseClock}-${sunsetClock}`, 146),
-    fitSingleLinePx(`${peakStartClock}-${peakEndClock}`, 146),
-    fitSingleLinePx(isPastCaf ? t.cafAfter(cafClock) : t.cafUntil(cafClock), 146),
-    fitSingleLinePx(`${t.approxMin(morningMin)} · UV ${uvIndex.toFixed(1)}`, 146),
+    fitSingleLinePx(t.lblHiLo, 110),
+    fitSingleLinePx(t.lblRain, 110),
+    fitSingleLinePx(t.lblUv, 110),
+    fitSingleLinePx(solarLbl, 110),
   ].join("\n");
 
-  const expEnvHeroL1 = currentHpa !== null ? `${currentHpa.toFixed(1)} hPa` : `-- hPa`;
+  const hiLoStr = maxC !== null && minC !== null ? `${maxC}° / ${minC}°` : "-- / --";
+  const rainExpStr =
+    firstRainHh !== null
+      ? t.precipAtHourExp(precipMax12h, firstRainHh)
+      : t.precipMaxExp(precipMax12h);
+  const expDayVal = [
+    fitSingleLinePx(hiLoStr, 146),
+    fitSingleLinePx(rainExpStr, 146),
+    fitSingleLinePx(t.uvExpVal(uvTier, uvVal), 146),
+    fitSingleLinePx(t.solarExpVal(solarClock, solarDurCompact), 146),
+  ].join("\n");
+
+  const expEnvHeroL1 = fitSingleLinePx(t.baroHeroExp(baroStatusText), 148);
   const expEnvHeroL2 =
-    d3 !== null ? `${formatSignedDelta(d3)} ${baroStatusText}` : baroStatusText;
-  const expEnvHero = `${fitSingleLinePx(expEnvHeroL1, 148)}\n${fitSingleLinePx(expEnvHeroL2, 148)}`;
+    currentHpa !== null
+      ? fitSingleLinePx(`${Math.round(currentHpa)} hPa (${formatSignedDelta(d3)})`, 148)
+      : "-- hPa";
+  const expEnvHero = `${expEnvHeroL1}\n${expEnvHeroL2}`;
 
   const expEnvLbl = [
-    fitSingleLinePx(t.lblDelta36, 98),
-    fitSingleLinePx(t.lblAqi, 98),
-    fitSingleLinePx(t.lblPm25, 98),
-    fitSingleLinePx(t.lblCloud, 98),
-  ].join("\n");
-  const expEnvVal = [
-    fitSingleLinePx(`${formatSignedDelta(d3)} / ${formatSignedDelta(d6)}`, 148),
-    fitSingleLinePx(usAqi !== null ? `${usAqi} ${aqiTierText}` : "--", 148),
-    fitSingleLinePx(pmText, 148),
-    fitSingleLinePx(`${cloudCoverPct}%`, 148),
+    fitSingleLinePx(t.lblHumidity, 98),
+    fitSingleLinePx(t.lblAir, 98),
+    fitSingleLinePx(t.lblWind, 98),
+    fitSingleLinePx(t.lblBaroDelta, 98),
   ].join("\n");
 
-  const expCue = fitSingleLinePx(expCueLine, 548);
+  const baroDeltaWide = `3h ${formatSignedDelta(d3)} / 6h ${formatSignedDelta(d6)}`;
+  const baroDeltaTight = `3h${formatSignedDelta(d3)}/6h${formatSignedDelta(d6)}`;
+  const baroDeltaVal =
+    estimateLvglWidthPx(baroDeltaWide) <= 148
+      ? baroDeltaWide
+      : estimateLvglWidthPx(baroDeltaTight) <= 148
+        ? baroDeltaTight
+        : `${formatSignedDelta(d3)} / ${formatSignedDelta(d6)} hPa`;
+
+  const expEnvVal = [
+    fitSingleLinePx(
+      humidityPct !== null ? t.humidityExp(humidityPct, t.humidityTier[humidityTier]) : "--",
+      148
+    ),
+    fitSingleLinePx(t.airVerdictExp[airVerdict], 148),
+    fitSingleLinePx(windKmh !== null ? t.windExpVal(windTier, windKmh) : "--", 148),
+    fitSingleLinePx(baroDeltaVal, 148),
+  ].join("\n");
+
+  const expCue = expCueLine;
 
   return {
     meta: {
-      version: "0.6.1",
+      version: "0.7.0",
       lang,
       city: cityLabel,
       lat: Math.round(lat * 10) / 10,

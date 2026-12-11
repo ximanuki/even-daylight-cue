@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F2F1EC" id="metaThemeColor" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230F172A'/%3E%3Crect x='5' y='5' width='6' height='6' fill='%23F2F1EC'/%3E%3C/svg%3E" />
     <script>
       (function () {
         try {
@@ -66,7 +67,7 @@
             <span class="telemetry-sep" aria-hidden="true">·</span>
             <span class="telemetry-fresh" id="freshnessSummary">Waiting for data...</span>
           </div>
-          <span class="version-tag">v0.6.1</span>
+          <span class="version-tag">v0.7.0</span>
         </div>
       </header>
 
@@ -165,22 +166,22 @@
           aria-labelledby="tabPage0"
         >
           <div class="card-head">
-            <h2 id="cardConditionTitle">1. Daylight, Pressure &amp; Air</h2>
+            <h2 id="cardConditionTitle">1. Today's Weather &amp; Comfort</h2>
             <span class="badge accent" id="circadianPhaseBadge">--</span>
           </div>
           <p class="hero-line" id="circadianCountdown">--</p>
           <p class="cue-text" id="circadianGuidance">--</p>
           <dl class="metric-grid">
             <div class="metric-cell">
-              <dt id="dtMorningLight">Morning Light (est.)</dt>
+              <dt id="dtMorningLight">Hi/Lo &amp; Rain</dt>
               <dd id="metricMorningLight">--</dd>
             </div>
             <div class="metric-cell">
-              <dt id="dtDeepWork">Focus Peak</dt>
+              <dt id="dtDeepWork">Humidity &amp; Comfort</dt>
               <dd id="metricDeepWork">--</dd>
             </div>
             <div class="metric-cell">
-              <dt id="dtCaffeine">Limit Caffeine</dt>
+              <dt id="dtCaffeine">UV &amp; Wind</dt>
               <dd id="metricCaffeine">--</dd>
             </div>
             <div class="metric-cell">
@@ -191,25 +192,26 @@
 
           <div class="sub-panel">
             <div class="checkin-head">
-              <span class="mini-label" id="cardBaroDetailTitle">12h Pressure Trend &amp; Air Quality</span>
+              <span class="mini-label" id="cardBaroDetailTitle">12h Forecast, Pressure &amp; Air</span>
               <span class="badge" id="pressureStatusBadge">--</span>
             </div>
             <div class="dual-hero">
               <div class="dual-col">
-                <span class="mini-label" id="labelSurfacePressure">Surface Pressure</span>
+                <span class="mini-label" id="labelSurfacePressure">Barometric Pressure</span>
                 <p class="hero-line compact" id="pressureCurrent">-- hPa</p>
                 <p class="sub-line delta-pair" id="pressureDeltas">--</p>
               </div>
               <div class="dual-col">
-                <span class="mini-label" id="labelUsAqi">US AQI / PM2.5</span>
-                <p class="hero-line compact" id="airAqi">AQI --</p>
-                <p class="sub-line" id="airPm25">PM2.5 --</p>
+                <span class="mini-label" id="labelUsAqi">Air Comfort</span>
+                <p class="hero-line compact" id="airAqi">--</p>
+                <p class="sub-line" id="airPm25">--</p>
               </div>
             </div>
             <p class="cue-text" id="pressureCue">--</p>
             <p class="cue-text muted" id="airCue"></p>
+            <div class="forecast-12h-strip" aria-label="12h Forecast"></div>
             <div class="inline-actions">
-              <button type="button" class="btn-sm primary" id="btnOpenBaroDetail">12h Pressure &amp; Air</button>
+              <button type="button" class="btn-sm primary" id="btnOpenBaroDetail">12h Forecast &amp; Pressure</button>
             </div>
             <p class="disclaimer-inline" id="disclaimerInline">
               Informational wellness cue only - not medical advice or diagnosis.
@@ -267,6 +269,7 @@
             <button type="button" class="btn-md" id="btnSkipBreak" hidden>Skip Break</button>
             <button type="button" class="btn-md" id="btnTimerReset">Reset</button>
           </div>
+          <p class="cue-text muted focus-env-cue"></p>
 
           <div class="hardware-block">
             <div class="checkin-head">

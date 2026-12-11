@@ -384,22 +384,30 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
               air,
             });
 
-            // 1:1 semantic purity on Card bottom 3 rows
+            // v0.7.0 Card bottom 3 rows: Air verdict, UV & Wind, Sunset/Sunrise (zero jargon!)
             const cardVals = payload.display.cardColVal.split("\n");
             expect(cardVals).toHaveLength(3);
-            expect(cardVals[1], `${lang}/${preset.id} Card Light row must not mix cloud %`).not.toContain("%");
-            expect(cardVals[2], `${lang}/${preset.id} Card PM2.5 row must not mix UV`).not.toMatch(/UV/i);
+            const cardLbls = payload.display.cardColLbl.split("\n");
+            expect(cardLbls).toHaveLength(3);
 
-            // Expanded Row 4 explicitly pairs Light/UV label & "· UV" value
+            // Expanded 4 rows per pane + explicit pressure delta label (never bare 3/6時間)
             const expDayLbls = payload.display.expDayLbl.split("\n");
             const expDayVals = payload.display.expDayVal.split("\n");
-            expect(expDayLbls[3]).toContain("UV");
-            expect(expDayVals[3]).toContain("· UV ");
+            expect(expDayLbls).toHaveLength(4);
+            expect(expDayVals).toHaveLength(4);
+            const expEnvLbls = payload.display.expEnvLbl.split("\n");
+            const expEnvVals = payload.display.expEnvVal.split("\n");
+            expect(expEnvLbls).toHaveLength(4);
+            expect(expEnvVals).toHaveLength(4);
+            expect(expEnvLbls[3]).not.toBe("3/6時間");
 
-            // Zero NaN/undefined/{...}/emoji and strict LVGL width/height budgets
+            // Zero NaN/undefined/{...}/emoji/jargon and strict LVGL width/height budgets
             for (const [key, text] of Object.entries(payload.display)) {
               expect(text).not.toMatch(/\bNaN\b|\bundefined\b|\{[a-zA-Z0-9_.]+\}/);
               expect(text).not.toMatch(emojiRe);
+              expect(text, `Forbidden jargon token in ${lang}/${key}: "${text}"`).not.toMatch(
+                /\bAQI\b|\bPM2\.5\b|ug\/m3|集中帯|3\/6時間/
+              );
               if (lang === "ja") {
                 expect(text).not.toMatch(bannedJa);
               }
@@ -420,8 +428,14 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
 
     expect(totalPatterns).toBe(1536);
 
-    // Spot-check accurate diacritics and natural localized phrasing across all 8 languages
-    const checkLang = (lang: (typeof SUPPORTED_WIDGET_LANGS)[number], hr: number, hpaDelta = -1.7, aqi = 67) => {
+    // Spot-check accurate diacritics, Japan-safe air verdicts, and natural everyday copy across all 8 languages
+    const checkLang = (
+      lang: (typeof SUPPORTED_WIDGET_LANGS)[number],
+      hr: number,
+      hpaDelta = -1.7,
+      aqi = 67,
+      pm25 = 18.2
+    ) => {
       const offSec = 9 * 3600;
       const dayMidnightUtcMs = baseLocalDayUtcMs - offSec * 1000;
       const riseSec = Math.floor((dayMidnightUtcMs + 6 * 3600_000 + 40 * 60_000) / 1000);
@@ -437,59 +451,68 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
         forecast: {
           utc_offset_seconds: offSec,
           timezone_abbreviation: "GMT+9",
-          current: { time: nowSec, cloud_cover: 60, uv_index: 1.2, surface_pressure: 1011.5 },
+          current: {
+            time: nowSec,
+            temperature_2m: 14,
+            apparent_temperature: 12,
+            relative_humidity_2m: 42,
+            weather_code: 3,
+            cloud_cover: 60,
+            uv_index: 1.2,
+            surface_pressure: 1011.5,
+            wind_speed_10m: 8,
+            precipitation_probability: 10,
+          },
           hourly: {
             time: [nowSec - 6 * 3600, nowSec - 3 * 3600, nowSec],
             surface_pressure: [1011.5 - hpaDelta * 1.5, 1011.5 - hpaDelta, 1011.5],
+            precipitation_probability: [10, 10, 10],
           },
-          daily: { sunrise: [riseSec - 86400, riseSec, riseSec + 86400], sunset: [setSec - 86400, setSec, setSec + 86400] },
+          daily: {
+            sunrise: [riseSec - 86400, riseSec, riseSec + 86400],
+            sunset: [setSec - 86400, setSec, setSec + 86400],
+            temperature_2m_max: [16, 17, 15],
+            temperature_2m_min: [7, 8, 6],
+          },
         },
-        air: { current: { time: nowSec, us_aqi: aqi, pm2_5: 18.2 } },
+        air: { current: { time: nowSec, us_aqi: aqi, pm2_5: pm25 } },
       });
     };
 
     const jaNight = checkLang("ja", 20);
-    expect(jaNight.display.cardHero).toContain("日の出まで");
-    expect(jaNight.display.cardHero).toContain("カフェイン控えめ");
-    expect(jaNight.display.expDayLbl).toContain("日の出/没");
-    expect(jaNight.display.expDayLbl).toContain("光 / UV");
-    expect(jaNight.display.expDayVal).toContain("控えめ (13:28)");
+    expect(jaNight.display.cardHdr).toContain("今日の環境");
+    expect(jaNight.display.cardColLbl).toContain("日の出");
+    expect(jaNight.display.expEnvLbl).toContain("気圧変化");
     expect(jaNight.display.expEnvHero).toContain("低下注意");
 
     const frNight = checkLang("fr", 20, 0);
     expect(frNight.display.cardHdr).toContain("LUMIÈRE");
-    expect(frNight.display.expDayLbl).toContain("Caféine");
-    expect(frNight.display.expCue).toContain("Soirée calme · réduire les écrans");
-    expect(checkLang("fr", 14, 0).display.expCue).toContain("passer à l'eau");
+    expect(frNight.display.cardBaro).toContain("Humidité");
+    expect(frNight.display.expCue).toContain("Soirée calme");
 
     const esMorning = checkLang("es", 7.2, 0);
-    expect(esMorning.display.expDayLbl).toContain("Cafeína");
-    expect(esMorning.display.expCue).toContain("Luz de mañana");
-    expect(checkLang("es", 20, 0).display.cardHero).toContain("Sin café");
+    expect(esMorning.display.cardBaro).toContain("Presión");
+    expect(esMorning.display.expDayLbl).toContain("Máx / Mín");
 
     const deNight = checkLang("de", 20, 0);
-    expect(deNight.display.cardHero).toContain("Aufgang");
-    expect(deNight.display.cardHero).toContain("Koffein Aus");
+    expect(deNight.display.cardHero).toContain("Bewölkt");
     expect(deNight.display.expEnvVal).toContain("Mäßig");
 
-    const itMorning = checkLang("it", 7.2, 0);
-    expect(itMorning.display.expCue).toContain("all'aperto");
-    expect(checkLang("it", 14, 0).display.cardHero).toContain("Tramonto");
-    expect(checkLang("it", 20, 0).display.cardHero).toContain("Fine caffeina");
+    const itNight = checkLang("it", 20, 0);
+    expect(itNight.display.cardBaro).toContain("Umidità");
+    expect(itNight.display.expCue).toContain("Sera calma");
 
     const zhNight = checkLang("zh", 20, 0);
-    expect(zhNight.display.expEnvLbl).toContain("空气质量");
-    expect(zhNight.display.cardHero).toContain("停用咖啡因");
+    expect(zhNight.display.expEnvLbl).toContain("气压变化");
+    expect(zhNight.display.cardHdr).toContain("今日环境");
 
     const koNight = checkLang("ko", 20, 0);
-    expect(koNight.display.cardColLbl).toContain("집중 피크");
-    expect(koNight.display.cardColLbl).toContain("아침 햇빛");
-    expect(koNight.display.cardHero).toContain("카페인 자제");
-    expect(koNight.display.expDayVal).toContain("자제 (13:28)");
+    expect(koNight.display.expEnvLbl).toContain("기압변화");
+    expect(koNight.display.cardHdr).toContain("오늘 환경");
 
     const enNight = checkLang("en", 20, 0);
-    expect(enNight.display.cardHero).toContain("Caffeine Off");
-    expect(enNight.display.expEnvVal).toContain("Moderate");
+    expect(enNight.display.cardHero).toContain("14°C (Feels 12°)");
+    expect(enNight.display.expEnvVal).toContain("Fair");
   });
 
   it("selects upcoming solar day and renders crescent moon on the LEFT at pre-dawn (05:30 JST)", () => {
@@ -530,8 +553,8 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
       air: { current: { time: Math.floor(nowMs / 1000), us_aqi: 30, pm2_5: 7.0 } },
     });
 
-    expect(payload.display.expDayVal).toContain("06:42-16:29");
-    expect(payload.display.expDayHero).toContain("1時間12分");
+    expect(payload.display.expDayVal).toContain("06:42");
+    expect(payload.display.cardColVal).toContain("06:42 (あと1時間12分)");
 
     // Verify crescent moon sits strictly on LEFT half below horizon (y >= 50, x < 50)
     const decoded = decodeMonochromePng(payload.images.solarArc, 100, 64);
@@ -834,8 +857,8 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     expect(fixture.config).toEqual({ lang: "auto", city: "auto" });
     expect(manifest.data.interval).toBe(120);
     expect(manifest.interval.seconds).toBe(120);
-    expect(manifest.defaultData.response.meta.version).toBe("0.6.1");
-    expect(fixture.response.meta.version).toBe("0.6.1");
+    expect(manifest.defaultData.response.meta.version).toBe("0.7.0");
+    expect(fixture.response.meta.version).toBe("0.7.0");
 
     const toml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");
     expect(toml).toContain("[observability]");

@@ -221,18 +221,18 @@ describe("v0.5.1 minimal-editorial, pixelarticons 24x24 SVG & Paper Mono Gates",
     }
   });
 
-  it("maintains v0.6.1 manifest consistency and clean 8-language concise telemetry strings with zero U+9801, forbidden terms, or emojis", () => {
+  it("maintains v0.7.0 manifest consistency and clean 8-language concise telemetry strings with zero U+9801, forbidden terms, or emojis", () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const app = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
     const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
     const submission = fs.readFileSync(path.join(ROOT, "SUBMISSION.md"), "utf8");
 
-    expect(pkg.version).toBe("0.6.1");
-    expect(app.version).toBe("0.6.1");
-    expect(html).toContain('<span class="version-tag">v0.6.1</span>');
-    expect(readme).toContain("v0.6.1");
-    expect(submission).toContain("v0.6.1");
+    expect(pkg.version).toBe("0.7.0");
+    expect(app.version).toBe("0.7.0");
+    expect(html).toContain('<span class="version-tag">v0.7.0</span>');
+    expect(readme).toContain("v0.7.0");
+    expect(submission).toContain("v0.7.0");
 
     const forbiddenJa =
       /締切|集中ブロック|夜間リラックス|星座|BRK|FOC|光学呼吸|実行\/\+1|くもり|会議|meeting/i;

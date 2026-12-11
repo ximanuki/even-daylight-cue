@@ -345,15 +345,11 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    const dayHero = p1Day.imageBoxes.find((b) => b.containerName === "p1_hero")?.graphic;
-    expect(dayHero?.kind).toBe("heroCountdown");
-    if (dayHero?.kind === "heroCountdown") {
-      expect(dayHero.topLabel).toBe("集中ピーク");
-      expect(dayHero.subText).toContain("カフェイン 13:27まで");
-    }
-    const daySub = p1Day.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
-    expect(daySub).toContain("朝の光 約10分");
-    expect(daySub).toContain("集中ピーク");
+    const dayCard = p1Day.imageBoxes.find((b) => b.containerName === "p1_arc")?.graphic;
+    expect(dayCard?.kind).toBe("weatherDaylightCard");
+    const dayBody = p1Day.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
+    expect(dayBody).toContain("カフェイン 13:27まで");
+    expect(dayBody).toContain("朝の光 約10分");
     expect(p1Day.footer).toContain("ページ");
     expect(p1Day.footer).not.toContain("頁");
 
@@ -379,14 +375,9 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    const eveHero = p1Eve.imageBoxes.find((b) => b.containerName === "p1_hero")?.graphic;
-    if (eveHero?.kind === "heroCountdown") {
-      expect(eveHero.topLabel).toBe("夜の休息");
-      expect(eveHero.subText).toBe("今はカフェイン控えめ");
-    }
-    const eveSub = p1Eve.textBoxes.find((b) => b.containerName === "p1_sub")?.content ?? "";
-    expect(eveSub).toContain("照明を落として睡眠準備");
-    expect(eveSub).toContain("明日の日の出 06:38");
+    const eveBody = p1Eve.textBoxes.find((b) => b.containerName === "p1_body")?.content ?? "";
+    expect(eveBody).toContain("照明を落として睡眠準備");
+    expect(eveBody).toContain("日出 06:38");
 
     // 3. Page 2 Auto-Break (zero BRK/FOC, clean 達成 0/3)
     const running = startOrResumeTimer(createInitialFocusTimer(25), dayNowMs);
@@ -499,7 +490,8 @@ describe("v0.3.1 Copy Hygiene & UX Clarity Regression Suite", () => {
     expect(p3Eve1Lines[4]).toBe("  コーヒー 1杯 [+1·控えめ時間]");
     const p3Sub = p3Eve1.textBoxes.find((b) => b.containerName === "p3_sub")?.content ?? "";
     expect(p3Sub).toContain("達成 1/3");
-    expect(p3Sub).toContain("連続 1日");
+    expect(p3Sub).toContain("呼吸 0回");
+    expect(p3Eve1.header).toContain("連続 1日");
     const constImg = p3Eve1.imageBoxes.find((b) => b.containerName === "p3_const_water")?.graphic;
     if (constImg?.kind === "verticalConstellationWater") {
       expect(constImg.nodeLabels).toEqual(["朝の光", "カフェイン", "集中"]);

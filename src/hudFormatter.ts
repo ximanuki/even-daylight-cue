@@ -6,6 +6,8 @@ import {
   formatCountdownMMSS,
   getActiveSessionTotalMs,
   getBreakMinutesForPreset,
+  getEffectiveWaterGoal,
+  getProjectedEndMs,
   getRemainingMs,
   getTodayEntry,
   toLocalDateKey,
@@ -28,6 +30,7 @@ import type {
   Breathe60State,
   CircadianSnapshot,
   DailyCheckInStore,
+  EverydayWeatherSnapshot,
   FocusSessionMode,
   FocusTimerState,
   HudOverlayMode,
@@ -132,6 +135,7 @@ export interface HudRenderInput {
   circadian: CircadianSnapshot | null;
   barometric: BarometricSnapshot | null;
   airQuality: AirQualitySnapshot | null;
+  weather?: EverydayWeatherSnapshot | null;
   focusTimer: FocusTimerState;
   checkInStore: DailyCheckInStore;
   waterGoalCups: number;
@@ -298,6 +302,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     circadian,
     barometric,
     airQuality,
+    weather = null,
     focusTimer,
     checkInStore,
     waterGoalCups,
@@ -311,12 +316,19 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
   } = input;
 
   const t = getStrings(language);
-  const clock = formatClock(nowMs, circadian?.utcOffsetSeconds);
+  const utcOff = weather?.utcOffsetSeconds ?? circadian?.utcOffsetSeconds;
+  const clock = formatClock(nowMs, utcOff);
   const loc = truncateUtf8(getLocalizedLocationLabel(location, language, t.gpsCurrentLabel), 18);
   const todayKey = toLocalDateKey(nowMs);
   const todayEntry = getTodayEntry(checkInStore, todayKey);
   const checkedCount = countCheckedItems(todayEntry);
+  const breatheCountToday = todayEntry.breatheCountToday ?? 0;
+  const { effectiveGoal: effectiveWaterGoal, dryBonus: isDryAir } = getEffectiveWaterGoal(
+    waterGoalCups,
+    weather?.humidityPct
+  );
   const remainingMs = getRemainingMs(focusTimer, nowMs);
+  const projectedEndClock = formatClock(getProjectedEndMs(focusTimer, nowMs), utcOff);
   const totalSpanMs = Math.max(1, getActiveSessionTotalMs(focusTimer));
   const focusProgress01 =
     focusTimer.status === "completed"
@@ -409,7 +421,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
   } else if (overlay === "baroDetail") {
-    // On-demand 12h Baro Sparkline + US AQI Radial Gauge (tap from Page 1)
+    // On-demand 12h Forecast + Pressure Detail (tap toggle from Page 1/4)
     headerText = `${t.hudHeaderBaroDetail} | ${loc} | ${clock}${staleTag}`;
 
     textBoxes.push({
@@ -425,37 +437,78 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
 
-    const baroKey = barometric
-      ? `baro:${language}:${barometric.currentHpa}:${barometric.delta3h}:${barometric.delta6h}:${barometric.pressureHistory12h.join(",")}`
-      : `baro:${language}:empty`;
+    const fPts = weather?.hourly12h ?? [];
+    const fcKey = `fc12:${language}:${fPts.map((p) => `${p.tempC ?? "x"}/${p.precipProbPct ?? "x"}`).join(",")}:${barometric?.status ?? "x"}`;
+    const h6Pt = fPts.find((p) => p.offsetHours === 6) ?? fPts[Math.min(6, Math.max(0, fPts.length - 1))];
+    const h12Pt = fPts.find((p) => p.offsetHours === 12) ?? fPts[fPts.length - 1];
+    const h6Lbl = h6Pt
+      ? t.hudForecastHourLabel(formatClock(h6Pt.timeSec * 1000, utcOff).slice(0, 2))
+      : `+${formatHours(6, language)}`;
+    const h12Lbl = h12Pt
+      ? t.hudForecastHourLabel(formatClock(h12Pt.timeSec * 1000, utcOff).slice(0, 2))
+      : `+${formatHours(12, language)}`;
+
     imageBoxes.push(
-      makeTile(2, "bd_baro", 0, 38, 2, baroKey, {
-        kind: "baroSparkline",
+      makeTile(2, "bd_forecast", 0, 38, 2, fcKey, {
+        kind: "forecast12hChart",
         width: 288,
         height: 144,
+        weather,
         baro: barometric,
-        delta3Label: formatHours(3, language),
-        delta6Label: formatHours(6, language),
-        spanLabel: t.hudSparkSpanLabel,
-        nowLabel: sanitizeForGlasses(t.hudSparkNowLabel),
+        nowLabel: sanitizeForGlasses(t.hudForecastNow),
+        h6Label: sanitizeForGlasses(h6Lbl),
+        h12Label: sanitizeForGlasses(h12Lbl),
         syncingLabel: sanitizeForGlasses(t.hudSparkSyncing),
       })
     );
 
-    const tierText = airQuality ? t.hudAqiTier[airQuality.tier] : t.hudAqiTier.UNAVAILABLE;
-    const aqiKey = `aqi:${airQuality?.usAqi ?? -1}:${airQuality?.pm25 ?? -1}:${tierText}`;
-    imageBoxes.push(
-      makeTile(3, "bd_aqi", 336, 38, 3, aqiKey, {
-        kind: "aqiGauge",
-        width: 240,
-        height: 144,
-        air: airQuality,
-        tierText: sanitizeForGlasses(tierText),
-      })
-    );
+    // 4 crisp 3-hour forecast rows (Now, +3h, +6h, +9h)
+    const rowOffsets = [0, 3, 6, 9];
+    const forecastRows =
+      fPts.length > 0
+        ? rowOffsets.map((off) => {
+            const pt = fPts.find((p) => p.offsetHours === off);
+            if (!pt) return `${off === 0 ? t.hudForecastNow : `+${formatHours(off, language)}`} --`;
+            const lbl =
+              off === 0
+                ? t.hudForecastNow
+                : t.hudForecastHourLabel(formatClock(pt.timeSec * 1000, utcOff).slice(0, 2));
+            const tStr = pt.tempC !== null ? `${pt.tempC}°` : "--";
+            const wStr = t.weatherCondition[pt.condition];
+            const rStr = pt.precipProbPct !== null ? `${pt.precipProbPct}%` : "--";
+            return `${lbl}  ${tStr}  ${wStr}  ${rStr}`;
+          })
+        : [t.syncWaiting];
 
+    textBoxes.push({
+      containerID: 3,
+      containerName: "bd_rows",
+      xPosition: 296,
+      yPosition: 38,
+      width: 280,
+      height: 144,
+      zOrderIndex: 3,
+      content: truncateUtf8(forecastRows.join("\n"), 260, true),
+      textColor: 4,
+      isEventCapture: 0,
+      borderWidth: 1,
+      borderColor: 3,
+      borderRadius: 6,
+      paddingLength: 6,
+    });
+
+    const hiLoStr =
+      weather?.todayMaxC != null && weather?.todayMinC != null
+        ? t.hudHiLoShort(`${weather.todayMaxC}°`, `${weather.todayMinC}°`)
+        : t.hudHiLoShort("--", "--");
+    const d3Str = `${formatHours(3, language)} ${formatSignedDelta(barometric?.delta3h ?? null)}`;
+    const d6Str = `${formatHours(6, language)} ${formatSignedDelta(barometric?.delta6h ?? null)}`;
+    const sunPair = circadian
+      ? `${formatClock(circadian.sunriseMs, utcOff)}-${formatClock(circadian.sunsetMs, utcOff)}`
+      : "--:--";
     const statusBadge = barometric ? t.hudPressureStatus[barometric.status] : "--";
-    const cueLine = barometric ? t.hudPressureCue[barometric.status] : t.syncWaiting;
+    const airVerdict = airQuality?.verdict ?? "UNAVAILABLE";
+
     textBoxes.push({
       containerID: 4,
       containerName: "bd_cue",
@@ -464,13 +517,17 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       width: 576,
       height: 64,
       zOrderIndex: 4,
-      content: truncateUtf8(`[${statusBadge}] ${cueLine}\n${t.hudInfoOnlyShort}`, 260, true),
+      content: truncateUtf8(
+        `${hiLoStr} · ${sunPair} · [${statusBadge}]\n${t.hudBaroDeltaLabel} ${d3Str} / ${d6Str} · ${t.airVerdict[airVerdict]}`,
+        260,
+        true
+      ),
       textColor: 3,
       isEventCapture: 1,
       borderWidth: 1,
       borderColor: barometric?.status === "DROP_ALERT" ? 5 : 3,
       borderRadius: 6,
-      paddingLength: 2,
+      paddingLength: 4,
     });
 
     footerText = statusBanner || t.hudFooterBaroDetail;
@@ -531,19 +588,23 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       )
     );
 
-    const lightLine = circadian
-      ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
-      : t.syncWaiting;
+    const weatherLine =
+      weather && weather.tempC !== null
+        ? `${weather.tempC}°C (${t.hudFeelsShort(`${weather.feelsLikeC ?? weather.tempC}°`)}) ${t.weatherCondition[weather.condition]} · ${t.hudRainShort(Math.max(weather.precipProbNowPct ?? 0, weather.precipProbMax12hPct ?? 0), weather.umbrellaNeeded)}`
+        : circadian
+          ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
+          : t.syncWaiting;
     const guardLine =
       barometric && barometric.currentHpa !== null
-        ? `${barometric.currentHpa.toFixed(1)}hPa (${formatSignedDelta(barometric.delta3h)}/${formatHours(3, language)} ${t.hudPressureStatus[barometric.status]})`
+        ? `${Math.round(barometric.currentHpa)}hPa (${formatSignedDelta(barometric.delta3h)}/${formatHours(3, language)} ${t.hudPressureStatus[barometric.status]})`
         : "-- hPa";
-    const airLine =
-      airQuality && airQuality.usAqi !== null
-        ? `AQI ${airQuality.usAqi} ${t.hudAqiTier[airQuality.tier]} | PM2.5 ${airQuality.pm25?.toFixed(1) ?? "--"}`
-        : "AQI --";
+    const airVerdict = airQuality?.verdict ?? "UNAVAILABLE";
+    const comfortLine =
+      weather && weather.humidityPct !== null
+        ? `${t.hudHumidityLine(weather.humidityPct, t.humidityComfort[weather.humidityTier])} · ${t.airVerdict[airVerdict]}`
+        : t.hudAirLine(t.airVerdict[airVerdict], t.airVerdictCue[airVerdict]);
     const modeStr = focusTimer.sessionMode === "break" ? t.hudBreakModeShort : t.hudFocusModeShort;
-    const focusLine = `${modeStr} ${timerMMSS} (${formatPresetCycle(focusTimer.presetMinutes, breakMins, language)}) | ${t.hudWaterShort} ${todayEntry.waterCups}/${waterGoalCups}`;
+    const focusLine = `${modeStr} ${timerMMSS} (${formatPresetCycle(focusTimer.presetMinutes, breakMins, language)}) | ${t.hudWaterShort} ${todayEntry.waterCups}/${effectiveWaterGoal}`;
 
     textBoxes.push({
       containerID: 3,
@@ -554,7 +615,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       height: 202,
       zOrderIndex: 3,
       content: truncateUtf8(
-        [lightLine, guardLine, airLine, focusLine].join("\n"),
+        [weatherLine, guardLine, comfortLine, focusLine].join("\n"),
         520,
         true
       ),
@@ -579,7 +640,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
   } else if (page === 0) {
-    // Page 1: Unified Condition (Solar Arc + Hero Countdown + Compact Baro/AQI Pill)
+    // Page 1/4: Everyday Weather, Body-Comfort & Daylight Overview (Zero Jargon, Zero Dead Whitespace)
     headerText = `${t.hudHeaderP1} | ${loc} | ${clock}${timerTag ? ` | ${timerTag}` : ""}${staleTag}`;
 
     textBoxes.push({
@@ -600,114 +661,143 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
           ((nowMs - circadian.sunriseMs) / Math.max(1, circadian.sunsetMs - circadian.sunriseMs)) * 40
         )
       : -1;
+    const feelsStr = weather?.feelsLikeC != null ? `${weather.feelsLikeC}°` : "--°";
+    const feelsLbl = t.hudFeelsShort(feelsStr);
+    const p1TileKey = `wdc:${language}:${weather?.tempC ?? "x"}:${weather?.feelsLikeC ?? "x"}:${weather?.condition ?? "x"}:${solarBucket}:${barometric?.status ?? "x"}:${barometric?.currentHpa ?? "x"}`;
     imageBoxes.push(
-      makeTile(
-        2,
-        "p1_arc",
-        0,
-        40,
-        2,
-        `arc:${solarBucket}:${circadian?.cloudCoverPct ?? -1}:${circadian?.sunriseMs ?? 0}:${circadian?.caffeineCutoffMs ?? 0}:${language}`,
-        {
-          kind: "solarArc",
-          width: 288,
-          height: 144,
-          circadian,
-          nowMs,
-          cloudLabel: sanitizeForGlasses(t.hudCloudLabel),
-          syncingLabel: sanitizeForGlasses(t.hudSolarSyncing),
-          cafLabel: circadian
-            ? sanitizeForGlasses(
-                t.hudArcCafLabel(formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds))
-              )
-            : undefined,
-        }
-      )
-    );
-
-    const heroTop = circadian ? getLocalizedPhaseLabel(circadian, language) : loc;
-    const heroBig = circadian ? formatDurationHm(circadian.phaseCountdownMs, language) : "--";
-    const heroSub = circadian
-      ? circadian.isPastCaffeineCutoff
-        ? t.hudHeroCafAfter
-        : t.hudHeroCafBefore(
-            formatLocalClock(circadian.caffeineCutoffMs, circadian.utcOffsetSeconds),
-            formatDurationHm(circadian.caffeineCountdownMs, language)
-          )
-      : t.syncWaiting;
-    imageBoxes.push(
-      makeTile(
-        3,
-        "p1_hero",
-        298,
-        40,
-        3,
-        `hero:${heroTop}:${heroBig}:${heroSub}`,
-        {
-          kind: "heroCountdown",
-          width: 278,
-          height: 84,
-          topLabel: sanitizeForGlasses(heroTop),
-          bigText: heroBig,
-          subText: sanitizeForGlasses(heroSub),
-          accentLevel:
-            circadian?.phase === "MORNING_LIGHT" || circadian?.phase === "DEEP_WORK_PEAK" ? 15 : 11,
-        }
-      )
-    );
-
-    const baroBadge = barometric ? t.hudPressureStatus[barometric.status] : "--";
-    const aqiTier = airQuality ? t.hudAqiTier[airQuality.tier] : "--";
-    const pillCue = barometric ? t.hudPressureCue[barometric.status] : t.syncWaiting;
-    const pillKey = `pill:${barometric?.currentHpa ?? -1}:${barometric?.delta3h ?? -1}:${barometric?.status ?? "x"}:${airQuality?.usAqi ?? -1}:${airQuality?.pm25 ?? -1}:${language}`;
-    imageBoxes.push(
-      makeTile(4, "p1_baro_pill", 298, 132, 4, pillKey, {
-        kind: "compactBaroAqiPill",
-        width: 278,
-        height: 104,
+      makeTile(2, "p1_arc", 8, 42, 2, p1TileKey, {
+        kind: "weatherDaylightCard",
+        width: 164,
+        height: 144,
+        weather,
+        circadian,
         baro: barometric,
-        air: airQuality,
-        baroBadgeText: sanitizeForGlasses(baroBadge),
-        aqiTierText: sanitizeForGlasses(aqiTier),
-        cueText: sanitizeForGlasses(pillCue),
+        nowMs,
+        feelsLabel: sanitizeForGlasses(feelsLbl),
+        syncingLabel: sanitizeForGlasses(t.hudSolarSyncing),
       })
     );
 
-    const subText = circadian
-      ? circadian.isPostSunsetWindDown
-        ? `${t.hudEveningCueLine1}\n${t.hudEveningCueLine2(formatLocalClock(circadian.nextSunriseMs, circadian.utcOffsetSeconds))}`
-        : circadian.isPreSunrise
-          ? `${t.hudPreDawnCueLine1}\n${t.hudPreDawnCueLine2(formatLocalClock(circadian.sunriseMs, circadian.utcOffsetSeconds), circadian.recommendedLightMinutes)}`
-          : `${t.hudOutLight(circadian.recommendedLightMinutes)} | UV ${circadian.uvIndex.toFixed(1)}\n${t.hudPeakShort} ${formatLocalClock(circadian.morningEndMs, circadian.utcOffsetSeconds)}-${formatLocalClock(circadian.deepWorkEndMs, circadian.utcOffsetSeconds)}`
-      : t.syncWaiting;
+    const p1SubLines = circadian
+      ? [
+          `${formatClock(circadian.sunriseMs, utcOff)} - ${formatClock(circadian.sunsetMs, utcOff)}`,
+          `${circadian.solarEventLabel === "Sunset" ? t.hudSetShort : t.hudRiseShort} ${formatDurationHm(circadian.solarCountdownMs, language)}`,
+        ]
+      : [t.syncWaiting];
     textBoxes.push({
-      containerID: 5,
+      containerID: 3,
       containerName: "p1_sub",
-      xPosition: 0,
-      yPosition: 188,
-      width: 288,
+      xPosition: 8,
+      yPosition: 190,
+      width: 164,
       height: 58,
-      zOrderIndex: 5,
-      content: truncateUtf8(subText, 180, true),
+      zOrderIndex: 3,
+      content: truncateUtf8(p1SubLines.join("\n"), 120, true),
       textColor: 2,
       isEventCapture: 0,
     });
 
+    const airVerdict = airQuality?.verdict ?? "UNAVAILABLE";
+    const firstRainHh =
+      weather?.firstRainHourSec != null
+        ? formatClock(weather.firstRainHourSec * 1000, utcOff).slice(0, 2)
+        : null;
+    const isNight = Boolean(circadian && (circadian.isPreSunrise || circadian.isPostSunsetWindDown));
+
+    let actionTip: string;
+    if (weather?.umbrellaNeeded) {
+      actionTip = t.hudActionUmbrella(firstRainHh);
+    } else if (airVerdict === "ELEVATED" || airVerdict === "HIGH") {
+      actionTip = t.hudActionAirMask;
+    } else if (barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH") {
+      actionTip = t.hudActionBaroDrop;
+    } else if (weather?.isDryAir) {
+      actionTip = t.hudActionDryAir;
+    } else if (!isNight && (weather?.uvTier === "HIGH" || weather?.uvTier === "VERY_HIGH")) {
+      actionTip = t.hudActionHighUv;
+    } else if (isNight) {
+      actionTip = t.hudActionEvening;
+    } else {
+      actionTip = t.hudActionComfort;
+    }
+
+    const condLine = weather
+      ? `${t.weatherCondition[weather.condition]} · ${
+          weather.todayMaxC != null && weather.todayMinC != null
+            ? `${weather.todayMaxC}°/${weather.todayMinC}°`
+            : "--/--"
+        } · ${t.hudRainShort(Math.max(weather.precipProbNowPct ?? 0, weather.precipProbMax12hPct ?? 0), weather.umbrellaNeeded)}`
+      : circadian
+        ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
+        : t.syncWaiting;
+
+    const comfortLine = weather
+      ? `${
+          weather.humidityPct !== null
+            ? t.hudHumidityLine(weather.humidityPct, t.humidityComfort[weather.humidityTier])
+            : "--"
+        } · ${t.hudUvWindShort(t.uvTierLabel[weather.uvTier], t.windTierLabel[weather.windTier])}`
+      : circadian
+        ? `${t.hudOutLight(circadian.recommendedLightMinutes)} · UV ${circadian.uvIndex.toFixed(1)}`
+        : t.syncWaiting;
+
+    const baroLine =
+      barometric && barometric.currentHpa !== null
+        ? t.hudBaroSummary(
+            t.hudPressureStatus[barometric.status],
+            `${Math.round(barometric.currentHpa)}hPa`,
+            formatSignedDelta(barometric.delta3h)
+          )
+        : t.hudBaroSummary("--", "--hPa", "--");
+
+    const airLine = t.hudAirLine(t.airVerdict[airVerdict], t.airVerdictCue[airVerdict]);
+
+    const rhythmLine = circadian
+      ? circadian.isPostSunsetWindDown
+        ? `${t.hudEveningCueLine1} · ${t.hudRiseShort} ${formatClock(circadian.nextSunriseMs, utcOff)}`
+        : circadian.isPreSunrise
+          ? `${t.hudPreDawnCueLine1} · ${t.hudRiseShort} ${formatClock(circadian.sunriseMs, utcOff)}`
+          : circadian.isPastCaffeineCutoff
+            ? `${t.hudHeroCafAfter} · ${t.hudOutLight(circadian.recommendedLightMinutes)}`
+            : `${t.hudHeroCafBefore(formatClock(circadian.caffeineCutoffMs, utcOff), formatDurationHm(circadian.caffeineCountdownMs, language))}`
+      : t.syncWaiting;
+
+    textBoxes.push({
+      containerID: 4,
+      containerName: "p1_body",
+      xPosition: 180,
+      yPosition: 42,
+      width: 392,
+      height: 204,
+      zOrderIndex: 4,
+      content: truncateUtf8(
+        [condLine, comfortLine, baroLine, airLine, rhythmLine, actionTip].join("\n"),
+        540,
+        true
+      ),
+      textColor: 4,
+      isEventCapture: 1,
+      borderWidth: 1,
+      borderColor: barometric?.status === "DROP_ALERT" ? 5 : 3,
+      borderRadius: 6,
+      paddingLength: 6,
+    });
+
     footerText = statusBanner || t.hudFooterP1;
     textBoxes.push({
-      containerID: 6,
+      containerID: 5,
       containerName: "foot",
       xPosition: 0,
       yPosition: 252,
       width: 576,
       height: 34,
-      zOrderIndex: 6,
+      zOrderIndex: 5,
       content: truncateUtf8(footerText, 110),
       textColor: statusBanner ? 3 : 1,
-      isEventCapture: 1,
+      isEventCapture: 0,
     });
   } else if (page === 1) {
-    // Page 2: Focus & Auto-Break
+    // Page 2/4: Focus & Auto-Break (Eliminates ~40% empty bottom band with projected finish + env cue)
     headerText = `${t.hudHeaderP2(focusTimer.completedFocusMinutesToday)} | ${clock}`;
 
     textBoxes.push({
@@ -768,22 +858,37 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       })
       .join(" ");
 
+    const envWellnessCue =
+      barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH"
+        ? t.hudFocusEnvBaroCue
+        : isDryAir
+          ? t.hudFocusEnvDryCue
+          : airQuality?.verdict === "ELEVATED" || airQuality?.verdict === "HIGH"
+            ? t.hudFocusEnvAirCue
+            : t.hudFocusEnvCalmCue;
+
+    const waterLine = isDryAir
+      ? `${t.hudWaterShort} ${todayEntry.waterCups}/${effectiveWaterGoal} (${t.hudDryBadgeShort})`
+      : `${t.hudWaterShort} ${todayEntry.waterCups}/${effectiveWaterGoal}`;
+
     const bodyLines = isBreak
       ? [
-          `${timerMMSS}  [${t.hudAutoBreakLabel(breakMins)}]`,
+          `${timerMMSS}  [${t.hudAutoBreakLabel(breakMins)}] (${t.hudFocusEndsAt(projectedEndClock)})`,
           t.hudBreakCueLine1,
           t.hudBreakCueLine2,
-          t.hudDoneSummary(focusTimer.completedCountToday, focusTimer.completedFocusMinutesToday),
+          t.hudFocusTodayGoal(focusTimer.completedCountToday, 3, focusTimer.completedFocusMinutesToday, checkInStore.streak),
+          envWellnessCue,
         ]
       : [
-          `${timerMMSS}  ${cycleStrip}`,
-          t.hudFocusAutoBreakHint(breakMins),
-          t.hudDoneSummary(focusTimer.completedCountToday, focusTimer.completedFocusMinutesToday),
+          `${timerMMSS}  (${t.hudFocusEndsAt(projectedEndClock)})`,
+          `${cycleStrip} · ${t.hudFocusAutoBreakHint(breakMins)}`,
+          t.hudFocusTodayGoal(focusTimer.completedCountToday, 3, focusTimer.completedFocusMinutesToday, checkInStore.streak),
           offHead
             ? t.hudWearingOff
             : imuActive
-              ? t.hudImuActive
-              : `${t.hudWaterShort} ${todayEntry.waterCups}/${waterGoalCups} | ${t.hudStreakShort(checkInStore.streak)}`,
+              ? `${t.hudImuActive} · ${waterLine}`
+              : `${waterLine} · ${t.hudP2LogLabel} ${checkedCount}/3`,
+          envWellnessCue,
         ];
 
     textBoxes.push({
@@ -794,7 +899,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       width: 392,
       height: 198,
       zOrderIndex: 3,
-      content: truncateUtf8(bodyLines.join("\n"), 440, true),
+      content: truncateUtf8(bodyLines.join("\n"), 480, true),
       textColor: 4,
       isEventCapture: 1,
       borderWidth: 1,
@@ -840,7 +945,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
   } else if (page === 2) {
-    // Page 3/4: Independent 60s 4-4-6 Breathing Pacer (Q1/Q2/Q3 Option A)
+    // Page 3/4: Independent 60s 4-4-6 Breathing Pacer (Option A chibi + 3-PNG/14s dedup + zero blank lines)
     headerText = `${t.hudHeaderBreathe60} | ${clock}`;
     const snap = getBreathe60Snapshot(breathe60, nowMs);
     const visualPhase: "inhale" | "hold" | "exhale" | "paused" | "completed" =
@@ -876,7 +981,31 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
             : `${inh} · ${hld} · [${exh}]`;
 
     const totalMMSS = formatCountdownMMSS(snap.totalRemainingMs);
-    const overallLine = t.hudBreatheOverall(totalMMSS, snap.cycleNumber, snap.totalCycles);
+    const phaseSecTotal = snap.phase === "exhale" ? 6 : 4;
+    const phaseCycleLine =
+      snap.status === "completed"
+        ? t.hudBreatheDone
+        : t.hudBreathePhaseLine(
+            phaseLabel,
+            formatSeconds(phaseSecTotal, language),
+            snap.cycleNumber,
+            snap.totalCycles
+          );
+    const leftOnlyLine = t.hudBreatheLeftOnly(totalMMSS);
+    const coachingTip =
+      snap.status === "completed"
+        ? t.hudBreatheTipDone
+        : snap.status === "paused"
+          ? t.hudBreatheTipPaused
+          : snap.status === "inactive"
+            ? t.hudBreatheTipIdle
+            : snap.phase === "inhale"
+              ? t.hudBreatheTipInhale
+              : snap.phase === "hold"
+                ? t.hudBreatheTipHold
+                : t.hudBreatheTipExhale;
+    const countLine = t.hudBreatheTodayCount(breatheCountToday);
+
     const phaseSubLine = t.hudBreathePhaseSub(
       phaseIcon,
       snap.phase,
@@ -921,12 +1050,8 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       height: 196,
       zOrderIndex: 3,
       content: truncateUtf8(
-        [
-          rhythmLine,
-          overallLine,
-          snap.status === "completed" ? t.hudBreatheDone : t.hudBreatheCalmCue,
-        ].join("\n\n"),
-        360,
+        [rhythmLine, phaseCycleLine, leftOnlyLine, coachingTip, countLine].join("\n"),
+        420,
         true
       ),
       textColor: 4,
@@ -971,8 +1096,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       isEventCapture: 0,
     });
   } else {
-    // Page 4/4: Daily Actions (JS-managed TextContainer virtual list + Vertical Rhythm Progress + Hydration)
-    // v0.4.1: Zero rebuildPageContainer on cursor moves/taps/undos; cursor preserved + [Hold] row cancel + [Up/Down] boundary page nav
+    // Page 4/4: Daily Actions (JS-managed TextContainer virtual list + Humidity-Linked Water Goal)
     headerText = `${t.hudHeaderP3(checkInStore.streak)} | ${clock}`;
 
     textBoxes.push({
@@ -1000,7 +1124,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         8,
         44,
         2,
-        `cw:${todayEntry.morningDaylight ? 1 : 0}${todayEntry.caffeineCutoff ? 1 : 0}${todayEntry.focusBlock ? 1 : 0}:${todayEntry.waterCups}/${waterGoalCups}:${language}`,
+        `cw:${todayEntry.morningDaylight ? 1 : 0}${todayEntry.caffeineCutoff ? 1 : 0}${todayEntry.focusBlock ? 1 : 0}:${todayEntry.waterCups}/${effectiveWaterGoal}:${isDryAir ? 1 : 0}:${language}`,
         {
           kind: "verticalConstellationWater",
           width: 156,
@@ -1009,14 +1133,15 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
           nodeLabels,
           waterLabel: sanitizeForGlasses(t.hudWaterShort),
           waterCups: todayEntry.waterCups,
-          waterGoal: waterGoalCups,
+          waterGoal: effectiveWaterGoal,
+          dryBadge: isDryAir ? sanitizeForGlasses(t.hudDryBadgeShort) : undefined,
         }
       )
     );
 
     const p3SubLines = [
       `${t.hudConstellationLabel} ${checkedCount}/3`,
-      timerTag ? timerTag : t.hudStreakShort(checkInStore.streak),
+      timerTag ? timerTag : t.hudBreatheShortCount(breatheCountToday),
     ];
     textBoxes.push({
       containerID: 3,
@@ -1046,7 +1171,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
       t.listRowDaylight(todayEntry.morningDaylight),
       t.listRowCaffeine(todayEntry.caffeineCutoff, cutoffClock),
       t.listRowFocus(todayEntry.focusBlock),
-      t.listRowWater(todayEntry.waterCups, waterGoalCups),
+      t.listRowWater(todayEntry.waterCups, effectiveWaterGoal, isDryAir),
       t.listRowCoffee(todayEntry.caffeineCups, isPastWindow, afterWindowCups),
     ].map((row, idx) => `${idx === activeRow ? "> " : "  "}${truncateUtf8(row, 58)}`);
 

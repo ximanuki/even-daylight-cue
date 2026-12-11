@@ -283,7 +283,7 @@ describe("Declarative Glasses Widget files & localStorage mirror", () => {
     expect(map.get(STORAGE_KEYS.widgetLon)).toBe("13.4050");
     expect(map.get(STORAGE_KEYS.widgetCityId)).toBe("berlin");
     expect(map.get(STORAGE_KEYS.widgetCity)).toBe("ベルリン");
-    expect(map.get(STORAGE_KEYS.widgetTitle)).toBe("光・気圧");
+    expect(map.get(STORAGE_KEYS.widgetTitle)).toBe("今日の環境");
     expect(map.get(STORAGE_KEYS.widgetLblCloud)).toBe("雲量");
   });
 

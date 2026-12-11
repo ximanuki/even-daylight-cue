@@ -7,8 +7,10 @@ import type {
   Breathe60Status,
   CircadianSnapshot,
   DailyCheckInEntry,
+  EverydayWeatherSnapshot,
   FocusSessionMode,
   FocusTimerStatus,
+  WeatherConditionKind,
 } from "./types";
 
 const CJK_SANS_FONT =
@@ -174,6 +176,29 @@ export type OpticalGraphicSpec =
       waterLabel: string;
       waterCups: number;
       waterGoal: number;
+      dryBadge?: string;
+    }
+  | {
+      kind: "weatherDaylightCard";
+      width: number;
+      height: number;
+      weather: EverydayWeatherSnapshot | null;
+      circadian: CircadianSnapshot | null;
+      baro: BarometricSnapshot | null;
+      nowMs: number;
+      feelsLabel: string;
+      syncingLabel: string;
+    }
+  | {
+      kind: "forecast12hChart";
+      width: number;
+      height: number;
+      weather: EverydayWeatherSnapshot | null;
+      baro: BarometricSnapshot | null;
+      nowLabel: string;
+      h6Label: string;
+      h12Label: string;
+      syncingLabel: string;
     }
   | {
       kind: "miniDial";
@@ -303,7 +328,34 @@ export function drawOpticalGraphic(
         spec.nodeLabels,
         spec.waterLabel,
         spec.waterCups,
-        spec.waterGoal
+        spec.waterGoal,
+        spec.dryBadge
+      );
+      break;
+    case "weatherDaylightCard":
+      drawWeatherDaylightCard(
+        ctx,
+        w,
+        h,
+        spec.weather,
+        spec.circadian,
+        spec.baro,
+        spec.nowMs,
+        spec.feelsLabel,
+        spec.syncingLabel
+      );
+      break;
+    case "forecast12hChart":
+      drawForecast12hChart(
+        ctx,
+        w,
+        h,
+        spec.weather,
+        spec.baro,
+        spec.nowLabel,
+        spec.h6Label,
+        spec.h12Label,
+        spec.syncingLabel
       );
       break;
     case "miniDial":
@@ -942,11 +994,12 @@ function drawVerticalConstellationWater(
   nodeLabels: [string, string, string],
   waterLabel: string,
   waterCups: number,
-  waterGoal: number
+  waterGoal: number,
+  dryBadge?: string
 ): void {
   drawTopHairline(ctx, w, 3, 1);
   const cx = 25;
-  const ys = [24, 54, 84];
+  const ys = [22, 51, 80];
   const flags = [entry.morningDaylight, entry.caffeineCutoff, entry.focusBlock];
 
   // Vertical connecting constellation lines
@@ -967,53 +1020,55 @@ function drawVerticalConstellationWater(
     if (done) {
       ctx.fillStyle = gray(5);
       ctx.beginPath();
-      ctx.arc(cx, y, 10.5, 0, Math.PI * 2);
+      ctx.arc(cx, y, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = gray(15);
       ctx.beginPath();
-      ctx.arc(cx, y, 5.5, 0, Math.PI * 2);
+      ctx.arc(cx, y, 5.2, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.strokeStyle = gray(7);
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(cx, y, 6, 0, Math.PI * 2);
+      ctx.arc(cx, y, 5.8, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    ctx.fillStyle = done ? gray(14) : gray(8);
+    ctx.fillStyle = done ? gray(14) : gray(9);
     ctx.font = done
-      ? "bold 12.5px -apple-system, BlinkMacSystemFont, sans-serif"
-      : "12px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(nodeLabels[idx], 44, y, w - 52);
+      ? `bold 14px ${CJK_SANS_FONT}`
+      : `600 14px ${CJK_SANS_FONT}`;
+    ctx.fillText(nodeLabels[idx], 42, y, w - 48);
   });
 
   // Divider above hydration progress bar
   ctx.strokeStyle = gray(3);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(10, 102);
-  ctx.lineTo(w - 10, 102);
+  ctx.moveTo(8, 98);
+  ctx.lineTo(w - 8, 98);
   ctx.stroke();
 
-  // Water progress label & count
+  // Water progress label & count (with optional Dry +1 cue)
   const safeGoal = Math.max(1, waterGoal);
   const ratio = Math.max(0, Math.min(1, waterCups / safeGoal));
   ctx.fillStyle = gray(12);
-  ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.font = `bold 14px ${CJK_SANS_FONT}`;
   ctx.textAlign = "left";
-  ctx.fillText(waterLabel, 11, 115, 76);
+  const leftText = dryBadge ? `${waterLabel} ${dryBadge}` : waterLabel;
+  fitCanvasFontSize(ctx, leftText, w - 62, 14, 12, "bold");
+  ctx.fillText(leftText, 8, 114, w - 62);
 
-  ctx.fillStyle = waterCups >= safeGoal ? gray(15) : gray(11);
-  ctx.font = "bold 11.5px monospace";
+  ctx.fillStyle = waterCups >= safeGoal ? gray(15) : gray(12);
+  ctx.font = "bold 14px monospace";
   ctx.textAlign = "right";
-  ctx.fillText(`${waterCups}/${safeGoal}`, w - 11, 115);
+  ctx.fillText(`${waterCups}/${safeGoal}`, w - 8, 114);
 
   // Horizontal progress bar track + fill
-  const barX = 11;
-  const barY = 125;
-  const barW = w - 22;
-  const barH = 9;
+  const barX = 8;
+  const barY = 127;
+  const barW = w - 16;
+  const barH = 10;
   ctx.fillStyle = gray(3);
   ctx.beginPath();
   ctx.roundRect(barX, barY, barW, barH, 4);
@@ -1027,6 +1082,382 @@ function drawVerticalConstellationWater(
     ctx.fill();
   }
   ctx.textBaseline = "alphabetic";
+}
+
+function drawWeatherGlyph(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  condition: WeatherConditionKind,
+  isDay: boolean
+): void {
+  const drawCloud = (x: number, y: number, lum: number) => {
+    ctx.fillStyle = gray(lum);
+    ctx.beginPath();
+    ctx.arc(x - 10, y + 3, 7, 0, Math.PI * 2);
+    ctx.arc(x - 1, y - 2, 9.5, 0, Math.PI * 2);
+    ctx.arc(x + 9, y + 2, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(x - 10, y + 2, 20, 8);
+  };
+
+  if (condition === "CLEAR") {
+    if (isDay) {
+      ctx.fillStyle = gray(15);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = gray(12);
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 13, cy + Math.sin(a) * 13);
+        ctx.lineTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = gray(14);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.arc(cx + 5, cy - 3, 9.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (condition === "PARTLY_CLOUDY") {
+    if (isDay) {
+      ctx.fillStyle = gray(14);
+      ctx.beginPath();
+      ctx.arc(cx - 8, cy - 8, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawCloud(cx + 3, cy + 4, 12);
+  } else if (condition === "FOG") {
+    ctx.strokeStyle = gray(12);
+    ctx.lineWidth = 2.6;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx - 15 + (i === 0 ? 4 : 0), cy + i * 7);
+      ctx.lineTo(cx + 15 - (i === 1 ? 5 : 0), cy + i * 7);
+      ctx.stroke();
+    }
+  } else if (condition === "RAIN" || condition === "DRIZZLE") {
+    drawCloud(cx, cy - 4, 11);
+    ctx.strokeStyle = gray(15);
+    ctx.lineWidth = 2.2;
+    const xs = condition === "RAIN" ? [-8, 0, 8] : [-5, 5];
+    for (const dx of xs) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx, cy + 9);
+      ctx.lineTo(cx + dx - 3, cy + 17);
+      ctx.stroke();
+    }
+  } else if (condition === "SNOW") {
+    drawCloud(cx, cy - 4, 11);
+    ctx.fillStyle = gray(15);
+    for (const [dx, dy] of [
+      [-8, 12],
+      [0, 16],
+      [8, 12],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy + dy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (condition === "STORM") {
+    drawCloud(cx, cy - 5, 11);
+    ctx.strokeStyle = gray(15);
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cx + 2, cy + 5);
+    ctx.lineTo(cx - 4, cy + 13);
+    ctx.lineTo(cx + 2, cy + 13);
+    ctx.lineTo(cx - 3, cy + 21);
+    ctx.stroke();
+  } else {
+    drawCloud(cx, cy + 1, 12);
+  }
+}
+
+/**
+ * Page 1/4 Overview Left Tile (164x144):
+ * Weather silhouette + 18px bold temp + 14px bold feels-like + daylight arc + 12h pressure sparkline.
+ */
+function drawWeatherDaylightCard(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  weather: EverydayWeatherSnapshot | null,
+  circadian: CircadianSnapshot | null,
+  baro: BarometricSnapshot | null,
+  nowMs: number,
+  feelsLabel: string,
+  syncingLabel: string
+): void {
+  drawTopHairline(ctx, w, 3, 1);
+
+  if (!weather && !circadian) {
+    ctx.fillStyle = gray(10);
+    fitCanvasFontSize(ctx, syncingLabel, w - 16, 14, 14, "bold");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(syncingLabel, w / 2, h / 2, w - 16);
+    ctx.textBaseline = "alphabetic";
+    return;
+  }
+
+  const isDay = circadian ? !circadian.isPreSunrise && !circadian.isPostSunsetWindDown : true;
+  const condition: WeatherConditionKind = weather?.condition ?? "CLOUDY";
+
+  // Top-left weather glyph
+  drawWeatherGlyph(ctx, 29, 30, condition, isDay);
+
+  // Top-right bold temperature (>=18px) & feels-like (>=14px bold)
+  const tempText = weather?.tempC != null ? `${weather.tempC}°C` : "--°C";
+  ctx.fillStyle = gray(15);
+  fitCanvasFontSize(ctx, tempText, w - 64, 24, 18, "bold");
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText(tempText, w - 8, 22, w - 64);
+
+  ctx.fillStyle = gray(11);
+  fitCanvasFontSize(ctx, feelsLabel, w - 64, 14, 14, "bold");
+  ctx.fillText(feelsLabel, w - 8, 45, w - 64);
+  ctx.textBaseline = "alphabetic";
+
+  // Middle band: daylight horizon arc (y = 62..96)
+  const horizonY = 93;
+  const leftX = 12;
+  const rightX = w - 12;
+  const spanX = rightX - leftX;
+  const arcH = 27;
+  const arcPt = (t: number) => {
+    const c = Math.max(0, Math.min(1, t));
+    return { x: leftX + c * spanX, y: horizonY - Math.sin(c * Math.PI) * arcH };
+  };
+
+  ctx.strokeStyle = gray(4);
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(8, horizonY);
+  ctx.lineTo(w - 8, horizonY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle = gray(5);
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let i = 0; i <= 28; i++) {
+    const p = arcPt(i / 28);
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+
+  if (circadian) {
+    const dayLen = Math.max(1, circadian.sunsetMs - circadian.sunriseMs);
+    const rawT = (nowMs - circadian.sunriseMs) / dayLen;
+    if (rawT >= 0 && rawT <= 1) {
+      const sun = arcPt(rawT);
+      ctx.fillStyle = gray(7);
+      ctx.beginPath();
+      ctx.arc(sun.x, sun.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = gray(15);
+      ctx.beginPath();
+      ctx.arc(sun.x, sun.y, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const mx = rawT < 0 ? 32 : w - 32;
+      ctx.strokeStyle = gray(12);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(mx, horizonY + 5, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Lower band: 12h pressure mini-sparkline (y = 108..136)
+  const spTop = 109;
+  const spBot = 136;
+  const spX = 12;
+  const spW = w - 24;
+  ctx.strokeStyle = gray(3);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(spX, (spTop + spBot) / 2);
+  ctx.lineTo(spX + spW, (spTop + spBot) / 2);
+  ctx.stroke();
+
+  const series = baro?.pressureHistory12h ?? [];
+  const vals = series.length >= 2 ? series : [1013.2, 1013.0, 1012.9, 1013.0];
+  const { normalized } = normalizeSparklineSeries(vals);
+  ctx.strokeStyle = baro?.status === "DROP_ALERT" || baro?.status === "WATCH" ? gray(15) : gray(12);
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  normalized.forEach((n, idx) => {
+    const px = spX + (spW * idx) / Math.max(1, normalized.length - 1);
+    const py = spBot - n * (spBot - spTop);
+    if (idx === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+
+  const lastIdx = normalized.length - 1;
+  if (lastIdx >= 0) {
+    const lx = spX + spW;
+    const ly = spBot - normalized[lastIdx] * (spBot - spTop);
+    ctx.fillStyle = gray(15);
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Page 1/4 12h Detail Top-Left Canvas (288x144):
+ * 12-Hour Temperature + Precipitation Probability Bars + Pressure Curve (all labels >=14px bold).
+ */
+function drawForecast12hChart(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  weather: EverydayWeatherSnapshot | null,
+  baro: BarometricSnapshot | null,
+  nowLabel: string,
+  h6Label: string,
+  h12Label: string,
+  syncingLabel: string
+): void {
+  const isDrop = baro?.status === "DROP_ALERT";
+  drawTopHairline(ctx, w, isDrop ? 8 : 3, isDrop ? 1.5 : 1);
+  if (isDrop) {
+    ctx.fillStyle = gray(14);
+    ctx.fillRect(0, 2, 3, h - 4);
+  }
+
+  const pts = weather?.hourly12h ?? [];
+  const temps = pts.map((p) => p.tempC).filter((v): v is number => v !== null);
+  const precips = pts.map((p) => p.precipProbPct ?? 0);
+
+  if (temps.length < 2) {
+    ctx.fillStyle = gray(9);
+    ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(syncingLabel, w / 2, h / 2, w - 20);
+    ctx.textBaseline = "alphabetic";
+    return;
+  }
+
+  const minT = Math.min(...temps);
+  const maxT = Math.max(...temps);
+  const maxRain = precips.length > 0 ? Math.max(...precips) : 0;
+
+  // Header row (>=14px bold)
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = gray(15);
+  ctx.font = `bold 16px ${CJK_SANS_FONT}`;
+  ctx.textAlign = "left";
+  ctx.fillText(`${minT}°..${maxT}°C`, 10, 22, 130);
+
+  ctx.fillStyle = maxRain >= 40 ? gray(15) : gray(10);
+  ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+  ctx.textAlign = "right";
+  const rainTopText = `${maxRain}%`;
+  ctx.fillText(rainTopText, w - 10, 22, 120);
+
+  const plotX = 14;
+  const plotY = 34;
+  const plotW = w - 28;
+  const plotH = 82;
+
+  // Grid lines
+  ctx.strokeStyle = gray(2);
+  ctx.lineWidth = 1;
+  for (let row = 0; row <= 2; row++) {
+    const gy = plotY + (plotH * row) / 2;
+    ctx.beginPath();
+    ctx.moveTo(plotX, gy);
+    ctx.lineTo(plotX + plotW, gy);
+    ctx.stroke();
+  }
+
+  // Precipitation probability vertical bars along bottom half of plot
+  const count = pts.length;
+  const barW = Math.max(6, Math.floor(plotW / Math.max(1, count) - 4));
+  pts.forEach((p, idx) => {
+    const rain = Math.max(0, Math.min(100, p.precipProbPct ?? 0));
+    if (rain <= 0) return;
+    const bh = Math.max(3, Math.round((rain / 100) * (plotH * 0.55)));
+    const bx = plotX + (plotW * idx) / Math.max(1, count - 1) - barW / 2;
+    ctx.fillStyle = rain >= 40 ? gray(9) : gray(4);
+    ctx.fillRect(Math.max(plotX, bx), plotY + plotH - bh, barW, bh);
+  });
+
+  // Subtle dashed pressure overlay
+  const pressPts = pts
+    .map((p, idx) => ({ idx, val: p.pressureHpa }))
+    .filter((p): p is { idx: number; val: number } => p.val !== null);
+  if (pressPts.length >= 2) {
+    const { normalized } = normalizeSparklineSeries(pressPts.map((p) => p.val));
+    ctx.strokeStyle = gray(7);
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    pressPts.forEach((p, i) => {
+      const px = plotX + (plotW * p.idx) / Math.max(1, count - 1);
+      const py = plotY + plotH - normalized[i] * plotH;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Temperature polyline (bright luminous line + milestone dots)
+  const tSpan = Math.max(4, maxT - minT);
+  const tPadMin = minT - (tSpan - (maxT - minT)) / 2;
+  ctx.strokeStyle = gray(15);
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  let started = false;
+  pts.forEach((p, idx) => {
+    if (p.tempC === null) return;
+    const px = plotX + (plotW * idx) / Math.max(1, count - 1);
+    const py = plotY + plotH - ((p.tempC - tPadMin) / tSpan) * (plotH - 12) - 6;
+    if (!started) {
+      ctx.moveTo(px, py);
+      started = true;
+    } else {
+      ctx.lineTo(px, py);
+    }
+  });
+  ctx.stroke();
+
+  // Dots at key 3-hour markers
+  pts.forEach((p, idx) => {
+    if (p.tempC === null || idx % 3 !== 0) return;
+    const px = plotX + (plotW * idx) / Math.max(1, count - 1);
+    const py = plotY + plotH - ((p.tempC - tPadMin) / tSpan) * (plotH - 12) - 6;
+    ctx.fillStyle = gray(15);
+    ctx.beginPath();
+    ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Bottom x-axis labels (>= 14px bold)
+  ctx.fillStyle = gray(10);
+  ctx.font = `bold 14px ${CJK_SANS_FONT}`;
+  ctx.textAlign = "left";
+  ctx.fillText(nowLabel, plotX, h - 7, 80);
+  ctx.textAlign = "center";
+  ctx.fillText(h6Label, plotX + plotW / 2, h - 7, 80);
+  ctx.textAlign = "right";
+  ctx.fillText(h12Label, plotX + plotW, h - 7, 80);
 }
 
 function drawMiniSummaryDial(

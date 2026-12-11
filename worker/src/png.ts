@@ -446,6 +446,16 @@ export class GrayCanvas {
 // Dynamic Even G2 Widget Graphics (Strict 20..100 x 20..100 px)
 // ---------------------------------------------------------------------------
 
+export type WidgetWeatherCondition =
+  | "CLEAR"
+  | "PARTLY_CLOUDY"
+  | "CLOUDY"
+  | "FOG"
+  | "DRIZZLE"
+  | "RAIN"
+  | "SNOW"
+  | "STORM";
+
 export interface SolarArcDrawParams {
   /** Normalized progress of morning window end within daylight [0..1]. */
   tMorningEnd: number;
@@ -457,9 +467,11 @@ export interface SolarArcDrawParams {
   rawSolarT: number;
   /** Cloud cover percentage (0..100). */
   cloudCoverPct: number;
+  /** Everyday weather silhouette condition for upper sky glyph. */
+  weatherCondition?: WidgetWeatherCondition;
 }
 
-/** Render 100x64 px monochrome solar horizon arc with focus peak, caffeine tick & live sun/moon orb. */
+/** Render 100x64 px monochrome weather + daylight horizon arc with crisp silhouettes & live sun/moon orb. */
 export function renderSolarArcPngBase64(params: SolarArcDrawParams): string {
   const w = 100;
   const h = 64;
@@ -479,13 +491,56 @@ export function renderSolarArcPngBase64(params: SolarArcDrawParams): string {
     };
   };
 
-  // Crisp minimalist 2-bump monochrome cloud silhouette in upper-left sky when cloudCover >= 40%
-  if (params.cloudCoverPct >= 40) {
-    const cloudLum = params.cloudCoverPct >= 75 ? 168 : 136;
-    canvas.fillCircle(14, 11, 3.3, cloudLum);
-    canvas.fillCircle(19.5, 9.5, 4.3, cloudLum);
-    canvas.fillCircle(24.5, 11.2, 3.0, cloudLum);
-    canvas.fillRect(14, 11, 11, 3.5, cloudLum);
+  const cond: WidgetWeatherCondition =
+    params.weatherCondition ??
+    (params.cloudCoverPct >= 75 ? "CLOUDY" : params.cloudCoverPct >= 40 ? "PARTLY_CLOUDY" : "CLEAR");
+  const isDay = params.rawSolarT >= 0 && params.rawSolarT <= 1;
+
+  // Crisp monochrome weather silhouette in upper-left sky (x=6..36, y=3..28)
+  const drawCloud = (cx: number, cy: number, lum: number) => {
+    canvas.fillCircle(cx - 5.5, cy + 1.5, 3.6, lum);
+    canvas.fillCircle(cx, cy - 0.5, 4.8, lum);
+    canvas.fillCircle(cx + 5.8, cy + 1.4, 3.4, lum);
+    canvas.fillRect(cx - 5.5, cy + 1.2, 11.5, 3.8, lum);
+  };
+
+  if (cond === "STORM") {
+    drawCloud(19, 10, 210);
+    // Crisp lightning bolt under cloud
+    canvas.drawSegment(20, 15, 16.5, 20.5, 1.8, 255);
+    canvas.drawSegment(16.5, 20.5, 21.5, 20.5, 1.6, 255);
+    canvas.drawSegment(21.5, 20.5, 17.5, 26.5, 1.8, 255);
+  } else if (cond === "RAIN" || cond === "DRIZZLE") {
+    drawCloud(19, 10, 196);
+    const dropLum = cond === "RAIN" ? 255 : 196;
+    canvas.drawSegment(14, 17, 12.2, 22, 1.5, dropLum);
+    canvas.drawSegment(19.5, 17, 17.7, 22.5, 1.5, dropLum);
+    if (cond === "RAIN") {
+      canvas.drawSegment(25, 17, 23.2, 22, 1.5, dropLum);
+    }
+  } else if (cond === "SNOW") {
+    drawCloud(19, 10, 196);
+    canvas.fillCircle(14, 19, 1.6, 255);
+    canvas.fillCircle(19.5, 21.5, 1.6, 255);
+    canvas.fillCircle(25, 19, 1.6, 255);
+  } else if (cond === "FOG") {
+    canvas.drawSegment(9, 9, 27, 9, 1.6, 172);
+    canvas.drawSegment(12, 14, 30, 14, 1.6, 148);
+    canvas.drawSegment(8, 19, 24, 19, 1.6, 128);
+  } else if (cond === "CLOUDY") {
+    drawCloud(19, 11, 184);
+  } else if (cond === "PARTLY_CLOUDY") {
+    if (isDay) {
+      canvas.fillCircle(13, 9, 3.2, 240);
+    }
+    drawCloud(21, 12, 168);
+  } else if (isDay) {
+    // CLEAR daytime: crisp mini sun badge with 4 cardinal rays
+    canvas.fillCircle(16, 11, 3.2, 248);
+    canvas.drawSegment(16, 4.5, 16, 6.2, 1.2, 196);
+    canvas.drawSegment(16, 15.8, 16, 17.5, 1.2, 196);
+    canvas.drawSegment(9.5, 11, 11.2, 11, 1.2, 196);
+    canvas.drawSegment(20.8, 11, 22.5, 11, 1.2, 196);
   }
 
   // Horizon dashed baseline
@@ -496,32 +551,24 @@ export function renderSolarArcPngBase64(params: SolarArcDrawParams): string {
   for (let i = 0; i < segs; i++) {
     const a = pt(i / segs);
     const b = pt((i + 1) / segs);
-    canvas.drawSegment(a.x, a.y, b.x, b.y, 1.4, 112);
+    canvas.drawSegment(a.x, a.y, b.x, b.y, 1.4, 118);
   }
 
-  // Highlighted Deep Work Peak band
-  const tStart = Math.max(0, Math.min(1, params.tMorningEnd));
-  const tEnd = Math.max(tStart, Math.min(1, params.tPeakEnd));
-  if (tEnd > tStart + 0.02) {
-    const peakSegs = 20;
-    for (let i = 0; i < peakSegs; i++) {
-      const a = pt(tStart + ((tEnd - tStart) * i) / peakSegs);
-      const b = pt(tStart + ((tEnd - tStart) * (i + 1)) / peakSegs);
-      canvas.drawSegment(a.x, a.y, b.x, b.y, 3.1, 212);
+  // Elapsed daylight segment highlight during daytime
+  if (isDay && params.rawSolarT > 0.03) {
+    const litSegs = Math.max(4, Math.round(params.rawSolarT * 28));
+    for (let i = 0; i < litSegs; i++) {
+      const a = pt((params.rawSolarT * i) / litSegs);
+      const b = pt((params.rawSolarT * (i + 1)) / litSegs);
+      canvas.drawSegment(a.x, a.y, b.x, b.y, 2.6, 208);
     }
   }
-
-  // Caffeine cutoff vertical tick across the solar arc
-  const cafPt = pt(params.tCaffeine);
-  canvas.drawSegment(cafPt.x, cafPt.y - 5.5, cafPt.x, cafPt.y + 5.5, 1.8, 255);
-  canvas.fillCircle(cafPt.x, cafPt.y - 6.5, 1.2, 230);
 
   // Sunrise & sunset endpoint pips on horizon
   canvas.fillCircle(leftX, horizonY, 2.2, 196);
   canvas.fillCircle(rightX, horizonY, 2.2, 196);
 
-  // Live Sun Orb (daytime) or Crescent Moon (pre-dawn / post-sunset)
-  const isDay = params.rawSolarT >= 0 && params.rawSolarT <= 1;
+  // Live Sun Orb (daytime) or Crescent Moon (pre-dawn LEFT / post-sunset RIGHT)
   if (isDay) {
     const sun = pt(params.rawSolarT);
     canvas.fillCircle(sun.x, sun.y, 7.2, 108);
@@ -532,9 +579,9 @@ export function renderSolarArcPngBase64(params: SolarArcDrawParams): string {
     const moonY = 55;
     canvas.fillCircle(moonX, moonY, 5.0, 236);
     canvas.eraseCircle(moonX + 2.4, moonY - 1.2, 4.1);
-    // Two subtle star points in upper night sky
-    canvas.fillCircle(24, 14, 1.1, 160);
-    canvas.fillCircle(78, 17, 1.1, 140);
+    // Subtle star points in upper right night sky
+    canvas.fillCircle(78, 12, 1.2, 168);
+    canvas.fillCircle(86, 18, 1.0, 140);
   }
 
   return canvas.toPngBase64();

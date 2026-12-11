@@ -65,6 +65,30 @@ export function getRemainingMs(state: FocusTimerState, nowMs: number): number {
   return getActiveSessionTotalMs(state);
 }
 
+/** Wall-clock epoch ms when the active (or prospective idle) focus/break session will finish. */
+export function getProjectedEndMs(state: FocusTimerState, nowMs: number): number {
+  return nowMs + getRemainingMs(state, nowMs);
+}
+
+/**
+ * Humidity-linked daily hydration target: adds +1 cup when live humidity < 40% (dry air).
+ */
+export function getEffectiveWaterGoal(
+  baseGoalCups: number,
+  humidityPct: number | null | undefined
+): { effectiveGoal: number; dryBonus: boolean } {
+  const safeBase = Math.max(1, Math.round(baseGoalCups));
+  const dryBonus =
+    humidityPct !== null &&
+    humidityPct !== undefined &&
+    Number.isFinite(humidityPct) &&
+    humidityPct < 40;
+  return {
+    effectiveGoal: dryBonus ? safeBase + 1 : safeBase,
+    dryBonus,
+  };
+}
+
 export function formatCountdownMMSS(ms: number): string {
   const totalSeconds = Math.ceil(Math.max(0, ms) / 1000);
   const minutes = Math.floor(totalSeconds / 60);
@@ -320,6 +344,7 @@ export function emptyCheckInEntry(): DailyCheckInEntry {
     waterCups: 0,
     caffeineCups: 0,
     caffeineAfterCutoffCups: 0,
+    breatheCountToday: 0,
   };
 }
 
@@ -377,6 +402,27 @@ export function getTodayEntry(store: DailyCheckInStore, todayKey: string): Daily
     waterCups: Math.max(0, Math.floor(existing.waterCups ?? 0)),
     caffeineCups: Math.max(0, Math.floor(existing.caffeineCups ?? 0)),
     caffeineAfterCutoffCups: Math.max(0, Math.floor(existing.caffeineAfterCutoffCups ?? 0)),
+    breatheCountToday: Math.max(0, Math.floor(existing.breatheCountToday ?? 0)),
+  };
+}
+
+/** Increment persisted daily 60s breathing completion count. */
+export function incrementBreatheCount(
+  store: DailyCheckInStore,
+  todayKey: string
+): DailyCheckInStore {
+  const prev = getTodayEntry(store, todayKey);
+  const nextCount = Math.min(99, (prev.breatheCountToday ?? 0) + 1);
+  const nextDays: Record<string, DailyCheckInEntry> = {
+    ...store.days,
+    [todayKey]: {
+      ...prev,
+      breatheCountToday: nextCount,
+    },
+  };
+  return {
+    days: pruneOldCheckInDays(nextDays, todayKey, 120),
+    streak: computeConsecutiveStreak(nextDays, todayKey),
   };
 }
 

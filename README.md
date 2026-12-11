@@ -1,10 +1,20 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.6.1
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.7.0
 
-Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track daily rhythm HUD & Official Dashboard Widget for **Even Realities G2**.
+Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track everyday weather, body-comfort & daily rhythm HUD + Official Dashboard Widget for **Even Realities G2**.
 
-Worldwide, zero-setup, **8-language** (`en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`) daily rhythm companion with **no API keys** and a **zero-backend main app**.
+Worldwide, zero-setup, **8-language** (`en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`) everyday companion with **no API keys** and a **zero-backend main app**.
 
-## What's New in `v0.6.1`
+## What's New in `v0.7.0`
+- **Everyday Weather & Body-Comfort + Routine Integration (Zero Jargon, All 8 Languages)**:
+  - Upgraded both the 4-page G2 main app and the live Official Dashboard Widget (`352×288` Card & `576×288` Expanded) with practical everyday indicators from free zero-key Open-Meteo APIs: temperature, feels-like, weather condition, precipitation probability / umbrella cue, humidity comfort tier (`<40%` Dry / `40–65%` Comfort / `>65%` Humid), barometric pressure wellness with explicit pressure-change labels, Japan-safe air quality verdict (taking the stricter of PM2.5 `35 µg/m³` caution anchor and US AQI so elevated particulate levels are never understated), UV, wind, and sunrise/sunset.
+  - Eliminated technical jargon (`AQI`, `PM2.5`, `ug/m3`, bare `3/6h`) across all 8 languages on both the G2 HUD and Dashboard Widget while preserving cultural time units and full European diacritics.
+- **Dense, Glanceable 4-Page G2 Layout (Eliminated Dead Whitespace)**:
+  - **Page 1/4 Overview & 12h Detail**: Crisp weather + daylight + pressure canvas alongside full-height weather/comfort/baro/air/action-tip text; tap to open the **12-hour temperature, precipitation & pressure chart** with 3-hour forecast rows.
+  - **Page 2/4 Focus Timer**: Added live projected finish clock, today's session target & streak, and environment-linked wellness cues (pressure drop, dry air, elevated haze).
+  - **Page 3/4 60s Breathing**: Removed empty blank lines, added phase-matched breathing coaching tips and persisted daily breathing completion count while preserving the 3-PNGs-per-14s-cycle BLE dedup and single-source countdown.
+  - **Page 4/4 Daily Log**: Added **humidity-linked hydration goals** (`+1` cup automatically when live humidity `< 40%`), reflected in both the virtual list and left progress canvas alongside daily breathing count.
+
+## Previous Highlights (`v0.6.1`)
 - **Automatic Device-Language & Locale Widget Localization (All 8 Languages)**:
   - Removed hardcoded English/Tokyo defaults from `public/widget/manifest.json` (`defaultData.config: { lang: "auto", city: "auto" }`) and tightened Widget polling interval from `300s` to `120s` for faster sync after main-app language or city updates.
   - Upgraded the stateless Cloudflare Worker proxy (`worker/src/index.ts`, `worker/src/widgetPayload.ts`) with a strict 5-step language resolution priority (`?lang=` explicit query → EvenHub headers → RFC 4647 `Accept-Language` q-value parser → Cloudflare `request.cf.country` fallback → `"en"`), `request.cf` auto-location when unconfigured, split `caches.default` vs client `Cache-Control: private` + `Vary` anti-poisoning headers, and non-PII Cloudflare Workers observability logs.

@@ -54,12 +54,27 @@ export interface ForecastPayload {
   cloudCoverPct: number;
   uvIndex: number;
   surfacePressureHpa: number | null;
+  temperatureC?: number | null;
+  apparentTemperatureC?: number | null;
+  humidityPct?: number | null;
+  weatherCode?: number | null;
+  windSpeedKmh?: number | null;
+  precipitationProbPct?: number | null;
   hourlyTimeSec: number[];
   hourlyPressureHpa: Array<number | null>;
   hourlyCloudCoverPct: Array<number | null>;
   hourlyUvIndex: Array<number | null>;
+  hourlyTemperatureC?: Array<number | null>;
+  hourlyHumidityPct?: Array<number | null>;
+  hourlyPrecipProbPct?: Array<number | null>;
+  hourlyWeatherCode?: Array<number | null>;
+  hourlyWindSpeedKmh?: Array<number | null>;
   dailySunriseSec: number[];
   dailySunsetSec: number[];
+  dailyTempMaxC?: Array<number | null>;
+  dailyTempMinC?: Array<number | null>;
+  dailyUvIndexMax?: Array<number | null>;
+  dailyPrecipProbMaxPct?: Array<number | null>;
 }
 
 export interface AirQualityPayload {
@@ -135,10 +150,60 @@ export type AqiTier =
   | "HAZARDOUS"
   | "UNAVAILABLE";
 
+export type AirQualityVerdict = "CLEAN" | "FAIR" | "ELEVATED" | "HIGH" | "UNAVAILABLE";
+
+export type WeatherConditionKind =
+  | "CLEAR"
+  | "PARTLY_CLOUDY"
+  | "CLOUDY"
+  | "FOG"
+  | "DRIZZLE"
+  | "RAIN"
+  | "SNOW"
+  | "STORM"
+  | "UNKNOWN";
+
+export type HumidityComfortTier = "DRY" | "COMFORT" | "HUMID" | "UNAVAILABLE";
+export type UvTier = "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH" | "UNAVAILABLE";
+export type WindTier = "CALM" | "BREEZY" | "WINDY" | "STRONG" | "UNAVAILABLE";
+
+export interface HourlyForecastPoint {
+  timeSec: number;
+  offsetHours: number;
+  tempC: number | null;
+  precipProbPct: number | null;
+  weatherCode: number | null;
+  condition: WeatherConditionKind;
+  pressureHpa: number | null;
+}
+
+export interface EverydayWeatherSnapshot {
+  tempC: number | null;
+  feelsLikeC: number | null;
+  weatherCode: number | null;
+  condition: WeatherConditionKind;
+  precipProbNowPct: number | null;
+  precipProbMax12hPct: number | null;
+  firstRainHourSec: number | null;
+  umbrellaNeeded: boolean;
+  humidityPct: number | null;
+  humidityTier: HumidityComfortTier;
+  isDryAir: boolean;
+  uvIndex: number | null;
+  uvTier: UvTier;
+  windSpeedKmh: number | null;
+  windTier: WindTier;
+  todayMaxC: number | null;
+  todayMinC: number | null;
+  utcOffsetSeconds: number;
+  hourly12h: HourlyForecastPoint[];
+}
+
 export interface AirQualitySnapshot {
   usAqi: number | null;
   pm25: number | null;
   tier: AqiTier;
+  verdict: AirQualityVerdict;
   tierLabel: string;
   cue: string;
 }
@@ -176,6 +241,7 @@ export interface DailyCheckInEntry {
   waterCups: number;
   caffeineCups: number;
   caffeineAfterCutoffCups: number;
+  breatheCountToday?: number;
 }
 
 export interface DailyCheckInStore {

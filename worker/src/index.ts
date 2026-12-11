@@ -15,8 +15,8 @@ import {
   type WidgetLocationSource,
 } from "./widgetPayload";
 
-const WORKER_VERSION = "0.6.1";
-const CACHE_KEY_VERSION = "0.6.1p2";
+const WORKER_VERSION = "0.7.0";
+const CACHE_KEY_VERSION = "0.7.0";
 const OPEN_METEO_FORECAST_ORIGIN = "https://api.open-meteo.com";
 const OPEN_METEO_AIR_ORIGIN = "https://air-quality-api.open-meteo.com";
 const UPSTREAM_TIMEOUT_MS = 6_000;
@@ -595,9 +595,12 @@ export default {
     const forecastQs = new URLSearchParams({
       latitude: params.lat.toFixed(1),
       longitude: params.lon.toFixed(1),
-      current: "cloud_cover,uv_index,surface_pressure",
-      hourly: "surface_pressure",
-      daily: "sunrise,sunset",
+      current:
+        "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,surface_pressure,wind_speed_10m,uv_index,precipitation_probability",
+      hourly:
+        "temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,surface_pressure,uv_index,cloud_cover,wind_speed_10m",
+      daily:
+        "sunrise,sunset,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_probability_max",
       past_days: "1",
       forecast_days: "2",
       timezone: params.tzParam,

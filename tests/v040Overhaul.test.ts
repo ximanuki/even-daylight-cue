@@ -357,20 +357,23 @@ describe("v0.4.0 Q2 Option A: Zero-Lag Breathing BLE Sync & Single-Source Counte
       expect(brSub).not.toContain("1/4");
       expect(brSub).not.toContain("2/4");
       expect(brText).toMatch(/残り 0[01]:\d{2}/);
-      expect(brText).toContain("サイクル");
+      expect(brText).toContain("/4周");
 
       if (sec === 0) {
         expect(brSub).toContain("4秒");
         expect(brSub).toMatch(/吸う|吸って/);
-        expect(brText).toContain("残り 01:00 · サイクル 1/4");
+        expect(brText).toContain("吸う (4秒) · 1/4周");
+        expect(brText).toContain("残り 01:00");
       } else if (sec === 4) {
         expect(brSub).toContain("4秒");
         expect(brSub).toMatch(/止める|止めて/);
-        expect(brText).toContain("残り 00:56 · サイクル 1/4");
+        expect(brText).toContain("止める (4秒) · 1/4周");
+        expect(brText).toContain("残り 00:56");
       } else if (sec === 8) {
         expect(brSub).toContain("6秒");
         expect(brSub).toMatch(/吐く|吐いて/);
-        expect(brText).toContain("残り 00:52 · サイクル 1/4");
+        expect(brText).toContain("吐く (6秒) · 1/4周");
+        expect(brText).toContain("残り 00:52");
       }
 
       // Stub produceBytes since Vitest runs in Node without Canvas
@@ -409,7 +412,8 @@ describe("v0.4.0 Q2 Option A: Zero-Lag Breathing BLE Sync & Single-Source Counte
     const brText = frame.textBoxes.find((b) => b.containerName === "br_text")?.content ?? "";
     expect(brSub).toBe("→ Exhale 6s");
     expect(brText).toContain("← In 4s · ◎ Hold 4s · [→ Out 6s]");
-    expect(brText).toContain("Left 00:52 · Cycle 1/4");
+    expect(brText).toContain("Out (6s) · Cycle 1/4");
+    expect(brText).toContain("Left 00:52");
   });
 });
 
