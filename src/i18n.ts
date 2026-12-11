@@ -397,6 +397,8 @@ export interface I18nStrings {
   hudAirBadge: Record<AirQualityVerdict, string>;
   hudSubNightLine: (riseClock: string) => string;
   hudSubDayLine: (setClock: string, dur: string) => string;
+  hudActionRainContext: (hh: string | null) => string;
+  hudActionAirIndoorCue: string;
 }
 
 const EN: I18nStrings = {
@@ -807,7 +809,7 @@ const EN: I18nStrings = {
   hudHeroRainPctOnly: (pct) => (pct !== null ? `Rain ${pct}%` : "Rain likely"),
   hudUmbrellaPill: "Umbrella",
   hudAirShortVerdict: {
-    CLEAN: "Good",
+    CLEAN: "Clean",
     FAIR: "Fair",
     ELEVATED: "Elevated",
     HIGH: "High",
@@ -822,6 +824,8 @@ const EN: I18nStrings = {
   },
   hudSubNightLine: (riseClock) => `Rise ${riseClock} · Wind down`,
   hudSubDayLine: (setClock, dur) => `Sunset ${setClock} · ${dur}`,
+  hudActionRainContext: (hh) => (hh ? `Rain expected around ${hh}:00` : "Showers expected ahead"),
+  hudActionAirIndoorCue: "Keep windows closed & pace indoors",
 };
 
 const JA: I18nStrings = {
@@ -1166,7 +1170,7 @@ const JA: I18nStrings = {
     UNAVAILABLE: "同期中",
   },
   uvTierLabel: { LOW: "弱", MODERATE: "中", HIGH: "強", VERY_HIGH: "極強", UNAVAILABLE: "--" },
-  windTierLabel: { CALM: "風弱", BREEZY: "やや強", WINDY: "風強", STRONG: "強風", UNAVAILABLE: "--" },
+  windTierLabel: { CALM: "風弱", BREEZY: "風やや強", WINDY: "風強", STRONG: "強風", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `体感 ${t}`,
   hudRainShort: (pct, umb) =>
     pct === null
@@ -1234,10 +1238,10 @@ const JA: I18nStrings = {
   hudHeroRainPctOnly: (pct) => (pct !== null ? `降水 ${pct}%` : "雨予報"),
   hudUmbrellaPill: "傘必携",
   hudAirShortVerdict: {
-    CLEAN: "良好",
-    FAIR: "普通",
-    ELEVATED: "注意",
-    HIGH: "悪化",
+    CLEAN: "きれい",
+    FAIR: "ふつう",
+    ELEVATED: "多め",
+    HIGH: "注意",
     UNAVAILABLE: "--",
   },
   hudAirBadge: {
@@ -1249,6 +1253,8 @@ const JA: I18nStrings = {
   },
   hudSubNightLine: (riseClock) => `日の出 ${riseClock} · 照明を落とす`,
   hudSubDayLine: (setClock, dur) => `日没 ${setClock} · あと${dur}`,
+  hudActionRainContext: (hh) => (hh ? `${Number(hh)}時ごろ雨の予報` : "このあと雨の予報"),
+  hudActionAirIndoorCue: "窓を閉めて室内で穏やかに過ごす",
 };
 
 const ZH: I18nStrings = {
@@ -1601,7 +1607,7 @@ const ZH: I18nStrings = {
       : umb
         ? `降水 ${pct}% (带伞)`
         : `降水 ${pct}% (免伞)`,
-  hudHumidityLine: (pct, tier) => `湿度 ${pct}%(${tier})`,
+  hudHumidityLine: (pct, tier) => `湿度 ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `紫外线${uv} · ${wind}`,
   hudAirLabel: "空气",
   hudAirLine: (v) =>
@@ -1659,10 +1665,10 @@ const ZH: I18nStrings = {
   hudHeroRainPctOnly: (pct) => (pct !== null ? `降水 ${pct}%` : "预计有雨"),
   hudUmbrellaPill: "请带伞",
   hudAirShortVerdict: {
-    CLEAN: "良好",
+    CLEAN: "清新",
     FAIR: "一般",
-    ELEVATED: "注意",
-    HIGH: "较差",
+    ELEVATED: "偏多",
+    HIGH: "注意",
     UNAVAILABLE: "--",
   },
   hudAirBadge: {
@@ -1674,6 +1680,8 @@ const ZH: I18nStrings = {
   },
   hudSubNightLine: (riseClock) => `日出 ${riseClock} · 调暗灯光`,
   hudSubDayLine: (setClock, dur) => `日落 ${setClock} · 余 ${dur}`,
+  hudActionRainContext: (hh) => (hh ? `预计${Number(hh)}时前后有雨` : "稍后预计有雨"),
+  hudActionAirIndoorCue: "关窗保持室内舒适节奏",
 };
 
 const KO: I18nStrings = {
@@ -2016,7 +2024,7 @@ const KO: I18nStrings = {
     UNAVAILABLE: "동기화 중",
   },
   uvTierLabel: { LOW: "약함", MODERATE: "보통", HIGH: "강함", VERY_HIGH: "매우강", UNAVAILABLE: "--" },
-  windTierLabel: { CALM: "바람약", BREEZY: "보통", WINDY: "바람강", STRONG: "강풍", UNAVAILABLE: "--" },
+  windTierLabel: { CALM: "바람약", BREEZY: "바람보통", WINDY: "바람강", STRONG: "강풍", UNAVAILABLE: "--" },
   hudFeelsShort: (t) => `체감 ${t}`,
   hudRainShort: (pct, umb) =>
     pct === null
@@ -2026,7 +2034,7 @@ const KO: I18nStrings = {
       : umb
         ? `강수 ${pct}% (우산)`
         : `강수 ${pct}% (비 없음)`,
-  hudHumidityLine: (pct, tier) => `습도 ${pct}%(${tier})`,
+  hudHumidityLine: (pct, tier) => `습도 ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `자외선 ${uv} · ${wind}`,
   hudAirLabel: "공기",
   hudAirLine: (v) =>
@@ -2060,7 +2068,7 @@ const KO: I18nStrings = {
   hudFocusEnvAirHigh: "외기 나쁨 · 실내에서 무리 없이 집중",
   hudFocusEnvCalmCue: "어깨 힘을 빼고 편안하게 집중하세요",
   hudBreathePhaseLine: (name, sec, cur, total) => `${name} (${sec}) · ${cur}/${total}회`,
-  hudBreatheLeftOnly: (mmss) => `남은 ${mmss}`,
+  hudBreatheLeftOnly: (mmss) => `${mmss} 남음`,
   hudBreatheTipIdle: "잠시 멈춰 호흡을 가다듬어 보세요",
   hudBreatheTipInhale: "코로 천천히 숨을 들이마세요",
   hudBreatheTipHold: "어깨 힘을 빼고 고요히 머무세요",
@@ -2099,6 +2107,8 @@ const KO: I18nStrings = {
   },
   hudSubNightLine: (riseClock) => `일출 ${riseClock} · 취침 준비`,
   hudSubDayLine: (setClock, dur) => `일몰 ${setClock} · ${dur}`,
+  hudActionRainContext: (hh) => (hh ? `${Number(hh)}시경 비 예보` : "곧 비 예보 있음"),
+  hudActionAirIndoorCue: "창문을 닫고 실내에서 여유롭게",
 };
 
 const DE: I18nStrings = {
@@ -2266,7 +2276,7 @@ const DE: I18nStrings = {
   hudCachedTag: "[CACHE]",
   hudSolarSyncing: "Sonnendaten laden...",
   hudArcCafLabel: (c) => `Bis ${c}`,
-  hudDialDrop: "ABFL",
+  hudDialDrop: "SINKT",
   hudDialRun: "FOKUS",
   hudDialCue: "INFO",
   hudFooterP1: "[Scroll] S. [Tap] 12h [Hold] Sync [2x] Exit",
@@ -2281,7 +2291,7 @@ const DE: I18nStrings = {
   hudFooterBreathePaused: "[Tap] Weiter [Hold] Reset [Scroll] S. [2x] Exit",
   hudFooterP3: "[Scroll] Wahl [Tap] Log [Hold] Undo [2x] Exit",
   hudFooterCard: "[Tap/2x] Zurück [Hold] Fokus [Scroll] S.",
-  hudFooterEyeRest: "[Tap/2x] Weiter · 6m fernsehen",
+  hudFooterEyeRest: "[Tap/2x] Weiter · 6m weit blicken",
   hudPhase: {
     MORNING_LIGHT: "MORGENLICHT",
     DEEP_WORK_PEAK: "FOKUS-HOCH",
@@ -2298,7 +2308,7 @@ const DE: I18nStrings = {
   hudPreDawnCueLine1: "Morgenlicht nach Aufgang",
   hudPreDawnCueLine2: (riseClock, min) => `Aufgang ${riseClock} | ~${min}m`,
   hudRiseShort: "Aufg",
-  hudSetShort: "Untg",
+  hudSetShort: "Unterg.",
   hudCafShort: "Koffein",
   hudCafPast: "Jetzt meiden",
   hudCafIn: (d) => `in ${d}`,
@@ -2383,7 +2393,7 @@ const DE: I18nStrings = {
   listRowCaffeine: (d, clk) =>
     `${d ? "[x]" : "[ ]"} ${clk ? `Kein Koffein ab ${clk}` : "Spät kein Koffein"}`,
   listRowFocus: (d) => `${d ? "[x]" : "[ ]"} 1 Fokus-Einheit`,
-  listRowWater: (c, g, dry) => (dry ? `Wasser ${c}/${g} [+1·Tr.]` : `Wasser ${c}/${g} [+1]`),
+  listRowWater: (c, g, dry) => (dry ? `Wasser ${c}/${g} [+1·Trock.]` : `Wasser ${c}/${g} [+1]`),
   listRowCoffee: (c, isPast, afterCups) =>
     afterCups > 0
       ? `Kaffee ${c} [+1 · spät]`
@@ -2412,7 +2422,7 @@ const DE: I18nStrings = {
   widgetLblCloud: "Wolken",
   widgetLblBaro: "Druck",
   widgetLblRise: "Aufg",
-  widgetLblSet: "Untg",
+  widgetLblSet: "Unterg.",
   widgetFoot: "Open-Meteo",
   weatherCondition: {
     CLEAR: "Klar",
@@ -2451,7 +2461,7 @@ const DE: I18nStrings = {
       : umb
         ? `Regen ${pct}% (Schirm)`
         : `Regen ${pct}% (o. Schirm)`,
-  hudHumidityLine: (pct, tier) => `Feucht. ${pct}%(${tier})`,
+  hudHumidityLine: (pct, tier) => `Feucht. ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
   hudAirLabel: "Luft",
   hudAirLine: (v) =>
@@ -2495,20 +2505,20 @@ const DE: I18nStrings = {
   hudBreatheTodayCount: (n) => `Heute geatmet: ${n}x fertig`,
   hudBreatheShortCount: (n) => `Atem ${n}x`,
   hudDryWaterBonusHint: "Trockene Luft (<40%) - Tagesziel heute +1 Glas.",
-  hudDryBadgeShort: "Tr.+1",
+  hudDryBadgeShort: "Trock.+1",
   companionForecast12hTitle: "12h Prognose",
   companionHiLoRainLabel: "Max/Min & Regen",
   companionHumidityLabel: "Feuchte & Komfort",
   companionUvWindLabel: "UV & Wind",
   hudArcHumidity: (pct, tier) =>
     tier === "HUMID" ? `Schwül ${pct}%` : tier === "DRY" ? `Trocken ${pct}%` : `Feuchte ${pct}%`,
-  hudArcCountdown: (isNight, dur) => (isNight ? `Aufg. ${dur}` : `Unt. ${dur}`),
+  hudArcCountdown: (isNight, dur) => (isNight ? `Aufg. ${dur}` : `Unterg. ${dur}`),
   hudHeroEyebrow: (cond, hi, lo) => (hi !== null && lo !== null ? `${cond} · ${hi}° / ${lo}°` : cond),
   hudHeroRainCalm: (pct) => (pct !== null ? `Regen ${pct}% · Kein Schirm` : "Regen --"),
   hudHeroRainPctOnly: (pct) => (pct !== null ? `Regen ${pct}%` : "Regen"),
   hudUmbrellaPill: "Schirm",
   hudAirShortVerdict: {
-    CLEAN: "Gut",
+    CLEAN: "Sauber",
     FAIR: "Mäßig",
     ELEVATED: "Erhöht",
     HIGH: "Hoch",
@@ -2517,12 +2527,14 @@ const DE: I18nStrings = {
   hudAirBadge: {
     CLEAN: "Frisch",
     FAIR: "Normal",
-    ELEVATED: "Maske Rat",
+    ELEVATED: "Maske empf.",
     HIGH: "Maske",
     UNAVAILABLE: "--",
   },
   hudSubNightLine: (riseClock) => `Aufg. ${riseClock} · Licht dimmen`,
   hudSubDayLine: (setClock, dur) => `Unterg. ${setClock} · ${dur}`,
+  hudActionRainContext: (hh) => (hh ? `Regen gegen ${hh}:00 erwartet` : "Regen in den nächsten Std."),
+  hudActionAirIndoorCue: "Fenster schließen & ruhig bleiben",
 };
 
 const FR: I18nStrings = {
@@ -2875,7 +2887,7 @@ const FR: I18nStrings = {
       : umb
         ? `Pluie ${pct}% (Parap.)`
         : `Pluie ${pct}% (Sans par.)`,
-  hudHumidityLine: (pct, tier) => `Hum. ${pct}%(${tier === "Confort" ? "Conf." : tier})`,
+  hudHumidityLine: (pct, tier) => `Hum. ${pct}% (${tier === "Confort" ? "Conf." : tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
   hudAirLabel: "Air",
   hudAirLine: (v) =>
@@ -2932,7 +2944,7 @@ const FR: I18nStrings = {
   hudHeroRainPctOnly: (pct) => (pct !== null ? `Pluie ${pct}%` : "Pluie"),
   hudUmbrellaPill: "Parapluie",
   hudAirShortVerdict: {
-    CLEAN: "Bon",
+    CLEAN: "Propre",
     FAIR: "Correct",
     ELEVATED: "Élevé",
     HIGH: "Fort",
@@ -2947,6 +2959,8 @@ const FR: I18nStrings = {
   },
   hudSubNightLine: (riseClock) => `Lever ${riseClock} · Lumière douce`,
   hudSubDayLine: (setClock, dur) => `Coucher ${setClock} · ${dur}`,
+  hudActionRainContext: (hh) => (hh ? `Pluie attendue vers ${hh}h` : "Averses attendues"),
+  hudActionAirIndoorCue: "Gardez fenêtres fermées au calme",
 };
 
 const ES: I18nStrings = {
@@ -3356,8 +3370,8 @@ const ES: I18nStrings = {
   hudHeroRainPctOnly: (pct) => (pct !== null ? `Lluvia ${pct}%` : "Lluvia"),
   hudUmbrellaPill: "Paraguas",
   hudAirShortVerdict: {
-    CLEAN: "Bueno",
-    FAIR: "Normal",
+    CLEAN: "Limpio",
+    FAIR: "Aceptable",
     ELEVATED: "Alto",
     HIGH: "Malo",
     UNAVAILABLE: "--",
@@ -3371,6 +3385,8 @@ const ES: I18nStrings = {
   },
   hudSubNightLine: (riseClock) => `Alba ${riseClock} · Baja las luces`,
   hudSubDayLine: (setClock, dur) => `Ocaso ${setClock} · ${dur}`,
+  hudActionRainContext: (hh) => (hh ? `Lluvia prevista sobre ${hh}:00` : "Lluvia en las próximas horas"),
+  hudActionAirIndoorCue: "Cierra ventanas y quédate en calma",
 };
 
 const IT: I18nStrings = {
@@ -3551,7 +3567,7 @@ const IT: I18nStrings = {
   hudFooterBreatheIdle: "[Tap] Avvia [Hold] Reset [Scroll] P. [2x] Esci",
   hudFooterBreatheRunning: "[Tap] Pausa [Hold] Reset [Scroll] P. [2x] Esci",
   hudFooterBreathePaused: "[Tap] Ripr. [Hold] Reset [Scroll] P. [2x] Esci",
-  hudFooterP3: "[Scroll] Muovi [Tap] Log [Hold] Annull [2x] Esci",
+  hudFooterP3: "[Scroll] Muovi [Tap] Log [Hold] Annulla [2x] Esci",
   hudFooterCard: "[Tap/2x] Indietro [Hold] Focus [Scroll] P.",
   hudFooterEyeRest: "[Tap/2x] Chiudi · Guarda 6m",
   hudPhase: {
@@ -3723,7 +3739,7 @@ const IT: I18nStrings = {
       : umb
         ? `Pioggia ${pct}% (Omb.)`
         : `Pioggia ${pct}% (No omb.)`,
-  hudHumidityLine: (pct, tier) => `Umid. ${pct}%(${tier})`,
+  hudHumidityLine: (pct, tier) => `Umid. ${pct}% (${tier})`,
   hudUvWindShort: (uv, wind) => `UV ${uv} · ${wind}`,
   hudAirLabel: "Aria",
   hudAirLine: (v) =>
@@ -3780,10 +3796,10 @@ const IT: I18nStrings = {
   hudHeroRainPctOnly: (pct) => (pct !== null ? `Pioggia ${pct}%` : "Pioggia"),
   hudUmbrellaPill: "Ombrello",
   hudAirShortVerdict: {
-    CLEAN: "Buona",
+    CLEAN: "Pulita",
     FAIR: "Discreta",
     ELEVATED: "Alta",
-    HIGH: "Scarsa",
+    HIGH: "Allerta",
     UNAVAILABLE: "--",
   },
   hudAirBadge: {
@@ -3795,6 +3811,8 @@ const IT: I18nStrings = {
   },
   hudSubNightLine: (riseClock) => `Alba ${riseClock} · Abbassa luci`,
   hudSubDayLine: (setClock, dur) => `Tram. ${setClock} · ${dur}`,
+  hudActionRainContext: (hh) => (hh ? `Pioggia attesa alle ${hh}:00` : "Pioggia nelle prossime ore"),
+  hudActionAirIndoorCue: "Tieni chiuse le finestre al riparo",
 };
 
 const DICTIONARY: Record<LanguageCode, I18nStrings> = {

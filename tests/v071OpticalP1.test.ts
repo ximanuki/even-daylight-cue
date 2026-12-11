@@ -564,4 +564,247 @@ describe("v0.7.1 — Restored v0.5.1 Borderless Dual-Canvas Refined Optical Hair
     await flush();
     expect(uploaded.map((u) => u.name)).toEqual(["p1_arc", "p1_hero", "p1_baro_pill"]);
   });
+
+  it("Pass 2 (P1-1, P1-2, P1-3, P2-1..P2-6): enforces cross-surface air parity, zero umbrella cue duplication, DROP_ALERT priority, clean DE/JA/KO/IT/ES copy, and all LVGL width budgets across all 8 languages", () => {
+    const loc = presetToLocation(findCityPreset("tokyo"));
+    const dayMs = Date.UTC(2026, 11, 11, 4, 30, 0); // 13:30 JST daytime
+    const nowSec = Math.floor(dayMs / 1000);
+
+    const umbrellaWordRe = /umbrella|schirm|parapluie|paraguas|ombrello|傘|伞|우산/i;
+    const maskWordRe = /mask|マスク|口罩|마스크|masque|mascarilla|mascherina/i;
+
+    for (const lang of SUPPORTED_LANGUAGES as readonly LanguageCode[]) {
+      const t = getStrings(lang);
+
+      // P1-1: 1:1 base-word parity between hudAirShortVerdict (G2 P1) and airVerdict (12h Detail / Summary Card / Mobile)
+      const verdicts = ["CLEAN", "FAIR", "ELEVATED", "HIGH", "UNAVAILABLE"] as const;
+      const seenBaseWords = new Set<string>();
+      for (const v of verdicts) {
+        const baseFromFull = t.airVerdict[v].replace(/\s*\([^)]*\)\s*$/, "").trim();
+        expect(
+          t.hudAirShortVerdict[v],
+          `Cross-surface air label mismatch (${lang}/${v}): hudAirShortVerdict="${t.hudAirShortVerdict[v]}" vs airVerdict base="${baseFromFull}"`
+        ).toBe(baseFromFull);
+        if (v !== "UNAVAILABLE") {
+          expect(seenBaseWords.has(t.hudAirShortVerdict[v]), `Duplicate tier word (${lang}/${v})`).toBe(false);
+          seenBaseWords.add(t.hudAirShortVerdict[v]);
+        }
+      }
+
+      // P1-2A: Rain + DROP_ALERT -> p1_baro_pill Row 3 prioritizes barometric drop cue (never repeats umbrella)
+      const rainDropForecast = makeForecast(dayMs, {
+        currentTimeSec: nowSec,
+        weatherCode: 95,
+        precipitationProbPct: 95,
+        surfacePressureHpa: 998.4,
+        hourlyTimeSec: Array.from({ length: 24 }, (_, i) => nowSec - (6 - i) * 3600),
+        hourlyPressureHpa: Array.from({ length: 24 }, (_, i) => (i < 4 ? 1002.1 : 998.4)),
+        hourlyPrecipProbPct: Array.from({ length: 24 }, () => 95),
+        hourlyWeatherCode: Array.from({ length: 24 }, () => 95),
+      });
+      const rainDropFrame = buildHudRenderFrame({
+        nowMs: dayMs,
+        language: lang,
+        location: loc,
+        page: 0,
+        overlay: "none",
+        circadian: computeCircadianSnapshot(rainDropForecast, dayMs),
+        barometric: computeBarometricSnapshot(rainDropForecast),
+        airQuality: classifyUsAqi(180, 90),
+        weather: computeEverydayWeatherSnapshot(rainDropForecast, nowSec),
+        focusTimer: createInitialFocusTimer(25),
+        checkInStore: createInitialCheckInStore(),
+        waterGoalCups: 8,
+        breathe60: createInactiveBreathe60(),
+        postureCue: createInitialPostureCueState(),
+        imuActive: false,
+        isWearing: true,
+        fetchedAtMs: dayMs,
+        isOffline: false,
+        statusBanner: "",
+      });
+      const dropPill = rainDropFrame.imageBoxes.find((b) => b.containerName === "p1_baro_pill")!.graphic;
+      expect(dropPill.kind).toBe("baroAirCuePanel");
+      if (dropPill.kind === "baroAirCuePanel") {
+        expect(dropPill.cueText).toBe(t.hudActionBaroDrop);
+        expect(dropPill.cueText).not.toMatch(umbrellaWordRe);
+      }
+
+      // P1-2B: Rain + STABLE pressure -> p1_baro_pill Row 3 shows concise rain timing/context ONLY (zero umbrella repeat)
+      const rainStableForecast = makeForecast(dayMs, {
+        currentTimeSec: nowSec,
+        weatherCode: 61,
+        precipitationProbPct: 80,
+        surfacePressureHpa: 1018.0,
+        hourlyTimeSec: Array.from({ length: 24 }, (_, i) => nowSec - (6 - i) * 3600),
+        hourlyPressureHpa: Array.from({ length: 24 }, () => 1018.0),
+        hourlyPrecipProbPct: Array.from({ length: 24 }, () => 80),
+        hourlyWeatherCode: Array.from({ length: 24 }, () => 61),
+      });
+      const rainStableFrame = buildHudRenderFrame({
+        nowMs: dayMs,
+        language: lang,
+        location: loc,
+        page: 0,
+        overlay: "none",
+        circadian: computeCircadianSnapshot(rainStableForecast, dayMs),
+        barometric: computeBarometricSnapshot(rainStableForecast),
+        airQuality: classifyUsAqi(30, 8),
+        weather: computeEverydayWeatherSnapshot(rainStableForecast, nowSec),
+        focusTimer: createInitialFocusTimer(25),
+        checkInStore: createInitialCheckInStore(),
+        waterGoalCups: 8,
+        breathe60: createInactiveBreathe60(),
+        postureCue: createInitialPostureCueState(),
+        imuActive: false,
+        isWearing: true,
+        fetchedAtMs: dayMs,
+        isOffline: false,
+        statusBanner: "",
+      });
+      const rainPill = rainStableFrame.imageBoxes.find((b) => b.containerName === "p1_baro_pill")!.graphic;
+      if (rainPill.kind === "baroAirCuePanel") {
+        expect(rainPill.cueText).not.toMatch(umbrellaWordRe);
+      }
+
+      // P2-1: Daytime ELEVATED/HIGH air without rain/baro-drop/dry/high-UV -> indoor-air cue (not focus posture cue, no mask repeat)
+      const calmHazeForecast = makeForecast(dayMs, {
+        currentTimeSec: nowSec,
+        weatherCode: 2,
+        humidityPct: 52,
+        uvIndex: 2.0,
+        windSpeedKmh: 16, // BREEZY -> also tests JA/KO breezy wind label width
+        precipitationProbPct: 5,
+        surfacePressureHpa: 1018.0,
+        hourlyTimeSec: Array.from({ length: 24 }, (_, i) => nowSec - (6 - i) * 3600),
+        hourlyPressureHpa: Array.from({ length: 24 }, () => 1018.0),
+        hourlyPrecipProbPct: Array.from({ length: 24 }, () => 5),
+      });
+      const hazeFrame = buildHudRenderFrame({
+        nowMs: dayMs,
+        language: lang,
+        location: loc,
+        page: 0,
+        overlay: "none",
+        circadian: computeCircadianSnapshot(calmHazeForecast, dayMs),
+        barometric: computeBarometricSnapshot(calmHazeForecast),
+        airQuality: classifyUsAqi(120, 45), // ELEVATED
+        weather: computeEverydayWeatherSnapshot(calmHazeForecast, nowSec),
+        focusTimer: createInitialFocusTimer(25),
+        checkInStore: createInitialCheckInStore(),
+        waterGoalCups: 8,
+        breathe60: createInactiveBreathe60(),
+        postureCue: createInitialPostureCueState(),
+        imuActive: false,
+        isWearing: true,
+        fetchedAtMs: dayMs,
+        isOffline: false,
+        statusBanner: "",
+      });
+      const hazePill = hazeFrame.imageBoxes.find((b) => b.containerName === "p1_baro_pill")!.graphic;
+      if (hazePill.kind === "baroAirCuePanel") {
+        expect(hazePill.cueText).toBe(t.hudActionAirIndoorCue);
+        expect(hazePill.cueText).not.toBe(t.hudFocusEnvCalmCue);
+        expect(hazePill.cueText).not.toMatch(maskWordRe);
+      }
+
+      // Verify width budgets across ALL surfaces after P1/P2 edits (p1_sub <= 276, bd_rows <= 266, card_body <= 404, p2_body <= 376, eye_text <= 282, p4_actions)
+      const p1Sub = hazeFrame.textBoxes.find((b) => b.containerName === "p1_sub")!.content;
+      for (const line of p1Sub.split("\n")) {
+        expect(estimateLvglWidthPx(line), `p1_sub > 276 (${lang}): "${line}"`).toBeLessThanOrEqual(276);
+      }
+
+      const dryForecast = makeForecast(dayMs, {
+        currentTimeSec: nowSec,
+        humidityPct: 28,
+        weatherCode: 95,
+        temperatureC: -12,
+        apparentTemperatureC: -18,
+        precipitationProbPct: 90,
+        hourlyTimeSec: Array.from({ length: 24 }, (_, i) => nowSec - (6 - i) * 3600),
+        hourlyTemperatureC: Array.from({ length: 24 }, () => -12),
+        hourlyPrecipProbPct: Array.from({ length: 24 }, () => 90),
+        hourlyWeatherCode: Array.from({ length: 24 }, () => 95),
+      });
+      const dryWeather = computeEverydayWeatherSnapshot(dryForecast, nowSec);
+      const dryCirc = computeCircadianSnapshot(dryForecast, dayMs);
+      const dryBaro = computeBarometricSnapshot(dryForecast);
+      const dryAir = classifyUsAqi(180, 90);
+
+      const baseDry = {
+        nowMs: dayMs,
+        language: lang,
+        location: loc,
+        circadian: dryCirc,
+        barometric: dryBaro,
+        airQuality: dryAir,
+        weather: dryWeather,
+        focusTimer: createInitialFocusTimer(25),
+        checkInStore: createInitialCheckInStore(),
+        waterGoalCups: 8,
+        breathe60: createInactiveBreathe60(),
+        postureCue: createInitialPostureCueState(),
+        imuActive: false,
+        isWearing: true,
+        fetchedAtMs: dayMs,
+        isOffline: false,
+        statusBanner: "",
+      };
+
+      // 12h Detail bd_rows <= 266px
+      const detailFrame = buildHudRenderFrame({ ...baseDry, page: 0, overlay: "baroDetail" });
+      for (const line of detailFrame.textBoxes.find((b) => b.containerName === "bd_rows")!.content.split("\n")) {
+        expect(estimateLvglWidthPx(line), `bd_rows > 266 (${lang}): "${line}"`).toBeLessThanOrEqual(266);
+      }
+
+      // Summary Card card_body <= 404px
+      const cardFrame = buildHudRenderFrame({ ...baseDry, page: 0, overlay: "card" });
+      for (const line of cardFrame.textBoxes.find((b) => b.containerName === "card_body")!.content.split("\n")) {
+        expect(estimateLvglWidthPx(line), `card_body > 404 (${lang}): "${line}"`).toBeLessThanOrEqual(404);
+      }
+
+      // Page 2 p2_body <= 376px
+      const p2Frame = buildHudRenderFrame({ ...baseDry, page: 1, overlay: "none" });
+      for (const line of p2Frame.textBoxes.find((b) => b.containerName === "p2_body")!.content.split("\n")) {
+        expect(estimateLvglWidthPx(line), `p2_body > 376 (${lang}): "${line}"`).toBeLessThanOrEqual(376);
+      }
+
+      // Eye-Rest eye_text <= 282px & footer <= 576px
+      const eyeFrame = buildHudRenderFrame({ ...baseDry, page: 0, overlay: "eyeRest" });
+      for (const line of eyeFrame.textBoxes.find((b) => b.containerName === "eye_text")!.content.split("\n")) {
+        expect(estimateLvglWidthPx(line), `eye_text > 282 (${lang}): "${line}"`).toBeLessThanOrEqual(282);
+      }
+      expect(estimateLvglWidthPx(eyeFrame.footer), `eyeRest footer > 576 (${lang})`).toBeLessThanOrEqual(576);
+
+      // Page 4 p4_actions <= 376px & footer <= 576px
+      const p4Frame = buildHudRenderFrame({ ...baseDry, page: 3, overlay: "none" });
+      for (const line of p4Frame.textBoxes.find((b) => b.containerName === "p4_actions")!.content.split("\n")) {
+        expect(estimateLvglWidthPx(line), `p4_actions > 376 (${lang}): "${line}"`).toBeLessThanOrEqual(376);
+      }
+      expect(estimateLvglWidthPx(p4Frame.footer), `p4 footer > 576 (${lang})`).toBeLessThanOrEqual(576);
+    }
+
+    // P1-3 & P2-2..P2-6 specific assertions
+    const de = getStrings("de");
+    expect(de.hudFooterEyeRest).not.toContain("fernsehen");
+    expect(de.hudFooterEyeRest).toContain("6m weit blicken");
+    expect(de.hudAirBadge.ELEVATED).toBe("Maske empf.");
+    expect(de.hudAirBadge.ELEVATED).not.toBe("Maske Rat");
+    expect(de.hudDialDrop).toBe("SINKT");
+    expect(de.hudDryBadgeShort).toBe("Trock.+1");
+    expect(de.listRowWater(2, 9, true)).toContain("[+1·Trock.]");
+    expect(de.hudSetShort).toBe("Unterg.");
+    expect(de.hudArcCountdown(false, "2h 10m")).toContain("Unterg.");
+
+    const ja = getStrings("ja");
+    expect(ja.windTierLabel.BREEZY).toBe("風やや強");
+    const ko = getStrings("ko");
+    expect(ko.windTierLabel.BREEZY).toBe("바람보통");
+    expect(ko.hudBreatheLeftOnly("00:45")).toBe("00:45 남음");
+    const itStr = getStrings("it");
+    expect(itStr.hudFooterP3).toContain("[Hold] Annulla");
+    for (const lang of ["zh", "ko", "de", "fr", "it"] as const) {
+      expect(getStrings(lang).hudHumidityLine(55, "OK")).toContain("% (");
+    }
+  });
 });

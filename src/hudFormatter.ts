@@ -184,7 +184,7 @@ function buildBaroDetailRow(
   const c2 = `${lbl} ${tStr} ${wCompact} ${rStr}`;
   if (estimateHudLinePx(c2) <= maxPx) return c2;
 
-  const lblShort = lbl === "Maint." ? "Maint" : lbl === "Ahora" ? "Hoy" : lbl;
+  const lblShort = lbl === "Maint." ? "Maint" : lbl === "Ahora" ? "Ya" : lbl;
   return `${lblShort} ${tStr} ${wCompact} ${rStr}`;
 }
 
@@ -962,11 +962,16 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         ? formatClock(weather.firstRainHourSec * 1000, utcOff).slice(0, 2)
         : null;
 
-    // Strictly non-duplicate everyday cue: NEVER repeat the mask/air warning already shown in Row 2 badge.
+    // Strictly non-duplicate everyday cue:
+    // - NEVER repeat umbrella-packing instruction when p1_hero already shows inverted [Umbrella] pill.
+    // - Prioritize barometric DROP_ALERT hydration/pacing guidance when rain + sharp drop coincide.
+    // - NEVER repeat the mask/air warning already shown in Row 2 badge; use indoor-air cue (not focus-timer posture cue).
     let actionTip: string;
-    if (weather?.umbrellaNeeded) {
-      actionTip = t.hudActionUmbrella(firstRainHh);
-    } else if (barometric?.status === "DROP_ALERT" || barometric?.status === "WATCH") {
+    if (barometric?.status === "DROP_ALERT") {
+      actionTip = t.hudActionBaroDrop;
+    } else if (weather?.umbrellaNeeded) {
+      actionTip = t.hudActionRainContext(firstRainHh);
+    } else if (barometric?.status === "WATCH") {
       actionTip = t.hudActionBaroDrop;
     } else if (weather?.isDryAir) {
       actionTip = t.hudActionDryAir;
@@ -975,7 +980,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
     } else if (isNight) {
       actionTip = t.hudActionEvening;
     } else if (airVerdict === "HIGH" || airVerdict === "ELEVATED") {
-      actionTip = t.hudFocusEnvCalmCue;
+      actionTip = t.hudActionAirIndoorCue;
     } else {
       actionTip = t.hudActionComfort;
     }
