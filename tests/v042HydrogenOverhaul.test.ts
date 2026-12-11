@@ -242,11 +242,11 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
       isOffline: false,
       statusBanner: "",
     });
-    expect(cardFrame.header).toContain("光と集中");
+    expect(cardFrame.header).toContain("今日の環境・集中");
     expect(cardFrame.textBoxes.find((b) => b.containerName === "card_body")?.content).not.toContain("Syncing...");
     const dialSpec = cardFrame.imageBoxes.find((b) => b.containerName === "card_dial")!.graphic;
     const dialTexts = captureTexts(dialSpec);
-    expect(dialTexts).toContain("光");
+    expect(dialTexts).toContain("環境");
     expect(dialTexts).not.toContain("CUE");
 
     // 2. Source checks for zero English leaks in main.ts & hudFormatter.ts

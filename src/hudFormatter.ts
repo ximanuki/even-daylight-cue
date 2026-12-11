@@ -138,6 +138,57 @@ function buildP1CondLine(
   return `${shortWeather} · ${hiLoCompact} · ${rainTight}`;
 }
 
+function buildCardWeatherLine(
+  weather: EverydayWeatherSnapshot,
+  cardPrecipPct: number | null,
+  language: LanguageCode,
+  t: ReturnType<typeof getStrings>
+): string {
+  const maxPx = 404;
+  const tempC = weather.tempC!;
+  const feelsC = weather.feelsLikeC ?? tempC;
+  const feelsFull = t.hudFeelsShort(`${feelsC}°`);
+  const fullWeather = t.weatherCondition[weather.condition];
+  const shortWeather = COMPACT_WEATHER_WORDS[language]?.[weather.condition] ?? fullWeather;
+  const rainFull = t.hudRainShort(cardPrecipPct, weather.umbrellaNeeded);
+
+  const lineFull = `${tempC}°C (${feelsFull}) ${fullWeather} · ${rainFull}`;
+  if (estimateHudLinePx(lineFull) <= maxPx) return lineFull;
+
+  const rainBare =
+    !weather.umbrellaNeeded && cardPrecipPct !== null
+      ? rainFull.replace(/\s*\([^)]*\)\s*$/, "")
+      : rainFull;
+
+  if (rainBare !== rainFull) {
+    const c1 = `${tempC}°C (${feelsFull}) ${fullWeather} · ${rainBare}`;
+    if (estimateHudLinePx(c1) <= maxPx) return c1;
+    const c2 = `${tempC}°C (${feelsFull}) ${shortWeather} · ${rainBare}`;
+    if (estimateHudLinePx(c2) <= maxPx) return c2;
+    const c3 = `${tempC}° (${feelsFull}) ${shortWeather} · ${rainBare}`;
+    if (estimateHudLinePx(c3) <= maxPx) return c3;
+    return `${tempC}° (${feelsC}°) ${shortWeather} · ${rainBare}`;
+  }
+
+  const rainTight = rainFull
+    .replace("(Parap.)", "(Par.)")
+    .replace("(Schirm)", "(Sch.)")
+    .replace("Pioggia ", "Piog. ")
+    .replace("Lluvia ", "Lluv. ")
+    .replace("Regen ", "Reg. ");
+
+  const candidates = [
+    `${tempC}°C (${feelsFull}) ${shortWeather} · ${rainFull}`,
+    `${tempC}° (${feelsFull}) ${shortWeather} · ${rainFull}`,
+    `${tempC}° (${feelsFull}) ${shortWeather} · ${rainTight}`,
+    `${tempC}° (${feelsC}°) ${shortWeather} · ${rainTight}`,
+  ];
+  for (const cand of candidates) {
+    if (estimateHudLinePx(cand) <= maxPx) return cand;
+  }
+  return candidates[candidates.length - 1];
+}
+
 export const MENU_IDS = {
   TOGGLE_VIEW_MODE: 1,
   OPEN_PAGE_1: 2,
@@ -693,7 +744,7 @@ export function buildHudRenderFrame(input: HudRenderInput): HudRenderFrame {
         : null;
     const weatherLine =
       weather && weather.tempC !== null
-        ? `${weather.tempC}°C (${t.hudFeelsShort(`${weather.feelsLikeC ?? weather.tempC}°`)}) ${t.weatherCondition[weather.condition]} · ${t.hudRainShort(cardPrecipPct, weather.umbrellaNeeded)}`
+        ? buildCardWeatherLine(weather, cardPrecipPct, language, t)
         : circadian
           ? `${getLocalizedPhaseLabel(circadian, language)} (${formatDurationHm(circadian.phaseCountdownMs, language)})`
           : t.syncWaiting;

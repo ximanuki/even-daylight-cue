@@ -1510,4 +1510,197 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       }
     }
   });
+
+  // =========================================================================
+  // Pass 5 — Round 4 Hydrogen Final Fixes (F1–F3)
+  // =========================================================================
+
+  it("Pass 5 (F1): aligns hudHeaderCard & ja/zh/ko hudDialCue away from pre-v0.7.0 Light/Daylight titles across all 8 languages", () => {
+    const forbiddenCardHeaders = /DAYLIGHT|光と集中|日光与专注|햇빛과 집중|\bLICHT\b|LUMIÈRE|LUZ Y|LUCE &/;
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const t = getStrings(lang);
+      expect(t.hudHeaderCard, `Pre-v0.7.0 hudHeaderCard in ${lang}: ${t.hudHeaderCard}`).not.toMatch(forbiddenCardHeaders);
+    }
+    expect(getStrings("ja").hudDialCue).toBe("環境");
+    expect(getStrings("zh").hudDialCue).toBe("环境");
+    expect(getStrings("ko").hudDialCue).toBe("환경");
+    expect(getStrings("ja").hudDialCue).not.toBe("光");
+    expect(getStrings("zh").hudDialCue).not.toBe("光");
+    expect(getStrings("ko").hudDialCue).not.toBe("빛");
+
+    // Verify Summary Card header fits <= 560px across all 8 langs x all 8 cities
+    const nowMs = Date.UTC(2026, 11, 11, 4, 0, 0);
+    const forecast = makeSampleForecast(nowMs);
+    for (const lang of SUPPORTED_LANGUAGES) {
+      for (const preset of WIDGET_CITY_PRESETS) {
+        const frame = buildHudRenderFrame({
+          nowMs,
+          language: lang,
+          location: presetToLocation(findCityPreset(preset.id)),
+          circadian: computeCircadianSnapshot(forecast, nowMs),
+          barometric: computeBarometricSnapshot(forecast),
+          airQuality: classifyUsAqi(25, 8),
+          weather: computeEverydayWeatherSnapshot(forecast, Math.floor(nowMs / 1000)),
+          focusTimer: createInitialFocusTimer(25),
+          checkInStore: createInitialCheckInStore(),
+          waterGoalCups: 8,
+          breathe60: createInactiveBreathe60(),
+          postureCue: createInitialPostureCueState(),
+          imuActive: false,
+          isWearing: true,
+          fetchedAtMs: nowMs,
+          isOffline: false,
+          statusBanner: "",
+          overlay: "card",
+          page: 0,
+        });
+        const hdr = frame.textBoxes.find((b) => b.containerName === "hdr")?.content ?? "";
+        expect(estimateLvglWidthPx(hdr), `Summary Card hdr > 560px (${lang}/${preset.id}): "${hdr}"`).toBeLessThanOrEqual(560);
+      }
+    }
+  });
+
+  it("Pass 5 (F2): guarantees p2_body <= 376px across ALL 8 langs x all presets x all states x all 5 env cues, and card_body <= 404px across ALL 8 langs x 8 weather codes x extremes", () => {
+    const estimateStrictLuPx = (line: string): number => {
+      let w = 0;
+      for (const ch of line) {
+        if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) w += 21;
+        else if (/[WM@%mw]/.test(ch)) w += 13.5;
+        else if (/[il1.,:/'| !()<>~·-]/.test(ch)) w += 6.5;
+        else if (/\p{Lu}/u.test(ch)) w += 12;
+        else if (ch >= "0" && ch <= "9") w += 11.2;
+        else w += 10.5;
+      }
+      return Math.ceil(w);
+    };
+
+    const nowMs = Date.UTC(2026, 11, 11, 4, 0, 0);
+    const nowSec = Math.floor(nowMs / 1000);
+    const loc = presetToLocation(findCityPreset("tokyo"));
+
+    // 1. Page 2 p2_body <= 376px matrix
+    const presets: Array<25 | 50 | 90> = [25, 50, 90];
+    const states: Array<{ mode: "focus" | "break"; status: "idle" | "running" | "paused" }> = [
+      { mode: "focus", status: "idle" },
+      { mode: "focus", status: "running" },
+      { mode: "focus", status: "paused" },
+      { mode: "break", status: "running" },
+    ];
+    const envCases = [
+      { d3: -3.2, hum: 55, aqi: 20, pm25: 5 }, // baroDrop
+      { d3: 0, hum: 28, aqi: 20, pm25: 5 }, // dryAir
+      { d3: 0, hum: 55, aqi: 185, pm25: 95 }, // airHigh
+      { d3: 0, hum: 55, aqi: 110, pm25: 42 }, // airElevated
+      { d3: 0, hum: 55, aqi: 20, pm25: 5 }, // calm
+    ];
+
+    for (const lang of SUPPORTED_LANGUAGES) {
+      for (const preset of presets) {
+        for (const st of states) {
+          for (const env of envCases) {
+            const forecast = makeSampleForecast(nowMs, {
+              humidityPct: env.hum,
+              surfacePressureHpa: 1015 + env.d3,
+              hourlyTimeSec: Array.from({ length: 18 }, (_, i) => nowSec - (6 - i) * 3600),
+              hourlyPressureHpa: Array.from({ length: 18 }, (_, i) => (i < 3 ? 1015 : 1015 + env.d3)),
+            });
+            const baseTimer = createInitialFocusTimer(preset);
+            const timer = {
+              ...baseTimer,
+              sessionMode: st.mode,
+              status: st.status,
+              startedAtMs: st.status === "idle" ? null : nowMs,
+              endAtMs: st.status === "running" ? nowMs + (st.mode === "break" ? 20 : preset) * 60_000 : null,
+              remainingMs: (st.mode === "break" ? 20 : preset) * 60_000,
+            };
+            const frame = buildHudRenderFrame({
+              nowMs,
+              language: lang,
+              location: loc,
+              circadian: computeCircadianSnapshot(forecast, nowMs),
+              barometric: computeBarometricSnapshot(forecast),
+              airQuality: classifyUsAqi(env.aqi, env.pm25),
+              weather: computeEverydayWeatherSnapshot(forecast, nowSec),
+              focusTimer: timer,
+              checkInStore: createInitialCheckInStore(),
+              waterGoalCups: 8,
+              breathe60: createInactiveBreathe60(),
+              postureCue: createInitialPostureCueState(),
+              imuActive: false,
+              isWearing: true,
+              fetchedAtMs: nowMs,
+              isOffline: false,
+              statusBanner: "",
+              overlay: "none",
+              page: 1,
+            });
+            const lines = (frame.textBoxes.find((b) => b.containerName === "p2_body")?.content ?? "").split("\n");
+            for (let idx = 0; idx < lines.length; idx++) {
+              const px = Math.max(estimateLvglWidthPx(lines[idx]), estimateStrictLuPx(lines[idx]));
+              expect(
+                px,
+                `p2_body[${idx}] > 376px (${lang}, ${preset}m, ${st.mode}/${st.status}): "${lines[idx]}" (${px}px)`
+              ).toBeLessThanOrEqual(376);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Summary Card card_body <= 404px matrix across all 8 langs x 8 weather codes x normal & extreme temps x 0/35/100% rain
+    const weatherCodes = [0, 2, 3, 45, 51, 61, 71, 95];
+    const tempPairs: Array<[number, number, number, number]> = [
+      [14, 12, 17, 8],
+      [-28, -39, -22, -35],
+    ];
+    const rainStates = [0, 35, 100];
+
+    for (const lang of SUPPORTED_LANGUAGES) {
+      for (const wCode of weatherCodes) {
+        for (const [tempC, feelsC, maxC, minC] of tempPairs) {
+          for (const rainPct of rainStates) {
+            const forecast = makeSampleForecast(nowMs, {
+              temperatureC: tempC,
+              apparentTemperatureC: feelsC,
+              weatherCode: wCode,
+              humidityPct: 98,
+              precipitationProbPct: rainPct,
+              hourlyPrecipProbPct: Array.from({ length: 23 }, () => rainPct),
+              dailyTempMaxC: [maxC, maxC],
+              dailyTempMinC: [minC, minC],
+            });
+            const frame = buildHudRenderFrame({
+              nowMs,
+              language: lang,
+              location: loc,
+              circadian: computeCircadianSnapshot(forecast, nowMs),
+              barometric: computeBarometricSnapshot(forecast),
+              airQuality: classifyUsAqi(185, 95),
+              weather: computeEverydayWeatherSnapshot(forecast, nowSec),
+              focusTimer: createInitialFocusTimer(90),
+              checkInStore: createInitialCheckInStore(),
+              waterGoalCups: 8,
+              breathe60: createInactiveBreathe60(),
+              postureCue: createInitialPostureCueState(),
+              imuActive: false,
+              isWearing: true,
+              fetchedAtMs: nowMs,
+              isOffline: false,
+              statusBanner: "",
+              overlay: "card",
+              page: 0,
+            });
+            const lines = (frame.textBoxes.find((b) => b.containerName === "card_body")?.content ?? "").split("\n");
+            for (let idx = 0; idx < lines.length; idx++) {
+              const px = Math.max(estimateLvglWidthPx(lines[idx]), estimateStrictLuPx(lines[idx]));
+              expect(
+                px,
+                `card_body[${idx}] > 404px (${lang}, wCode=${wCode}, ${tempC}/${feelsC}, rain=${rainPct}%): "${lines[idx]}" (${px}px)`
+              ).toBeLessThanOrEqual(404);
+            }
+          }
+        }
+      }
+    }
+  });
 });
