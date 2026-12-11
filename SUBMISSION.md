@@ -6,18 +6,20 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 
 ## 1. Store Listing Fields (English — Ready to Paste)
 
-- **Recommended Category:** `Health & Wellness` / `Daily Utility`
+- **Dev Portal Category:** `Health` (`Health & Wellness` / `Daily Utility`)
 - **Challenge Track:** `Routines`
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Display Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Weather, comfort, focus & daily log on Even G2` (`46` chars)
-- **Version:** `0.7.1`
+- **Version / Verified Beta Build:** `0.7.1` (Build `197197`)
+- **Cover Background (Dev Portal):** `Interior: Office`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for Official Glasses Widget support)
 - **CLI Packer Validated:** `@evenrealities/evenhub-cli@0.3.1`
 - **Supported Languages:** `en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`
 - **Icon Asset:** `icon_24.png` (24×24 RGBA PNG)
 - **Repository URL:** `https://github.com/ximanuki/even-daylight-cue`
+- **Support URL:** `https://github.com/ximanuki/even-daylight-cue/issues`
 - **Privacy Policy File / Public URL:** `PRIVACY.md` (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
 
 ### Release Notes (English — <= 500 chars)
@@ -106,17 +108,17 @@ v0.7.1では、Even G2の1ページ目「今日の環境」を枠線のない光
 
 ## 5. Store Assets Manifest (`store-assets/`)
 
-> All 6 store preview screenshots (`01-g2-daylight-baro.png` through `06-companion-dark.png`) are captured in **English (`en`)** with clean live data.
+> All 6 store preview screenshots (`01-g2-daylight-baro.png` through `06-companion-dark.png`) are refreshed for **`v0.7.1` (Build `197197`)** in **English (`en`)** with clean daytime data, zero `[Saved]` tags, and zero clipping. Dev Portal uploads additionally use raw transparent `576×288` RGBA glasses framebuffers exported directly from `evenhub-simulator v0.9.5` (Pages 1/4, 1/4 12h Detail, 2/4 Focus, 3/4 Breathe, 4/4 Log) over the `Interior: Office` cover background.
 
 | File | Resolution | Purpose |
 | --- | --- | --- |
 | `store-assets/store-background.png` | `1200×630` | Pure monochrome (`R === G === B`, 0 non-gray pixels) Linear Obsidian precision-instrument store hero background |
-| `store-assets/01-g2-daylight-baro.png` | `1248×672` | English (`en`) Even G2 Page 1/4 — Today's Weather & Comfort (temperature, feels-like, humidity, rain/umbrella, barometric pressure, air comfort & daylight horizon) on `#030905` matte lens |
-| `store-assets/02-g2-focus-timer.png` | `1248×672` | English (`en`) Even G2 Page 2/4 — Focus & Auto-Break timer (`25/5`, `50/10`, `90/20`) on `#030905` matte lens |
-| `store-assets/03-g2-breathe60.png` | `1248×672` | English (`en`) Even G2 Page 3/4 — 60s 4-4-6 guided breathing (`Inhale`) with side-profile character on `#030905` matte lens |
-| `store-assets/04-g2-daily-log.png` | `1248×672` | English (`en`) Even G2 Page 4/4 — 5-row Daily Log with cursor, check-ins, and hydration progress on `#030905` matte lens |
-| `store-assets/05-companion-light.png` | `860×1976` | English (`en`) mobile companion app — Warm Gallery Light theme (`lang=en`, live G2 preview) |
-| `store-assets/06-companion-dark.png` | `860×1976` | English (`en`) mobile companion app — Linear Obsidian Dark theme (`lang=en`, live G2 preview) |
+| `store-assets/01-g2-daylight-baro.png` | `1248×672` | English (`en`) Even G2 Page 1/4 — Restored `v0.7.1` borderless Refined Optical Hairline Today's Environment (weather icon, wide solar arc, bold `15°C` + `Feels 14°`, inverted `Umbrella` & `Drop` badges, `1009 hPa`, `Air Clean`, non-duplicate cue) on `#030905` matte lens |
+| `store-assets/02-g2-focus-timer.png` | `1248×672` | English (`en`) Even G2 Page 2/4 — Focus & Auto-Break timer (`25/5`, `50/10`, `90/20`) with active progress dial, projected finish time (`Ends 10:36`), daily progress & pressure pacing cue on `#030905` matte lens |
+| `store-assets/03-g2-breathe60.png` | `1248×672` | English (`en`) Even G2 Page 3/4 — 60s 4-4-6 guided breathing (`Inhale 4s`) with side-profile character, single-source countdown, coaching tip & daily breathing count on `#030905` matte lens |
+| `store-assets/04-g2-daily-log.png` | `1248×672` | English (`en`) Even G2 Page 4/4 — Today's Log with habit constellation, hydration bar & bordered 5-row virtual action list (`>` cursor) on `#030905` matte lens |
+| `store-assets/05-companion-light.png` | `860×2420` | English (`en`) mobile companion app — TE Warm Gallery Light theme (`v0.7.1`, restored optical hairline G2 preview + 12h forecast strip) |
+| `store-assets/06-companion-dark.png` | `860×2420` | English (`en`) mobile companion app — Linear Obsidian Dark theme (`v0.7.1`, restored optical hairline G2 preview + 12h forecast strip) |
 | `icon_24.png` | `24×24` | Even Hub app icon asset |
 
 ---
