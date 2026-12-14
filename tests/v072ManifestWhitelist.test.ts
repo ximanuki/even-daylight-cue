@@ -30,7 +30,7 @@ import type { Breathe60State, FocusTimerState, HudOverlayMode, HudPage } from ".
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-const IGNORED_HOSTS = new Set(["www.w3.org", "localhost", "127.0.0.1", "example.com"]);
+const IGNORED_HOSTS = new Set(["localhost", "127.0.0.1", "example.com"]);
 const SCAN_EXTENSIONS = new Set([".html", ".js", ".css", ".json", ".ts"]);
 const URL_RE = /https?:\/\/[^\s"'`)<>\\,;]+/gi;
 
@@ -183,35 +183,34 @@ describe("v0.7.2 Bundle Host Whitelist Guard (app.json <-> src/ & dist/)", () =>
     expect(css).not.toContain("github.com");
   });
 
-  it("has ZERO undeclared external hosts across every built bundle file in dist/ (.html, .js, .css, .json)", () => {
-    const distDir = path.join(ROOT, "dist");
-    if (!fs.existsSync(distDir)) {
-      // Allow running vitest before first build, while dist/ is always built in QA & CI gates
-      return;
-    }
+  const distDir = path.join(ROOT, "dist");
 
-    const { parsedHosts } = loadWhitelistHosts();
-    const distBundleFiles = walkFiles(distDir, new Set([".html", ".js", ".css", ".json"]));
-    expect(distBundleFiles.length).toBeGreaterThan(0);
+  it.skipIf(!fs.existsSync(distDir))(
+    "has ZERO undeclared external hosts across every built bundle file in dist/ (.html, .js, .css, .json)",
+    () => {
+      const { parsedHosts } = loadWhitelistHosts();
+      const distBundleFiles = walkFiles(distDir, new Set([".html", ".js", ".css", ".json"]));
+      expect(distBundleFiles.length).toBeGreaterThan(0);
 
-    const undeclared: Array<{ file: string; host: string }> = [];
-    const foundHosts = new Set<string>();
+      const undeclared: Array<{ file: string; host: string }> = [];
+      const foundHosts = new Set<string>();
 
-    for (const file of distBundleFiles) {
-      for (const host of extractHostsFromFile(file)) {
-        foundHosts.add(host);
-        if (!parsedHosts.has(host)) {
-          undeclared.push({ file: path.relative(ROOT, file), host });
+      for (const file of distBundleFiles) {
+        for (const host of extractHostsFromFile(file)) {
+          foundHosts.add(host);
+          if (!parsedHosts.has(host)) {
+            undeclared.push({ file: path.relative(ROOT, file), host });
+          }
         }
       }
-    }
 
-    expect(undeclared).toEqual([]);
-    // Every declared host should actually be referenced in dist/ (100% parity, zero dead entries)
-    expect(foundHosts).toEqual(parsedHosts);
-    // SIL OFL 1.1 license file remains shipped verbatim in dist/fonts/OFL.txt
-    expect(fs.existsSync(path.join(distDir, "fonts", "OFL.txt"))).toBe(true);
-  });
+      expect(undeclared).toEqual([]);
+      // Every declared host should actually be referenced in dist/ (100% parity, zero dead entries)
+      expect(foundHosts).toEqual(parsedHosts);
+      // SIL OFL 1.1 license file remains shipped verbatim in dist/fonts/OFL.txt
+      expect(fs.existsSync(path.join(distDir, "fonts", "OFL.txt"))).toBe(true);
+    }
+  );
 });
 
 describe("v0.7.2 Proactive 4/4 Root Double-Tap Exit & Cancel-Safe Responsiveness Guard", () => {
