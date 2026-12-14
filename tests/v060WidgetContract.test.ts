@@ -79,16 +79,16 @@ function decodeMonochromePng(
   expect(colorType).toBe(6);
 
   let off = 8;
-  const idats: Buffer[] = [];
+  const idats: Uint8Array[] = [];
   while (off < buf.length) {
     const len = buf.readUInt32BE(off);
     const type = buf.subarray(off + 4, off + 8).toString("ascii");
     if (type === "IDAT") {
-      idats.push(buf.subarray(off + 8, off + 8 + len));
+      idats.push(new Uint8Array(buf.buffer, buf.byteOffset + off + 8, len));
     }
     off += 12 + len;
   }
-  const raw = zlib.inflateSync(Buffer.concat(idats));
+  const raw = zlib.inflateSync(new Uint8Array(Buffer.concat(idats)));
   expect(raw.length).toBe(height * (1 + width * 4));
 
   const rgba = new Uint8Array(width * height * 4);
@@ -857,8 +857,8 @@ describe("v0.6.0 Official Even G2 Dashboard Widget Real-Device Contract (Pass 2)
     expect(fixture.config).toEqual({ lang: "auto", city: "auto" });
     expect(manifest.data.interval).toBe(120);
     expect(manifest.interval.seconds).toBe(120);
-    expect(manifest.defaultData.response.meta.version).toBe("0.7.1");
-    expect(fixture.response.meta.version).toBe("0.7.1");
+    expect(manifest.defaultData.response.meta.version).toBe("0.7.2");
+    expect(fixture.response.meta.version).toBe("0.7.2");
 
     const toml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");
     expect(toml).toContain("[observability]");

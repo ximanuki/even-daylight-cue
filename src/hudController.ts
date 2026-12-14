@@ -134,7 +134,8 @@ export class EvenHudController {
 
   /**
    * Request the official Even OS system exit confirmation dialog (mode 1).
-   * Always stops opt-in IMU first, pauses background HUD ticks, and cancels pending BLE images.
+   * Always stops opt-in IMU first and cancels pending BLE images, while keeping
+   * listeners and page state intact so cancelling the Even G2 dialog never freezes the app.
    */
   async requestSystemExitConfirm(): Promise<boolean> {
     this.imageQueue.bumpEpoch(true);
@@ -146,12 +147,6 @@ export class EvenHudController {
       return false;
     }
     const ok = Boolean(await this.bridge.shutDownPageContainer(1));
-    if (ok) {
-      this.suspendedForExit = true;
-      this.pageCreated = false;
-      this.lastLayoutKey = "";
-      this.lastTextById.clear();
-    }
     this.callbacks.onLog(`G2 shutDownPageContainer(1) -> ${ok}`);
     return ok;
   }
@@ -400,6 +395,7 @@ export class EvenHudController {
 
   private handleEvent(event: EvenHubEvent): void {
     if (event.menuItemClickEvent && typeof event.menuItemClickEvent.itemID === "number") {
+      this.suspendedForExit = false;
       this.callbacks.onLog(`menuItemClick itemID=${event.menuItemClickEvent.itemID}`);
       this.callbacks.onMenuAction(event.menuItemClickEvent.itemID);
       return;
@@ -419,11 +415,15 @@ export class EvenHudController {
 
     // Native SDK ListContainer events (Page 3 Daily Actions)
     if (event.listEvent) {
+      this.suspendedForExit = false;
       const listEv = event.listEvent;
       const listEvType = listEv.eventType;
       const eventSource = event.sysEvent?.eventSource;
 
-      if (listEvType === OsEventTypeList.DOUBLE_CLICK_EVENT) {
+      if (
+        listEvType === OsEventTypeList.DOUBLE_CLICK_EVENT ||
+        event.sysEvent?.eventType === OsEventTypeList.DOUBLE_CLICK_EVENT
+      ) {
         this.callbacks.onLog("G2 list input: DOUBLE_CLICK_EVENT");
         this.callbacks.onDoubleTap();
         return;
@@ -456,7 +456,7 @@ export class EvenHudController {
     let evType: OsEventTypeList | undefined;
     const eventSource = event.sysEvent?.eventSource;
     if (event.textEvent) {
-      evType = event.textEvent.eventType ?? OsEventTypeList.CLICK_EVENT;
+      evType = event.textEvent.eventType ?? event.sysEvent?.eventType ?? OsEventTypeList.CLICK_EVENT;
     } else if (event.sysEvent) {
       if (event.sysEvent.eventType !== undefined) {
         evType = event.sysEvent.eventType;
@@ -478,11 +478,18 @@ export class EvenHudController {
       evType === OsEventTypeList.ABNORMAL_EXIT_EVENT ||
       evType === OsEventTypeList.SYSTEM_EXIT_EVENT
     ) {
+      this.imageQueue.bumpEpoch(true);
+      this.suspendedForExit = true;
+      this.pageCreated = false;
+      this.lastLayoutKey = "";
+      this.lastTextById.clear();
       if (this.imuRunning) {
         void this.setImuEnabled(false);
       }
       return;
     }
+
+    this.suspendedForExit = false;
 
     this.callbacks.onLog(
       `G2 input: ${OsEventTypeList[evType] ?? evType}${eventSource !== undefined ? ` src=${EventSourceType[eventSource] ?? eventSource}` : ""}`

@@ -1,6 +1,6 @@
-# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.7.1`)
+# Even Hub Public Submission Guide — Daylight & Focus Cue (`v0.7.2`)
 
-Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language release notes, privacy policy summary, store asset manifest, and verified checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.7.1`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
+Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guideline-compliant 8-language release notes, privacy policy summary, store asset manifest, and verified checklist for **Daylight & Focus Cue** (`studio.blubone.daylightcue`, `v0.7.2`) — **Even Hub "Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`, **Routines** track).
 
 ---
 
@@ -11,7 +11,7 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Package ID:** `studio.blubone.daylightcue`
 - **App Display Name (<= 20 chars):** `Daylight & Focus Cue` (`20` chars)
 - **Tagline (<= 50 chars):** `Weather, comfort, focus & daily log on Even G2` (`46` chars)
-- **Version / Verified Beta Build:** `0.7.1` (Build `197197`)
+- **Version / Verified Beta Build:** `0.7.2` (pending Private Beta upload)
 - **Cover Background (Dev Portal):** `Interior: Office`
 - **Min SDK Version:** `0.0.16`
 - **Min App Version:** `2.5.0` (required for Official Glasses Widget support)
@@ -23,7 +23,7 @@ Turnkey metadata, bilingual store listings (English & Japanese), Even Hub guidel
 - **Privacy Policy File / Public URL:** `PRIVACY.md` (`https://github.com/ximanuki/even-daylight-cue/blob/main/PRIVACY.md`)
 
 ### Release Notes (English — <= 500 chars)
-Daylight & Focus Cue v0.7.1 refines Page 1/4 on Even G2 into a borderless optical instrument layout with a wide daylight arc, crisp weather icon, giant bold temperature and feels-like readout, high-contrast umbrella, pressure, and mask badges, and plain-language everyday comfort cues across all 8 languages—alongside 12-hour forecast detail, projected focus finish times, guided breathing, dry-air hydration goals, and the live Glasses Widget.
+Daylight & Focus Cue v0.7.2 delivers a borderless optical instrument layout on Even G2 Page 1/4 with a wide daylight arc, crisp weather icon, bold temperature and feels-like readout, and high-contrast umbrella, pressure, and air-comfort badges across all 8 languages—plus 12-hour forecast detail, focus timer finish clock, guided breathing, dry-air hydration goals, live Glasses Widget, and smoother double-tap exit reliability across all four pages.
 
 ### Short Description
 Zero-setup 8-language everyday weather, body-comfort, focus timer, 60s breathing & daily log companion plus live Glasses Widget for Even G2.
@@ -74,7 +74,7 @@ Daylight & Focus Cueは、日々の天気・体感・気圧・空気の状態と
 ※本アプリは日常の生活リズムを助ける参考情報であり、医療的な診断や助言を目的としたものではありません。データ提供：Open-Meteo / CAMS（CC BY 4.0）。
 
 ### リリースノート（日本語・一般公開向け）
-v0.7.1では、Even G2の1ページ目「今日の環境」を枠線のない光学計器レイアウトへ刷新しました。大きく見やすい太陽軌道と天気アイコン、特大の気温・体感温度、高コントラストの傘・気圧・マスクバッジで専門用語なしにひと目で状況を把握できます。12時間予報、集中タイマーの終了予定時刻、60秒呼吸ガイド、乾燥日の水分目標+1杯連携、公式グラスウィジェットも引き続き快適に利用できます。
+v0.7.2では、Even G2の1ページ目「今日の環境」の枠線のない光学計器レイアウト（見やすい太陽軌道と天気アイコン、大きな気温・体感表示、高コントラストな傘・気圧・マスクバッジ）に加え、全4画面でのダブルタップ終了・キャンセル時の操作安定性をさらに高めました。12時間予報、集中タイマーの終了予定時刻、60秒呼吸ガイド、乾燥日の水分目標+1杯連携、公式グラスウィジェットも引き続き快適に利用できます。
 
 ---
 
@@ -82,14 +82,14 @@ v0.7.1では、Even G2の1ページ目「今日の環境」を枠線のない光
 
 > Each entry is 1–3 concise lines explaining what the app does and what value it brings to users, with zero developer jargon or commit-log phrasing.
 
-- **en**: Refined Page 1/4 on Even G2 into a borderless optical instrument layout with a wide daylight arc, crisp weather icon, bold hero temperature and feels-like readout, and high-contrast umbrella, pressure, and air-comfort badges across all 8 languages—paired with 12-hour forecast detail, focus timer finish clock, guided breathing, dry-air hydration goals, and the live Glasses Widget.
-- **ja**: Even G2の1ページ目「今日の環境」を枠線のない光学計器レイアウトへ刷新しました。見やすい太陽軌道と天気アイコン、大きな気温・体感表示、高コントラストな傘・気圧・マスクバッジで専門用語なしにひと目で把握でき、12時間予報や集中タイマー、60秒呼吸、乾燥日の水分目標+1杯連携、公式ウィジェットも備えています。
-- **zh**: 优化 Even G2 第 1 页为无边框光学仪表布局，带来更宽敞的日照弧线、清晰天气图标、醒目气温与体感读数以及高对比度带伞、气压与口罩提示徽章；同时保留 12 小时预报、专注预计结束时间、60 秒呼吸引导、干燥天多喝一杯水提示及实时官方眼镜小组件。
-- **ko**: Even G2 1페이지를 테두리 없는 광학 계기판 레이아웃으로 다듬어 넓은 일조 아크, 선명한 날씨 아이콘, 큼직한 기온·체감 온도, 고대비 우산·기압·마스크 배지를 전문 용어 없이 한눈에 볼 수 있게 했습니다. 12시간 예보, 집중 종료 시각, 60초 호흡 가이드, 건조한 날 물 +1잔 연동, 실시간 글래스 위젯도 함께 제공합니다.
-- **de**: Seite 1/4 auf Even G2 erscheint jetzt im rahmenlosen optischen Instrumenten-Layout mit breitem Tageslichtbogen, klarem Wettersymbol, großer Temperatur- und Gefühlt-Anzeige sowie kontrastreichen Schirm-, Druck- und Luft-Badges in allen 8 Sprachen – samt 12-Stunden-Prognose, Fokus-Endzeit, Atem-Guide, +1 Glas Wasser bei trockener Luft und Live-Widget.
-- **fr**: La page 1/4 sur Even G2 adopte une présentation optique sans cadre avec un large arc solaire, une icône météo nette, température et ressenti en grand et des badges contrastés parapluie, pression et air dans les 8 langues, avec prévision 12 h, fin de focus estimée, respiration guidée, objectif d'hydratation par air sec et widget officiel.
-- **es**: La página 1/4 en Even G2 estrena un diseño óptico sin bordes con arco solar amplio, icono de clima nítido, temperatura y sensación térmica en gran formato e insignias de paraguas, presión y aire de alto contraste en 8 idiomas, junto con pronóstico de 12 h, hora de fin de foco, respiración guiada, hidratación en días secos y widget oficial.
-- **it**: La pagina 1/4 su Even G2 adotta un layout ottico senza bordi con arco solare ampio, icona meteo nitida, temperatura e percepita in primo piano e badge ad alto contrasto per ombrello, pressione e aria in 8 lingue, insieme a previsioni 12 h, fine focus stimata, respirazione guidata, idratazione con aria secca e widget ufficiale.
+- **en**: Refined borderless optical instrument layout on Even G2 Page 1/4 with wide daylight arc, crisp weather icon, bold temperature and feels-like readout, and high-contrast umbrella, pressure, and air-comfort badges across all 8 languages—paired with 12-hour forecast detail, focus timer finish clock, guided breathing, dry-air hydration goals, live Glasses Widget, and smoother double-tap exit reliability across all four pages.
+- **ja**: Even G2の1ページ目「今日の環境」の枠線のない光学計器レイアウト（見やすい太陽軌道と天気アイコン、大きな気温・体感表示、高コントラストな傘・気圧・マスクバッジ）に加え、全4画面でのダブルタップ終了・キャンセル時の操作安定性を高めました。12時間予報、集中タイマー、60秒呼吸、乾燥日の水分目標+1杯連携、公式ウィジェットも備えています。
+- **zh**: 优化 Even G2 第 1 页无边框光学仪表布局，带来宽敞日照弧线、清晰天气图标、醒目气温与体感读数及高对比度带伞、气压与口罩徽章，并进一步提升全部 4 个主页面双击退出与取消后的交互稳定性；同时保留 12 小时预报、专注预计结束时间、60 秒呼吸引导、干燥天多喝一杯水提示及实时官方眼镜小组件。
+- **ko**: Even G2 1페이지의 테두리 없는 광학 계기판 레이아웃(일조 아크, 날씨 아이콘, 큼직한 기온·체감 온도, 고대비 우산·기압·마스크 배지)에 더해 4개 기본 화면 모두에서 더블 탭 종료 및 취소 후 반응 안정성을 높였습니다. 12시간 예보, 집중 종료 시각, 60초 호흡 가이드, 건조한 날 물 +1잔 연동, 실시간 글래스 위젯도 함께 제공합니다.
+- **de**: Rahmenloses optisches Instrumenten-Layout auf Even G2 Seite 1/4 mit breitem Tageslichtbogen, klarem Wettersymbol, großer Temperatur- und Gefühlt-Anzeige sowie kontrastreichen Schirm-, Druck- und Luft-Badges in allen 8 Sprachen – jetzt mit noch zuverlässigerem Doppeltipp-Beenden auf allen vier Hauptseiten sowie 12-Stunden-Prognose, Fokus-Endzeit, Atem-Guide, +1 Glas Wasser bei trockener Luft und Live-Widget.
+- **fr**: Présentation optique sans cadre sur la page 1/4 d'Even G2 avec large arc solaire, icône météo nette, température et ressenti en grand et badges contrastés parapluie, pression et air dans les 8 langues, avec une sortie par double-tap encore plus fiable sur les quatre pages principales, plus prévision 12 h, fin de focus estimée, respiration guidée, hydratation par air sec et widget officiel.
+- **es**: Diseño óptico sin bordes en la página 1/4 de Even G2 con arco solar amplio, icono de clima nítido, temperatura y sensación térmica en gran formato e insignias de paraguas, presión y aire de alto contraste en 8 idiomas, ahora con salida por doble toque aún más fiable en las cuatro páginas principales, junto con pronóstico de 12 h, hora de fin de foco, respiración guiada, hidratación en días secos y widget oficial.
+- **it**: Layout ottico senza bordi sulla pagina 1/4 di Even G2 con arco solare ampio, icona meteo nitida, temperatura e percepita in primo piano e badge ad alto contrasto per ombrello, pressione e aria in 8 lingue, ora con uscita a doppio tocco ancora più affidabile su tutte e quattro le pagine principali, oltre a previsioni 12 h, fine focus stimata, respirazione guidata, idratazione con aria secca e widget ufficiale.
 
 ---
 
@@ -101,14 +101,14 @@ v0.7.1では、Even G2の1ページ目「今日の環境」を枠線のない光
 
 | Permission | Whitelist | Rationale |
 | --- | --- | --- |
-| `network` | `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `daylight-cue-widget-proxy.ximanuki-qota.workers.dev` | Direct read-only GET requests from the main app to Open-Meteo Forecast and Air Quality / CAMS APIs, plus stateless edge-cached widget summary & monochrome graphics exclusively for the Official Glasses Widget. No API key or user account required. |
+| `network` | `https://api.open-meteo.com`, `https://air-quality-api.open-meteo.com`, `https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev`, `https://open-meteo.com`, `https://atmosphere.copernicus.eu` | Direct read-only GET requests from the main app to Open-Meteo Forecast and Air Quality / CAMS APIs, stateless edge-cached widget summary & monochrome graphics exclusively for the Official Glasses Widget, and CC BY 4.0 data attribution links. No API key or user account required. |
 | `location` | — | Optional approximate coordinates via Even App Location / Browser Geolocation; never blocks launch, never stored on developer servers, and falls back immediately to timezone-matched worldwide city presets. |
 
 ---
 
 ## 5. Store Assets Manifest (`store-assets/`)
 
-> All 6 store preview screenshots (`01-g2-daylight-baro.png` through `06-companion-dark.png`) are refreshed for **`v0.7.1` (Build `197197`)** in **English (`en`)** with clean daytime data, zero `[Saved]` tags, and zero clipping. Dev Portal uploads additionally use raw transparent `576×288` RGBA glasses framebuffers exported directly from `evenhub-simulator v0.9.5` (Pages 1/4, 1/4 12h Detail, 2/4 Focus, 3/4 Breathe, 4/4 Log) over the `Interior: Office` cover background.
+> All 6 store preview screenshots (`01-g2-daylight-baro.png` through `06-companion-dark.png`) remain verified for **`v0.7.2`** (zero visual change from `v0.7.1`) in **English (`en`)** with clean daytime data, zero `[Saved]` tags, and zero clipping. Dev Portal uploads additionally use raw transparent `576×288` RGBA glasses framebuffers exported directly from `evenhub-simulator v0.9.5` (Pages 1/4, 1/4 12h Detail, 2/4 Focus, 3/4 Breathe, 4/4 Log) over the `Interior: Office` cover background.
 
 | File | Resolution | Purpose |
 | --- | --- | --- |

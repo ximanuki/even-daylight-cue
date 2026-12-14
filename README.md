@@ -1,10 +1,15 @@
-# Daylight & Focus Cue (`even-daylight-cue`) — v0.7.1
+# Daylight & Focus Cue (`even-daylight-cue`) — v0.7.2
 
 Even Hub **"Daily Utility" Challenge** (`2026-12-07` through `2026-12-20 GMT+8`) — **Routines** track everyday weather, body-comfort & daily rhythm HUD + Official Dashboard Widget for **Even Realities G2**.
 
 Worldwide, zero-setup, **8-language** (`en`, `ja`, `zh`, `ko`, `de`, `fr`, `es`, `it`) everyday companion with **no API keys** and a **zero-backend main app**.
 
-## What's New in `v0.7.1`
+## What's New in `v0.7.2`
+- **100% `network.whitelist` Manifest Parity & Cancel-Safe 4/4 Root Double-Tap Exit**:
+  - Updated `app.json` `permissions[network].whitelist` to official `https://` origin entries covering 100% of external hosts referenced in the built bundle (Open-Meteo Forecast & Air Quality APIs, Official Glasses Widget edge proxy, and Open-Meteo & CAMS CC BY 4.0 attribution links), with an automated build-bundle regression test enforcing zero undeclared hosts.
+  - Hardened root-screen double-tap exit (`shutDownPageContainer(1)`) across all 4 circular root pages (`1/4`–`4/4`) so cancelling the Even G2 exit confirmation dialog keeps the HUD 100% live and responsive immediately.
+
+## Previous Highlights (`v0.7.1`)
 - **Restored Borderless Dual-Canvas Refined Optical Hairline on G2 Page 1/4**:
   - Restored the hardware-verified `v0.5.1` borderless 6-container Dual-Canvas optical instrument geometry (`288×144` full-width Solar Arc + `278×84` Weather Hero + `278×104` Pressure/Air/Cue optical band + borderless 2-line `p1_sub`, ZERO rounded outer text wall) loaded with `v0.7.0`'s zero-jargon everyday weather, feels-like, umbrella, humidity comfort, barometric pressure, safe-side air quality, and non-duplicate everyday cues across all 8 languages.
   - Added crisp monochrome weather icons, giant bold temperature + feels-like hero typography, high-contrast inverted filled badge pills (`[傘必携]` / `[低下注意]` / `[マスク着用]`), and `>=14px bold` canvas typography floor across all 8 languages.

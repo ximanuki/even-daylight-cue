@@ -76,7 +76,8 @@ describe("v0.5.1 minimal-editorial, pixelarticons 24x24 SVG & Paper Mono Gates",
     expect(licenseBlock).toContain("fonts/OFL.txt");
     expect(licenseBlock).toContain("pixelarticons");
     expect(licenseBlock).toContain("MIT License");
-    expect(licenseBlock).toContain("https://github.com/halfmage/pixelarticons");
+    expect(licenseBlock).toContain("halfmage/pixelarticons");
+    expect(licenseBlock).not.toContain("https://github.com");
 
     // Extract all @font-face blocks
     const fontFaces = [...css.matchAll(/@font-face\s*\{[\s\S]*?\}/g)].map((m) => m[0]);
@@ -112,7 +113,8 @@ describe("v0.5.1 minimal-editorial, pixelarticons 24x24 SVG & Paper Mono Gates",
   it("enforces 24x24 crispEdges fill-only pixelarticons SVGs across src/pixelIcons.ts, src/main.ts, index.html, and src/styles.css", () => {
     const pixelSrc = fs.readFileSync(path.join(ROOT, "src/pixelIcons.ts"), "utf8");
     expect(pixelSrc).toContain("MIT License");
-    expect(pixelSrc).toContain("https://github.com/halfmage/pixelarticons");
+    expect(pixelSrc).toContain("halfmage/pixelarticons");
+    expect(pixelSrc).not.toContain("https://github.com");
 
     for (const name of REQUIRED_PIXEL_ICONS) {
       expect(PIXEL_ICONS[name], `Missing pixel icon: ${name}`).toBeDefined();
@@ -221,18 +223,18 @@ describe("v0.5.1 minimal-editorial, pixelarticons 24x24 SVG & Paper Mono Gates",
     }
   });
 
-  it("maintains v0.7.1 manifest consistency and clean 8-language concise telemetry strings with zero U+9801, forbidden terms, or emojis", () => {
+  it("maintains v0.7.2 manifest consistency and clean 8-language concise telemetry strings with zero U+9801, forbidden terms, or emojis", () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const app = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
     const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
     const submission = fs.readFileSync(path.join(ROOT, "SUBMISSION.md"), "utf8");
 
-    expect(pkg.version).toBe("0.7.1");
-    expect(app.version).toBe("0.7.1");
-    expect(html).toContain('<span class="version-tag">v0.7.1</span>');
-    expect(readme).toContain("v0.7.1");
-    expect(submission).toContain("v0.7.1");
+    expect(pkg.version).toBe("0.7.2");
+    expect(app.version).toBe("0.7.2");
+    expect(html).toContain('<span class="version-tag">v0.7.2</span>');
+    expect(readme).toContain("v0.7.2");
+    expect(submission).toContain("v0.7.2");
 
     const forbiddenJa =
       /締切|集中ブロック|夜間リラックス|星座|BRK|FOC|光学呼吸|実行\/\+1|くもり|会議|meeting/i;

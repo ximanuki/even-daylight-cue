@@ -2,7 +2,7 @@
   "package_id": "studio.blubone.daylightcue",
   "edition": "202601",
   "name": "Daylight & Focus Cue",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "min_app_version": "2.5.0",
   "min_sdk_version": "0.0.16",
   "tagline": "Weather, comfort, focus & daily log on Even G2",
@@ -13,11 +13,13 @@
   "permissions": [
     {
       "name": "network",
-      "desc": "Fetch local weather, temperature, humidity, precipitation probability, sunrise/sunset, UV, wind, barometric pressure, and air quality directly from Open-Meteo APIs, plus stateless cached summary data and monochrome graphics for the Official Glasses Widget.",
+      "desc": "Fetch weather, pressure, and air quality from Open-Meteo APIs, stateless summary data & monochrome graphics for the Official Glasses Widget, and link to Open-Meteo & CAMS data attribution.",
       "whitelist": [
-        "api.open-meteo.com",
-        "air-quality-api.open-meteo.com",
-        "daylight-cue-widget-proxy.ximanuki-qota.workers.dev"
+        "https://api.open-meteo.com",
+        "https://air-quality-api.open-meteo.com",
+        "https://daylight-cue-widget-proxy.ximanuki-qota.workers.dev",
+        "https://open-meteo.com",
+        "https://atmosphere.copernicus.eu"
       ]
     },
     {

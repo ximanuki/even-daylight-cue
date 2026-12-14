@@ -518,17 +518,17 @@ describe("v0.7.0 Option A — Everyday Weather, Comfort, Zero-Jargon & Routine I
       expect(content, `Worker URL leak in src/${file}`).not.toContain("workers.dev");
     }
 
-    // 2. Version bumps to 0.7.1
+    // 2. Version bumps to 0.7.2
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8"));
     const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "public/widget/fixture.json"), "utf8"));
-    expect(pkg.version).toBe("0.7.1");
-    expect(appJson.version).toBe("0.7.1");
+    expect(pkg.version).toBe("0.7.2");
+    expect(appJson.version).toBe("0.7.2");
     expect(appJson.min_app_version).toBe("2.5.0");
     expect(appJson.min_sdk_version).toBe("0.0.16");
-    expect(manifest.defaultData.response.meta.version).toBe("0.7.1");
-    expect(fixture.response.meta.version).toBe("0.7.1");
+    expect(manifest.defaultData.response.meta.version).toBe("0.7.2");
+    expect(fixture.response.meta.version).toBe("0.7.2");
 
     // 3. Worker wrangler.toml preserves [[ratelimits]] and invocation_logs = false
     const wranglerToml = fs.readFileSync(path.join(ROOT, "worker/wrangler.toml"), "utf8");

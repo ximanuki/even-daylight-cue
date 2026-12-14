@@ -1,7 +1,6 @@
 /*
  * pixelarticons — 24x24 integer 2px pixel-grid SVG icon set (fill-only, zero strokes)
  * Official icons sourced from halfmage/pixelarticons (MIT License)
- * https://github.com/halfmage/pixelarticons
  * App-specific companion icons crafted to match the exact 24x24 2px pixel grid.
  */
 

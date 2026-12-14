@@ -428,7 +428,7 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
     }
   });
 
-  it("validates v0.7.1 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
+  it("validates v0.7.2 store metadata, zero developer jargon in store copy, and clean Official Widget manifest", () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8"));
     const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const submission = fs.readFileSync(path.join(ROOT, "SUBMISSION.md"), "utf8");
@@ -436,8 +436,8 @@ describe("v0.4.2 Option A Full Overhaul Verification Suite", () => {
       fs.readFileSync(path.join(ROOT, "public/widget/manifest.json"), "utf8")
     );
 
-    expect(appJson.version).toBe("0.7.1");
-    expect(pkgJson.version).toBe("0.7.1");
+    expect(appJson.version).toBe("0.7.2");
+    expect(pkgJson.version).toBe("0.7.2");
     expect(appJson.name.length).toBeLessThanOrEqual(20);
     expect(appJson.tagline.length).toBeLessThanOrEqual(50);
     expect(appJson.description.length).toBeLessThanOrEqual(2000);
